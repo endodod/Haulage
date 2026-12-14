@@ -1117,7 +1117,7 @@ function chunkTrees(k) {
 function compositeChunk(k, l, img) {
   if (!compOn && !compSeason && compSnow !== 2) return img;
   const key = k + ':' + l + (compOn ? 't' : ''), trees = compOn ? chunkTrees(k) : [];
-  let sig = ((compOn ? lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0) : 0) * 6 + compSnow + (treeAutumn ? 3 : 0)) * 3 + compSeason;
+  let sig = ((compOn ? lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0) : 0) * 6 + compSnow + (treeAutumn ? 3 : 0)) * 32 + compSeason;
   for (const tr of trees) if (treeBlocked(tr)) sig = (sig * 31 + tr.i) | 0;
   let e = comps.get(key);
   if (e && e.sig === sig && e.src === img) { e.f = compFrame; comps.delete(key); comps.set(key, e); return e.c; } // keep in LRU order
@@ -1128,7 +1128,8 @@ function compositeChunk(k, l, img) {
   c.width = img.width; c.height = img.height;
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0);
-  if (compSeason) tintPixels(g, c.width, c.height, compSeason === 1 ? [236, 168, 72, .24] : [150, 222, 110, .2]);
+  // tint strength in quarter steps, so a season fading in rebuilds the composites four times instead of drawing an overlay
+  if (compSeason) { const st = (compSeason % 10) / 4; tintPixels(g, c.width, c.height, compSeason < 20 ? [236, 168, 72, .24 * st] : [150, 222, 110, .2 * st]); }
   g.imageSmoothingEnabled = true;
   // snow goes under the trees, as it does when drawn live
   if (compSnow === 2) { if (!snowMask) snowMask = makeSnowMask(); g.drawImage(snowMask, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res); }
@@ -1184,7 +1185,7 @@ function tintPixels(g, w, h, [tr, tg, tb, k]) {
 }
 function drawSeasonTint(g) {
   let a = autumnAmt(), s = springAmt();
-  if (a > .99) a = 0; if (s > .99) s = 0; // fully in season: baked into the terrain composites
+  a = 0; s = 0; // baked into the terrain composites in quarter steps (compositeChunk)
   // skip tiles next to water: the painted coast is wavy, the 1 px per tile mask isn't
   const wet = i => W.ter[i] === WATER, x = i => i % MW;
   const land = (r, gg, b, al) => i => wet(i) || W.ter[i] === MTN || (x(i) > 0 && wet(i - 1)) || (x(i) < MW - 1 && wet(i + 1)) || (i >= MW && wet(i - MW)) || (i < MW * (MH - 1) && wet(i + MW)) ? [r, gg, b, 0] : [r, gg, b, al];
@@ -1482,27 +1483,16 @@ function drawCloudShadows(g, t, tx0, ty0, tx1, ty1) {
 function drawShoreFoam(g, t) {
   if (cam.z < .4 || !TERRAIN.shoreStep) return;
   if (!TERRAIN.shoreStep(2)) return;
-  const R = TERRAIN.SHORE_RES, B = 4, sh = TERRAIN.shore;
-  // blocks of B x B tiles that hold any foam, so only the coast is drawn, not the whole screen
-  if (!sh.blk) {
-    const bw = Math.ceil(MW / B), bh = Math.ceil(MH / B); sh.blk = new Uint8Array(bw * bh); sh.bw = bw;
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      const w = W.ter[idx(x, y)] === WATER; if (!w) continue;
-      for (const [dx, dy] of DIRS) if (inb(x + dx, y + dy) && W.ter[idx(x + dx, y + dy)] !== WATER) { sh.blk[((y / B) | 0) * bw + ((x / B) | 0)] = 1; break; }
-    }
-    // spread one block, the band reaches a tile or so onto the neighbours
-    const src = sh.blk.slice();
-    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) if (src[by * bw + bx]) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = bx + ox, yy = by + oy; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh) sh.blk[yy * bw + xx] = 1; }
+  const sh = TERRAIN.shore, B = 8, fade = smooth(.4, .55, cam.z);
+  const bx0 = Math.max(0, Math.floor(VIS.tx0 / B)), by0 = Math.max(0, Math.floor(VIS.ty0 / B)), bx1 = Math.min(sh.bw - 1, Math.floor(VIS.tx1 / B)), by1 = Math.floor(VIS.ty1 / B);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // the inner line hugs the shore, the outer one breathes out of step, so the foam seems to lap
+  for (let li = 0; li < 2; li++) {
+    const ph = Math.sin(t * 1.1 + li * Math.PI);
+    g.strokeStyle = `rgba(255,255,255,${(li ? .22 + .2 * ph : .45 + .15 * ph) * fade})`;
+    g.lineWidth = li ? 2 + ph : 3 + ph * .8;
+    for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) { const e = sh.blocks.get(by * sh.bw + bx); if (e) g.stroke(e[li]); }
   }
-  const bx0 = Math.max(0, Math.floor(VIS.tx0 / B)), by0 = Math.max(0, Math.floor(VIS.ty0 / B)), bx1 = Math.min(sh.bw - 1, Math.floor(VIS.tx1 / B)), by1 = Math.min(sh.blk.length / sh.bw - 1, Math.floor(VIS.ty1 / B));
-  g.imageSmoothingEnabled = true;
-  g.globalAlpha = (.3 + .22 * Math.sin(t * 1.1)) * smooth(.4, .55, cam.z);
-  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
-    if (!sh.blk[by * sh.bw + bx]) continue;
-    const x = bx * B, y = by * B, w = Math.min(B, MW - x), h = Math.min(B, MH - y);
-    g.drawImage(sh.c, x * R, y * R, w * R, h * R, x * TS, y * TS, w * TS, h * TS);
-  }
-  g.globalAlpha = 1;
 }
 let bldShadow = null;
 function drawBuildingShadows(g, vis) {
@@ -1584,7 +1574,7 @@ function render(t, rdt) {
   VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
-  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; compSeason = autumnAmt() > .99 ? 1 : springAmt() > .99 ? 2 : 0; }
+  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
   TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;

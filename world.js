@@ -348,25 +348,46 @@ function makeTerrain() {
     }
   }
   const done = () => lv.every(L => L.chunks.every(c => c));
-  // 45.A2: a white band just off the painted coast, built a few rows per call (true when finished)
-  const SHORE_RES = 4, shore = { c: null, img: null, row: 0, done: false };
+  // 45.A2: shore foam as vector lines that follow the painted coast. The land value L is sampled at
+  // SHORE_RES points per tile around the coast (a few rows per call, true when finished), then
+  // marching squares trace two contours just off the shore, one Path2D per block of tiles for culling.
+  const SHORE_RES = 4, SB = 8, shore = { L: null, row: 0, done: false, blocks: null, bw: Math.ceil(MW / SB) };
   function shoreStep(budget) {
     if (shore.done) return true;
-    if (!shore.c) { shore.c = document.createElement('canvas'); shore.c.width = MW * SHORE_RES; shore.c.height = MH * SHORE_RES; shore.img = shore.c.getContext('2d').createImageData(shore.c.width, shore.c.height); }
-    const until = performance.now() + budget, w = shore.c.width, D = shore.img.data;
-    while (shore.row < shore.c.height) {
+    const w = MW * SHORE_RES, h = MH * SHORE_RES;
+    if (!shore.L) shore.L = new Float32Array(w * h);
+    const until = performance.now() + budget, Lg = shore.L;
+    const wetT = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
+    while (shore.row < h) {
       const py = shore.row++, v = (py + .5) / SHORE_RES;
       for (let px = 0; px < w; px++) {
-        const tx = (px / SHORE_RES) | 0, ty = (py / SHORE_RES) | 0;
-        // only near water tiles that touch land
-        if (W.ter[idx(tx, ty)] !== WATER && !(inb(tx - 1, ty) && W.ter[idx(tx - 1, ty)] === WATER) && !(inb(tx + 1, ty) && W.ter[idx(tx + 1, ty)] === WATER) && !(inb(tx, ty - 1) && W.ter[idx(tx, ty - 1)] === WATER) && !(inb(tx, ty + 1) && W.ter[idx(tx, ty + 1)] === WATER)) continue;
+        const tx = (px / SHORE_RES) | 0, ty = (py / SHORE_RES) | 0, wet = wetT(tx, ty);
+        let near = false; for (let oy = -1; oy <= 1 && !near; oy++) for (let ox = -1; ox <= 1; ox++) if (inb(tx + ox, ty + oy) && wetT(tx + ox, ty + oy) !== wet) { near = true; break; }
+        if (!near) { Lg[py * w + px] = wet ? 0 : 1; continue; }
         const u = (px + .5) / SHORE_RES, uu = u + (N3(u * .8, v * .8) - .5) * .6, vv = v + (N3(u * .8 + 40, v * .8 + 40) - .5) * .6;
-        const L = S(landV, uu, vv), a = smooth(.3, .4, L) * (1 - smooth(.42, .47, L));
-        if (a > 0) { const o = (py * w + px) * 4; D[o] = D[o + 1] = D[o + 2] = 255; D[o + 3] = a * 255; }
+        Lg[py * w + px] = S(landV, uu, vv);
       }
       if ((py & 3) === 3 && performance.now() > until) return false;
     }
-    shore.c.getContext('2d').putImageData(shore.img, 0, 0); shore.img = null; shore.done = true;
+    // trace contours
+    shore.blocks = new Map();
+    const lines = [.41, .33];
+    for (let li = 0; li < 2; li++) {
+      const th = lines[li];
+      for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+        const a = Lg[y * w + x], b = Lg[y * w + x + 1], c = Lg[(y + 1) * w + x + 1], d = Lg[(y + 1) * w + x];
+        const k = (a > th ? 8 : 0) | (b > th ? 4 : 0) | (c > th ? 2 : 0) | (d > th ? 1 : 0);
+        if (k === 0 || k === 15) continue;
+        // edge points in tile units (sample centres sit at +.5)
+        const X = (x + .5) / SHORE_RES, Y = (y + .5) / SHORE_RES, s = 1 / SHORE_RES, t = (p, q) => (th - p) / (q - p);
+        const top = [X + s * t(a, b), Y], right = [X + s, Y + s * t(b, c)], bot = [X + s * t(d, c), Y + s], left = [X, Y + s * t(a, d)];
+        const segs = { 1: [[left, bot]], 2: [[bot, right]], 3: [[left, right]], 4: [[top, right]], 5: [[left, top], [bot, right]], 6: [[top, bot]], 7: [[left, top]], 8: [[left, top]], 9: [[top, bot]], 10: [[top, right], [left, bot]], 11: [[top, right]], 12: [[left, right]], 13: [[bot, right]], 14: [[left, bot]] }[k];
+        const key = ((Y / SB) | 0) * shore.bw + ((X / SB) | 0);
+        let e = shore.blocks.get(key); if (!e) { e = [new Path2D(), new Path2D()]; shore.blocks.set(key, e); }
+        for (const [p, q] of segs) { e[li].moveTo(p[0] * TS, p[1] * TS); e[li].lineTo(q[0] * TS, q[1] * TS); }
+      }
+    }
+    shore.L = null; shore.done = true;
     return true;
   }
   return { low, draw, paint, idle, done, cols, rows, chunks, levels: lv, shoreStep, shore, SHORE_RES };
