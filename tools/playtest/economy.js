@@ -161,6 +161,31 @@ const fs = require('fs');
   r = await pg.evaluate(() => { H.G.openLedger(); const t = document.getElementById('modal').textContent; closeModal(); return t.includes('Loans'); });
   check('ledger shows the loans card', r);
 
+  // ---- 49. finances that matter later
+  r = await pg.evaluate(() => {
+    const { G, nearT, gat, road, run, T } = H; G.newGame(); const S = G.S; S.money = 1e6; S.nextEvent = 1e12;
+    // stepped loan interest
+    const i5 = loanInterest(5000), i10 = loanInterest(10000), i20 = loanInterest(20000);
+    // upkeep surcharge only past the free size
+    const m0 = netUpkeepMult();
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 4), farm = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3), lum = gat('lumber', 'millbrook');
+    for (const b of [dep, farm, bak, lum]) road(b, mb);
+    const fake = new Set(); for (let k = 0; k < 90; k++) { const id = S.nextId++; fake.add(id); S.trucks.push({ id, depot: dep.id, state: 'home', x: 0, y: 0, ang: 0, cargo: null, born: S.t }); }
+    const mBig = netUpkeepMult(), assets = netAssets();
+    S.trucks = S.trucks.filter(t => !fake.has(t.id));
+    // a quarter of hauling bread and logs: the report lists bread (sold) and logs (made, unsold)
+    let rep = null; for (let k = 0; k < 60 && !(S.fin && S.fin.q >= 2); k++) run(30);
+    rep = S.fin && S.fin.last;
+    // creditors: deep debt with an empty bank costs reputation
+    S.debt = 15000; S.money = -100; const r0 = S.rep; creditorsDay(); const r1 = S.rep;
+    S.money = 1e6; S.debt = 0;
+    G.saveGame(); G.loadGame();
+    openLedger(); const led = document.querySelector('#modal').innerHTML.includes('Last quarter by chain');
+    return { i5, i10, i20, m0, mBig, assets, rep: rep && { rows: rep.rows.map(r => [r.g, r.rev, r.cost]), haul: rep.haul, profit: rep.profit }, repDrop: r0 - r1, savedQ: !!(G.S.fin && G.S.fin.last), led };
+  });
+  await pg.evaluate(() => closeModal());
+  check('finances: stepped interest, upkeep surcharge for big networks, quarter report by chain, creditors, saved', r.i5 === 50 && r.i10 === 125 && r.i20 === 375 && r.m0 === 1 && r.mBig > 1.05 && r.rep && r.rep.rows.some(x => x[0] === 'bread' && x[1] > 0 && x[2] > 0) && r.rep.haul > 0 && r.repDrop >= 1 && r.savedQ && r.led, r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails || errs.length ? 'SOME FAILED' : 'all passed');
   await br.close();

@@ -16,6 +16,12 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ## High priority
 
+## 53. Sound upgrade and music theme `[~]` (user request) claude/project-thread-x3r6po
+Today all sound is single oscillator blips in `ui.js` (`blip`, `HOOK.sound`), with one on/off switch in the menu and no music.
+- **Sound upgrade**: richer effects made in Web Audio, no files needed (soft envelopes, a little reverb, layered tones). Sounds for things that have none yet: trains, planes, airships, ferries leaving, construction, research done, contract won and lost, hazards, storms and rain, plus a quiet ambient bed that follows the map (birds by day, crickets at night, waves near the coast, wind in winter).
+- **Music theme**: a calm, original generative theme (chords plus a simple melody, made in Web Audio) that loops without repeating exactly, changes mood with season and time of day, and fades under big moments (chapter done, victory).
+- **Controls**: separate volume sliders for music, effects and ambience, plus mute. Settings are saved. Sound starts only after the first click (browser autoplay rule) and pauses when the tab is hidden.
+
 ## ~~46. Mark town-reserved tiles when placing a building~~ `[x]` HIGH PRIORITY, done: while a build or copy tool is active, town land on screen gets red diagonal hatching with a dashed red outline (`drawTownLand` in `render.js`); the ghost's own tiles still turn red where they're blocked.
 
 User request: when placing a building, tiles reserved for a town should be visibly marked (a light red tint), because today the only hint is the error text after trying. While a building or copy tool is active, tint the town-reserved tiles near the cursor red, and make the ghost's own blocked tiles red where they hit them. Where: `drawGhosts` in `render.js`; the reservation rule is in `canPlace` (`sim.js`). Done when town land is visible as soon as a build tool is picked.
@@ -409,11 +415,11 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S. After batch 3 the test browser shows 16–17 ms per frame at zoom 0.5–1 (shore foam ~6 ms there in software rendering); if a real browser struggles, the foam is the first thing to bake or thin out.
 
 
-## 48. Late-chapter goals that need combined chains `[ ]`
+## 48. Late-chapter goals that need combined chains `[~]` claude/project-thread-esbt24 (transport thread)
 
 From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
 
-## 49. Finances that matter later `[~]` claude/project-thread-esbt24 (transport thread)
+## ~~49. Finances that matter later~~ `[x]` Done (finance.js): **upkeep surcharge** past 60 assets (buildings, trucks, belts, line legs): ×(1 + 0.4·(extra/100)^1.5), shown in the ledger; **stepped loan interest** (1% a day on the first $5,000, 1.5% up to $10,000, 2.5% above) and owing $12,000+ with a negative bank costs 1 reputation a day; a **quarterly report** every season (toast + ledger table): sales, upkeep and profit per chain, where a chain's upkeep includes its share of the gatherers and workshops that fed it, plus hauling and interest lines and goods made but never sold. Test in `tools/playtest/economy.js`.
 
 Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
 
@@ -454,6 +460,7 @@ Found while building; fix or tune these as their own points.
 - ~~Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).~~ `[x]` Done: the last 120 frames go to `haulage.timelapse`, tagged with a game id (`S.gid`, saved); a retried chapter drops frames from the days it rewound. `extras.js`, test `loops-replays.js`.
 - ~~Idea: a per-challenge best time on the welcome screen, next to the achievements.~~ `[x]` Done: best days per challenge in `haulage.challengeBest`, shown on each challenge button and on the win screen ("new best"). `extras.js`, test `loops-replays.js`.
 - Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
+- Balance (for 12, from point 49): first guesses to tune with the bot: NET_FREE 60 assets, NET_K 0.4, NET_POW 1.5 (a 160-asset network pays ×1.4 upkeep); loan tiers 1% / 1.5% / 2.5% at $5,000 / $10,000; creditor warning at $12,000 debt with a negative bank (−1 reputation a day). Check a late chapter-10 network isn't crushed by the surcharge.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned

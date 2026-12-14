@@ -771,7 +771,7 @@ function deliver(b, g, n, tr) {
     if (sold > 0 && wanted) add(b.stock, g, sold);
     const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * lmPrice(b) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n));
     if (sold > 0) addSat(b, g, sold);
-    if (pay > 0) earn(pay);
+    if (pay > 0) { earn(pay); finSale(g, pay); }
     b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b); b.served = 1; if (wanted) b.got[g] = 1;
     add(S.stats.del, g, n); add(S.stats.town, tid, n); add(S.stats.tg, tid + ':' + g, n); S.today.del += n; add(S.today.g, g, n); add(S.today.tw, tid, n);
     for (const c of S.contracts) if (c.town === tid && c.g === g && c.got < c.n) c.got = Math.min(c.n, c.got + n);
@@ -1257,7 +1257,7 @@ function updateBuilding(b, dt) {
       if (!ok) { b.state = 'idle'; return; }
       if (hazardStop(b)) { b.state = 'fire'; return; }
       if (b.out >= prodCap(b)) { b.state = 'full'; return; }
-      chainsConsume(b); // takes the recipe's inputs; 'efficient' workshops save one every 3rd craft (chains.js)
+      chainsConsume(b); finUse(b); // takes the recipe's inputs; 'efficient' workshops save one every 3rd craft (chains.js)
       b.busy = true; b.prog = 0;
     }
     if (hazardStop(b)) { b.state = 'fire'; return; }
@@ -1347,7 +1347,7 @@ function upkeepPerDay() {
   u += S.trucks.length * UPKEEP.truck;
   for (const L of S.links) u += (UPKEEP[L.type] || 0) * (L.stops.length - 1);
   u += (S.belts || []).length * UPKEEP.belt;
-  return Math.round(u * curDiff().upkeep);
+  return Math.round(u * curDiff().upkeep * netUpkeepMult()); // bigger networks cost more than linear (point 49)
 }
 function buildingStatus(b) {
   ensureNets();
@@ -1482,6 +1482,7 @@ function dayTick() {
   S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, fl: fleetNow() });
   if (S.hist.length > HIST_MAX) S.hist.shift();
   econDay(); // loan interest, market prices (econ.js)
+  finDay(u, (S.hist[S.hist.length - 1] || {}).int || 0); creditorsDay(); // quarter report, creditors (finance.js)
   chainsDay(); // ice, waste, imports (chains.js)
   timelapseDay(); // a minimap frame for the chapter replay (extras.js)
   S.today = freshToday();
@@ -1847,7 +1848,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
