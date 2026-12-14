@@ -94,7 +94,9 @@ function freshStats() { return { tolls: 0, del: {}, town: {}, made: {}, tg: {}, 
 // all money the company earns goes through here (feeds the income ticker and the ledger)
 function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
 const HOUSES_AT = [9, 16, 24, 32, 40];
-function growHouses(b) {
+// wall-clock seconds, for short draw-only animations (scaffolding, houses popping in)
+const nowR = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+function growHouses(b, pop) {
   if (b.site) return;
   const want = housesAt(b.lvl);
   let n = 0;
@@ -102,7 +104,7 @@ function growHouses(b) {
     if (n >= want) break;
     if (p.on) { n++; continue; }
     if (S.road[p.i] || S.occ[p.i] || S.rail[p.i]) continue;
-    p.on = 1; S.occ[p.i] = -1; n++;
+    p.on = 1; S.occ[p.i] = -1; n++; if (pop) p.onR = nowR() + n * .25;
   }
 }
 
@@ -177,6 +179,7 @@ function placeBuilding(kind, x, y, dir) {
   if (!c.ok) return null;
   spend(KINDS[kind].cost);
   const b = addBuilding(kind, x, y, dir);
+  b.bornR = nowR(); // scaffolding for a moment (45.B7, draw only)
   HOOK.sound('place');
   return b;
 }
@@ -208,7 +211,7 @@ function upgradeBuilding(b, spec) {
   if (b.kind === 'town' || b.lvl >= 3 || isDeco(b.kind)) return false;
   const c = upCost(b.kind, b.lvl);
   if (S.money < c || chainsUpBlock(b)) return false;
-  spend(c); b.spent += c; b.lvl++; chainsUpgraded(b, b.lvl - 1, spec);
+  spend(c); b.spent += c; b.lvl++; b.upR = nowR(); chainsUpgraded(b, b.lvl - 1, spec);
   if (b.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
   HOOK.sound('upgrade');
   return true;
@@ -694,7 +697,9 @@ function updateTruck(tr, dt) {
     const ta = Math.atan2(p.Y[b] - p.Y[a], p.X[b] - p.X[a]);
     let d = ta - tr.ang; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     tr.ang += d * Math.min(1, dt * 14);
-  }
+    // body roll for drawing (45.C2): leans out of the turn, more at speed
+    tr.lean = lerp(tr.lean || 0, clamp(d * Math.min(1, dt * 14) / Math.max(dt, 1e-3) * tr.v * .004, -1, 1), Math.min(1, dt * 10));
+  } else tr.lean = lerp(tr.lean || 0, 0, Math.min(1, dt * 10));
   if (tr.goal === 'home') tr.alpha = Math.max(0, Math.min(tr.alpha, (p.total - tr.s) / 10));
   else tr.alpha = Math.min(1, tr.alpha + dt * 4);
   if (!tr.pending && tr.s >= p.total - .01) arrive(tr);
@@ -771,7 +776,7 @@ function deliver(b, g, n, tr) {
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
     while (b.lvl < townMaxLvl(b) && b.pts >= lvlPts(b.lvl)) {
-      b.lvl++; growHouses(b);
+      b.lvl++; growHouses(b, 1);
       const nw = townWantsAt(T, b.lvl).filter(x => !townWantsAt(T, b.lvl - 1).includes(x)).map(x => GOODS[x].name);
       HOOK.toast(`<b>${T.name}</b> grew to level ${b.lvl}!` + (nw.length ? ` Now also wants ${nw.join(', ')}.` : ''), 'big');
       HOOK.sound('level');

@@ -291,7 +291,7 @@ function siteDeliver(b, g, n) {
 }
 function foundVillage(b) {
   b.site = 0; b.found = null; b.lvl = 1; b.pts = 0; b.got = {};
-  growHouses(b);
+  growHouses(b, 1);
   S.stats.villages = (S.stats.villages || 0) + 1;
   HOOK.toast(`🏡 <b>${TOWNS[b.town].name} is founded!</b> The new village wants ${VILLAGE_WANTS[0].map(g => GOODS[g].name).join(' and ')}.`, 'goal'); HOOK.sound('level');
   repChange(3, `${TOWNS[b.town].name} founded`);
