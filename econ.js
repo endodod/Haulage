@@ -10,7 +10,7 @@ const SAT_DECAY = .2;         // saturation drops by .2 a day (from full to noth
 const satStep = b => b.kind === 'town' ? 1 / (townCap(b) * 4) : 1 / 64; // per unit delivered
 const satOf = (b, g) => (b.sat && b.sat[g]) || 0;
 const satFactor = (b, g) => Math.max(SAT_FLOOR, 1 - satOf(b, g));
-function addSat(b, g, n) { if (!b.sat) b.sat = {}; b.sat[g] = Math.min(1, satOf(b, g) + n * satStep(b)); }
+function addSat(b, g, n) { if (!b.sat) b.sat = {}; b.sat[g] = Math.min(1 - SAT_FLOOR, satOf(b, g) + n * satStep(b)); }
 function satTick(dt) {
   const d = SAT_DECAY * dt / DAY;
   for (const b of S.bld) {
@@ -35,14 +35,19 @@ const POLL_R = 12, PARK_R = 5, POLL_HIT = .15;
 KINDS.park = { name: 'Tree Belt', cat: 'logi', w: 1, h: 1, cost: 80, deco: 1, roof: '#5f9e4f', desc: `A strip of trees. Smelters, kilns, glassworks and coal mines within ${PARK_R} tiles stop polluting nearby towns.` };
 const ctrT = b => [b.x + b.w / 2, b.y + b.h / 2];
 const isDeco = k => !!(KINDS[k] && KINDS[k].deco);
-let pollCache = { v: -1, m: new Map() };
-// polluters near a town that no tree belt covers
-function pollutersNear(t) {
+let pollCache = { v: -1, m: new Map(), pol: [] };
+// polluting buildings that no tree belt covers (rebuilt when buildings change)
+function freePolluters() {
   if (pollCache.v !== bldVersion) {
     const parks = S.bld.filter(b => b.kind === 'park').map(ctrT), pol = [];
     for (const b of S.bld) if (POLLUTERS[b.kind]) { const [x, y] = ctrT(b); if (!parks.some(([px, py]) => Math.hypot(px - x, py - y) <= PARK_R)) pol.push(b); }
     pollCache = { v: bldVersion, m: new Map(), pol };
   }
+  return pollCache.pol;
+}
+// polluters near a town that no tree belt covers
+function pollutersNear(t) {
+  freePolluters();
   let l = pollCache.m.get(t.id);
   if (!l) { const [tx, ty] = ctrT(t); l = pollCache.pol.filter(b => { const [x, y] = ctrT(b); return Math.hypot(x - tx, y - ty) <= POLL_R; }); pollCache.m.set(t.id, l); }
   return l;
@@ -54,7 +59,7 @@ const townGrowth = b => happyMult(b) * pollMult(b);
 function drawPollution(g) {
   const k = UIS.kind;
   if (!POLLUTERS[k] && k !== 'park') return;
-  pollutersNear({ id: -1, x: -999, y: -999, w: 0, h: 0 });
+  freePolluters();
   const covered = S.bld.filter(b => POLLUTERS[b.kind] && !pollCache.pol.includes(b));
   g.save(); g.setLineDash([6, 6]); g.lineWidth = 2;
   for (const b of pollCache.pol) { const [x, y] = ctrT(b); g.fillStyle = 'rgba(120,90,70,.13)'; g.strokeStyle = 'rgba(150,80,60,.7)'; g.beginPath(); g.arc(x * TS, y * TS, POLL_R * TS, 0, 7); g.fill(); g.stroke(); }
@@ -346,4 +351,42 @@ function econLoadTowns() {
 function econLoad(b, d) {
   if (d.sat) b.sat = d.sat;
   if (b.kind === 'town') { b.site = d.site || 0; b.found = d.found || (d.site ? {} : null); if (TOWNS[b.town] && TOWNS[b.town].village) b.plots = villagePlots(b); }
+}
+
+// ---------------- panels (called from ui.js) ----------------
+// price cell in a town's wants list: today's price after saturation
+function priceCell(b, g) {
+  const f = satFactor(b, g), p = Math.round((PRICE[g] || 0) * f);
+  return f < .97 ? `<span class="v" title="Flooded: ${Math.round(f * 100)}% of the usual price, recovers over a few days">${fmt(p)} <span style="color:var(--bad)">↓${Math.round((1 - f) * 100)}%</span></span>` : `<span class="v">${fmt(p)}</span>`;
+}
+function econTownHTML(b) {
+  if (!townOpen(b)) return '';
+  const h = happiness(b), pol = pollutersNear(b), T = TOWNS[b.town];
+  let s = `<div class="sec"><h4>Happiness ${happyFace(h)}</h4><div class="row">${bar(h, h >= .5 ? 'g' : '')}<span class="v">${Math.round(h * 100)}%</span></div><p class="muted">Share of its wants in stock. Growth ×${happyMult(b).toFixed(2)}: the more different goods, the faster it grows.</p></div>`;
+  if (pol.length) s += `<div class="sec"><h4>Pollution 🏭</h4><p class="muted">${pol.map(o => KINDS[o.kind].name).join(', ')} nearby: growth ×${pollMult(b).toFixed(2)}. A Tree Belt within ${PARK_R} tiles of a smoky building cancels its smoke.</p></div>`;
+  s += `<p class="muted">Workers: ${b.employed || 0} of ${workersOf(b)} employed${T.village ? ' · a village founded by your company' : ''}.</p>`;
+  return s;
+}
+function siteHTML(b) {
+  let s = `<div class="sec"><h4>Found a village</h4><p class="muted" style="margin:0 0 6px">Settlers are waiting. Deliver building materials and a new town is founded here.</p>`;
+  s += Object.entries(VILLAGE_FOUND).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.found[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.found[g] || 0)}/${n}</span></div>`).join('');
+  return s + `<p class="muted">Once founded it wants ${VILLAGE_WANTS[0].map(g => GOODS[g].name).join(' and ')}, and grows like any town.</p></div>`;
+}
+function econBuildingHTML(b) {
+  let s = '';
+  if (needsStaff(b) && b.wneed) s += `<p class="muted">👷 Workers ${b.wgot}/${b.wneed}${b.wfrom ? ' from ' + townName(b.wfrom) : ''}${b.staff < 1 ? ` · works at ${Math.round(staffMult(b) * 100)}% speed. Grow nearby towns (within ${WORK_R} tiles) for more workers.` : ''}</p>`;
+  if (isMarket(b)) {
+    const m = S.market, gs = Object.keys(GOODS).filter(g => (S.stats.made[g] || 0) > 0);
+    s += `<div class="sec"><h4>⚓ Kingsport market · this week</h4><p class="muted" style="margin:0 0 6px">This harbour buys any good your trucks bring (surplus only). Prices change every ${MARKET_WEEK} days.</p>`;
+    s += (gs.length ? gs : Object.keys(GOODS)).map(g => { const f = marketF(g), pf = m.prev[g], tr = pf ? (f > pf + .01 ? '▲' : f < pf - .01 ? '▼' : '') : ''; return `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${fmt(marketPrice(g) * satFactor(b, g))} <span class="muted">${Math.round(f * 100)}%${tr}</span></span></div>`; }).join('');
+    s += `<p class="muted">${S.stats.exported || 0} goods exported for ${fmt(S.stats.exportPay || 0)}.</p></div>`;
+  }
+  return s;
+}
+function loanHTML() {
+  const d = S.debt || 0;
+  let s = `<div class="lcard"><h4>Loans</h4><div class="kv"><span>Owed</span><b>${fmt(d)}</b></div><div class="kv"><span>Interest</span><b>${fmt(interestPerDay())}/day (${Math.round(LOAN_RATE * 100)}%)</b></div><div class="kv"><span>Interest paid so far</span><b>${fmt(S.stats.interest || 0)}</b></div>`;
+  s += `<div class="gfilter" style="margin-top:6px">${LOANS.map(n => `<button class="btn ghost" data-act="borrow" data-n="${n}" ${d + n > LOAN_MAX ? 'disabled' : ''}>Borrow ${fmt(n)}</button>`).join('')}</div>`;
+  if (d) s += `<div class="gfilter" style="margin-top:6px"><button class="btn" data-act="repay" ${S.money < 1 ? 'disabled' : ''}>Repay ${fmt(Math.min(d, Math.max(0, Math.floor(S.money))))}</button></div>`;
+  return s + `<p class="muted" style="margin-top:6px">Borrow up to ${fmt(LOAN_MAX)} in total.</p></div>`;
 }

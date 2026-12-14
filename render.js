@@ -312,7 +312,9 @@ function drawBuilding(g, b, t, ghost) {
       circ(g, x0 + 74, y0 + 18, 8, '#7fb5d6'); circ(g, x0 + 72, y0 + 16, 3, '#bfe0f0');
       break;
     }
+    case 'park': drawParkTile(g, x0, y0, t); break;
     case 'town': {
+      if (b.site) { drawSite(g, b, t); break; }
       const T = TOWNS[b.town];
       g.fillStyle = '#ede3cc'; rr(g, x0 - 2, y0 - 2, W0 + 4, H0 + 4, 10); g.fill();
       block(g, x0 + 6, y0 + 12, 52, 40, 15, T.pal[0], wall);
@@ -743,7 +745,7 @@ function drawTownLabels() {
     ctx.fillStyle = '#4b4038'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(T.name, x + 10, y + 12);
     ctx.fillStyle = locked ? '#a09486' : '#f0b429'; rr(ctx, x + w - 28, y + 5, 20, 14, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(locked ? 'Ch' + (REGIONS[TOWNS[b.town].reg].ch || '?') : 'L' + b.lvl, x + w - 18, y + 12.5);
+    ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(locked ? 'Ch' + (REGIONS[TOWNS[b.town].reg].ch || '?') : b.site ? '⛺' : 'L' + b.lvl, x + w - 18, y + 12.5);
     if (con) { ctx.fillStyle = '#7f62c9'; rr(ctx, x + w - 26, y + 22, 18, 13, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('✉' + (con > 1 ? con : ''), x + w - 17, y + 29); }
     if (star) { ctx.fillStyle = '#f0b429'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText('★', x + w - 39, y + 12.5); }
     if (!locked && S.events.some(e => e.type === 'festival' && e.town === T.id)) { ctx.font = '13px sans-serif'; ctx.fillText('🎉', x - 2, y - 2); }
@@ -885,6 +887,7 @@ function drawGhosts(g, t) {
       const x0 = x - (K.coastal ? 1 : 0), y0 = y - (K.coastal ? 1 : 0), x1 = x + K.w + (K.coastal ? 1 : 0), y1 = y + K.h + (K.coastal ? 1 : 0);
       for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (inb(xx, yy) && W.dep[idx(xx, yy)] === K.dep) tileRect(g, idx(xx, yy), 'rgba(255,214,90,.35)', 'rgba(220,160,30,.8)');
     }
+    drawPollution(g);
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
     drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);

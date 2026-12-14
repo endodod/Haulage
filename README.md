@@ -51,6 +51,17 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 - **Depot goods filter.** In a depot's panel, switch goods off so its trucks leave them to other depots.
 - **Winter warning.** The day before winter, a toast tells you how much coal Frostholm has in reserve against what it will burn. Frostholm's panel shows the same reserve at any time.
 
+## Economy and towns
+
+- **Saturation.** Flooding a town with one good lowers its price (down to 40%); it recovers over about three days. The town panel shows today's price.
+- **Kingsport market.** A harbour within 16 tiles of Kingsport buys surplus of any good. Prices change every week (60–160%); the harbour's panel lists them.
+- **Loans.** Borrow $2k / $5k / $10k from the ledger (up to $20k), 1% interest a day, repay any time.
+- **Chained requests.** Some contract offers are three-step stories with a bonus on the last step.
+- **Happiness.** Towns with more of their wants in stock grow faster; a face in the town panel shows it.
+- **Pollution.** Smelters, kilns, glassworks and coal mines slow the growth of towns within 12 tiles. A Tree Belt within 5 tiles of one cancels its smoke.
+- **Workers.** Gatherers and workshops take workers from towns within 40 tiles; unstaffed ones work at half speed.
+- **Villages.** From chapter 8 (and in free play) village sites appear. Deliver 40 bricks, 40 planks and 10 tools to found a new town.
+
 ## Controls
 
 | Input | Action |
@@ -79,6 +90,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `index.html` | Page, CSS and UI markup |
 | `data.js` | Goods, buildings, research, towns, regions, constants |
 | `world.js` | Map generation from the `MAP` data, and chunked terrain rendering |
+| `econ.js` | Economy and towns: price saturation, the Kingsport export market, loans, chained town requests, happiness, pollution and tree belts, workers, founding villages |
 | `sim.js` | Simulation: roads, trucks and dispatch, rail/sea/cable/air links, production, seasons, spoilage, landmarks, events, reputation, contracts and the rival, chapters and stars, free play, save/load |
 | `render.js` | Canvas drawing: buildings, vehicles, overlays, labels |
 | `ui.js` | Dock, inspector, chapter card, contracts, ledger, modals, minimap, input |
@@ -98,6 +110,7 @@ node campaign.js           # scripted run through all five chapters
 node ui-qol.js             # statistics, copy hotkey and other quality-of-life features
 node ui-flows.js           # linking, warehouse modes, contracts, game over, retry, victory, reload
 node fixes-and-content.js  # regressions (parallel lines, save/load of lines, lost cargo) + new content
+node economy.js            # saturation, Kingsport market, loans, chained requests, happiness, pollution, workers, villages
 ```
 
 They need the `playwright` package and a Chromium browser available to it. Screenshots they write are git-ignored.
