@@ -1610,6 +1610,10 @@ const tg = (t, g) => S.stats.tg[t + ':' + g] || 0;
 const tgo = t => S.stats.town[t] || 0;
 const made = g => S.stats.made[g] || 0;
 const res = id => S.research[id] ? 1 : 0;
+// point 48: other regions reached by a link with a stop in region r, and how many transport types reach r
+const linkStopsReg = L => L.stops.map(id => BY.get(id)).filter(Boolean).map(b => W.reg[idx(b.x, b.y)]);
+const linkedRegions = r => { const o = new Set(); S.links.forEach(L => { const rs = linkStopsReg(L); if (rs.includes(r)) rs.forEach(x => { if (x && x !== r) o.add(x); }); }); return o.size; };
+const linkTypesInto = r => new Set(S.links.filter(L => linkStopsReg(L).includes(r)).map(L => L.type)).size;
 const linkInto = (type, r) => S.links.some(L => L.type === type && L.stops.some(id => { const b = BY.get(id); return b && W.reg[idx(b.x, b.y)] === r; })) ? 1 : 0;
 const CHAPTERS = [
   { name: 'The Valley', days: 30, reg: 1,
@@ -1670,6 +1674,7 @@ const CHAPTERS = [
       { t: 'Deliver 20 tools to Stonebridge', h: 'There’s ore and coal in the hills to smelt iron locally.', p: () => tg('stonebridge', 'tools'), n: 20 },
       { t: 'Deliver 15 iron to Stonebridge', h: 'Smelters need 2 ore and 1 coal.', p: () => tg('stonebridge', 'iron'), n: 15 },
       { t: 'Grow Stonebridge to level 3', h: 'Keep bread, bricks, planks and tools in stock.', p: () => tl('stonebridge') >= 3 ? 1 : 0, n: 1 },
+      { t: 'Make 15 lanterns', h: 'A Lampworks needs glass and iron: sand and coal for one, ore and coal for the other. Research Lamp Making.', p: () => made('lanterns'), n: 15 },
     ] },
   { name: 'Bramble Heath', days: 32, reg: 7,
     intro: 'North of the hills, Bramble Heath is meadows and flowers as far as you can see. Honeyford wants cloth and cheese for its summer fair.',
@@ -1678,6 +1683,7 @@ const CHAPTERS = [
       { t: 'Deliver 20 cloth to Honeyford', h: 'Sheep graze the heath meadows.', p: () => tg('honeyford', 'cloth'), n: 20 },
       { t: 'Deliver 15 cheese to Honeyford', h: 'There’s pasture in the heath for a dairy.', p: () => tg('honeyford', 'cheese'), n: 15 },
       { t: 'Grow Honeyford to level 3', h: 'Keep bread, cloth, planks and cheese in stock.', p: () => tl('honeyford') >= 3 ? 1 : 0, n: 1 },
+      { t: 'Deliver 15 furniture to Honeyford', h: 'Honeyford wants furniture from level 3. A Furniture Shop needs planks and cloth from a weaver.', p: () => tg('honeyford', 'furniture'), n: 15 },
     ] },
   { name: 'The Silver Peaks', days: 34, reg: 8,
     intro: 'Across a deep gorge north of the Lakelands, Silverdale clings to the Silver Peaks. The gorge is too wide and windy for cables: only airships cross it. It’s the coldest place in the realm, so keep it in coal through the winter.',
@@ -1687,6 +1693,7 @@ const CHAPTERS = [
       { t: 'Deliver 40 coal to Silverdale', h: 'There’s a coal seam in the peaks.', p: () => tg('silverdale', 'coal'), n: 40 },
       { t: 'Deliver 40 goods to Silverdale', h: 'Bread and planks have to come over the gorge.', p: () => tgo('silverdale'), n: 40 },
       { t: 'Grow Silverdale to level 3', h: 'Keep coal, bread, planks and tools in stock.', p: () => tl('silverdale') >= 3 ? 1 : 0, n: 1 },
+      { t: 'Bind 10 books', h: 'Research Tanning and Bookbinding. A Bookbinder needs paper and leather; dairies give hides for the tannery.', p: () => made('books'), n: 10 },
     ] },
   { name: 'The Archipelago', days: 36, reg: 9,
     intro: 'Out in the southern sea lies the vine island of Vinerest. Ships are slow, planes are fast but pricey. Make the island’s wine famous.',
@@ -1695,6 +1702,8 @@ const CHAPTERS = [
       { t: 'Deliver 20 goods to Vinerest', h: 'Ferry or fly goods out to the island.', p: () => tgo('vinerest'), n: 20 },
       { t: 'Make 25 wine', h: 'Research Viticulture. Vineyards grow on Vinerest’s purple slopes.', p: () => made('wine'), n: 25 },
       { t: 'Grow Vinerest to level 3', h: 'Vinerest wants bread, cloth, bricks and furniture.', p: () => tl('vinerest') >= 3 ? 1 : 0, n: 1 },
+      { t: 'Reach Vinerest by two kinds of transport', h: 'Link the island by ferry and by air, so one line can’t cut it off.', p: () => linkTypesInto(9), n: 2 },
+      { t: 'Make 10 clocks', h: 'Research Clockmaking. A Clockmaker needs iron, glass and tools all at once.', p: () => made('clocks'), n: 10 },
     ] },
   { name: 'The Crown Coast', days: 40, reg: 10,
     intro: 'Far to the south-east, Kingsport, the capital, waits on the Crown Coast. Make it the grandest town on the map, and bring every town in the realm up to level 3.',
@@ -1703,6 +1712,8 @@ const CHAPTERS = [
       { t: 'Deliver 60 goods to Kingsport', h: 'The capital wants almost everything.', p: () => tgo('kingsport'), n: 60 },
       { t: 'Grow Kingsport to level 4', h: 'Keep every good it wants in stock.', p: () => tl('kingsport') >= 4 ? 1 : 0, n: 1 },
       { t: 'Every town at level 3', h: `All ${TOWNS.length} towns must reach level 3.`, p: () => S.bld.filter(b => b.kind === 'town' && b.lvl >= 3).length, n: TOWNS.length },
+      { t: 'Link the Crown Coast to 3 regions', h: 'Ferry, air and airship routes from Kingsport’s coast to three other regions.', p: () => linkedRegions(10), n: 3 },
+      { t: 'Deliver 20 furniture to Kingsport', h: 'The capital wants furniture from level 3.', p: () => tg('kingsport', 'furniture'), n: 20 },
     ] },
 ];
 // from chapter 5 on, trains burn coal (point 29)
