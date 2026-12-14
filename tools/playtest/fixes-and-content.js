@@ -156,6 +156,26 @@ const fs = require('fs');
   await pg.waitForTimeout(200);
   r = await pg.evaluate(() => ({ kind: document.getElementById('modal').dataset.kind, cards: document.querySelectorAll('.lcard').length }));
   check('ledger opens', r.kind === 'ledger' && r.cards >= 4, r);
+
+  // ---- refrigerated trucks: fish spoils on ordinary trucks, never on refitted ones
+  r = await pg.evaluate(() => {
+    const { G } = H, S = G.S;
+    S.money = 1e6; S.research.reefer = 1;
+    const dp = S.bld.find(b => b.kind === 'depot') || H.nearT('depot', 'millbrook', 2, 4);
+    const run = reefer => {
+      dp.reefer = reefer;
+      const fake = { id: 999999, depot: dp.id, cargo: { g: 'fish', n: 1000 } };
+      S.trucks.push(fake); const sp0 = S.stats.spoiled;
+      for (let k = 0; k < 1000; k++) G.spoilTick();
+      S.trucks.splice(S.trucks.indexOf(fake), 1);
+      return { lost: 1000 - fake.cargo.n, spoiled: S.stats.spoiled - sp0 };
+    };
+    const plain = run(0), cold = run(1);
+    dp.reefer = 0; const ok = G.refitReefer(dp);
+    return { plain, cold, refit: ok, flag: dp.reefer };
+  });
+  check('perishables spoil on ordinary trucks', r.plain.lost > 0 && r.plain.lost === r.plain.spoiled, r);
+  check('refrigerated trucks keep fish fresh, refit works', r.cold.lost === 0 && r.refit && r.flag === 1, r);
   await pg.screenshot({ path: 'ledger.png' });
 
   console.log(errs.join('\n') || 'no errors');

@@ -25,7 +25,7 @@ function distSeg(px, py, ax, ay, bx, by) {
 }
 
 // ---------- world ----------
-const W = { ter: null, dep: null, town: null, reg: null, trees: [], nob: null, river: null };
+const W = { ter: null, dep: null, town: null, reg: null, trees: [], nob: null, river: null, gorge: null };
 function distPoly(px, py, pts) {
   let d = 1e9;
   for (let k = 0; k < pts.length - 1; k++) d = Math.min(d, distSeg(px, py, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]));
@@ -44,7 +44,7 @@ function genWorld() {
   const N1 = makeNoise(11), N2 = makeNoise(23), N3 = makeNoise(37);
   const N = MW * MH;
   const ter = new Uint8Array(N), dep = new Uint8Array(N), town = new Int8Array(N).fill(-1), reg = new Uint8Array(N);
-  const river = new Uint8Array(N), nob = new Uint8Array(N), WX = new Float32Array(N), WY = new Float32Array(N);
+  const river = new Uint8Array(N), nob = new Uint8Array(N), gorge = new Uint8Array(N), WX = new Float32Array(N), WY = new Float32Array(N);
   for (const R of MAP.regions) REGION_DEF[R.id] = R;
   const N5 = makeNoise(91), N6 = makeNoise(57);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
@@ -80,7 +80,7 @@ function genWorld() {
       for (const [cx, cy, rr, nb] of MAP.lakes) if (Math.hypot(fx - cx, fy - cy) < rr + nn * 2.5) { t = WATER; river[i] = 1; if (nb) nob[i] = 1; }
       for (const G of MAP.gorges) {
         const d = distPoly(fx, fy, G.pts) + nn * .6;
-        if (d < G.w) { t = WATER; nob[i] = 1; } else if (d < G.cw) t = CLIFF;
+        if (d < G.w) { t = WATER; nob[i] = 1; gorge[i] = 1; } else if (d < G.cw) { t = CLIFF; gorge[i] = 1; }
       }
     }
     for (const Z of MAP.channels) if (distPoly(fx, fy, Z.pts) < Z.w + nn) { t = WATER; nob[i] = 1; }
@@ -110,7 +110,7 @@ function genWorld() {
     }
   };
   for (const [x, y, r, t, wet] of MAP.deposits) blob(x, y, r, t, wet);
-  W.ter = ter; W.dep = dep; W.town = town; W.reg = reg; W.nob = nob; W.river = river;
+  W.ter = ter; W.dep = dep; W.town = town; W.reg = reg; W.nob = nob; W.river = river; W.gorge = gorge;
   // trees (visual)
   const trees = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {

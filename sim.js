@@ -732,12 +732,12 @@ function finishLandmark(b) {
 // ---------------- links: rail, sea, cable, air ----------------
 function stationTile(b) { return idx(b.x + (b.w >> 1), b.y + (b.h >> 1)); }
 const ctrOf = b => [(b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS];
-const LINK_NAMES = { rail: 'Rail line', river: 'Barge line', sea: 'Ferry route', cable: 'Cable car line', air: 'Flight route' };
+const LINK_NAMES = { rail: 'Rail line', airship: 'Airship route', river: 'Barge line', sea: 'Ferry route', cable: 'Cable car line', air: 'Flight route' };
 function planLink(type, a, b) {
   if (a === b) return { ok: false, reason: 'Pick a different one', cost: 0 };
   if (KINDS[a.kind].link !== type || KINDS[b.kind].link !== type) return { ok: false, reason: 'Both ends must be the same kind', cost: 0 };
   if (b.link) return { ok: false, reason: 'That one already has a line', cost: 0 };
-  const p = type === 'rail' ? planRail(a, b) : type === 'sea' ? planSea(a, b) : type === 'river' ? planSea(a, b, true) : type === 'cable' ? planCable(a, b) : planAir(a, b);
+  const p = type === 'rail' ? planRail(a, b) : type === 'sea' ? planSea(a, b) : type === 'river' ? planSea(a, b, true) : type === 'cable' ? planCable(a, b) : type === 'airship' ? planAirship(a, b) : planAir(a, b);
   if (p.ok && p.cost > S.money) { p.ok = false; p.reason = 'Not enough money'; }
   return p;
 }
@@ -820,10 +820,23 @@ function planSea(a, b, river) {
   const cost = r10(river ? 200 + tiles.length * 4 : 300 + tiles.length * 5);
   return { ok: true, reason: '', tiles: [], sea: tiles, cost, poly: mkPoly(chaikin(pts, 3)) };
 }
+// does the straight line between two buildings pass over a gorge?
+function crossesGorge(A, B) {
+  const n = Math.ceil(Math.hypot(A[0] - B[0], A[1] - B[1]) / TS * 3);
+  for (let k = 0; k <= n; k++) { const x = Math.floor(lerp(A[0], B[0], k / n) / TS), y = Math.floor(lerp(A[1], B[1], k / n) / TS); if (inb(x, y) && W.gorge[idx(x, y)]) return true; }
+  return false;
+}
 function planCable(a, b) {
   const A = ctrOf(a), B = ctrOf(b), d = Math.hypot(A[0] - B[0], A[1] - B[1]) / TS;
   if (d > 16.5) return { ok: false, reason: `Too far (${Math.round(d)} tiles) — cable cars span 16`, cost: 0 };
+  if (crossesGorge(A, B)) return { ok: false, reason: 'The gorge is too wide and windy for a cable — airships cross it', cost: 0 };
   return { ok: true, reason: '', cost: r10(200 + d * 30), poly: mkPoly([A, B]), dist: d };
+}
+const AIRSHIP_RANGE = 40;
+function planAirship(a, b) {
+  const A = ctrOf(a), B = ctrOf(b), d = Math.hypot(A[0] - B[0], A[1] - B[1]) / TS;
+  if (d > AIRSHIP_RANGE + .5) return { ok: false, reason: `Too far (${Math.round(d)} tiles) — airships fly ${AIRSHIP_RANGE}`, cost: 0 };
+  return { ok: true, reason: '', cost: r10(300 + d * 8), poly: mkPoly([A, B]), dist: d };
 }
 function planAir(a, b) {
   const A = ctrOf(a), B = ctrOf(b), d = Math.hypot(A[0] - B[0], A[1] - B[1]) / TS;
@@ -875,10 +888,10 @@ function removeLink(L) {
   for (const id of [L.a, L.b]) { const b = BY.get(id); if (b) { b.link = 0; b.req = {}; } }
   S.links.splice(S.links.indexOf(L), 1);
 }
-const LINK_OFF = { rail: 26, river: 34, sea: 44, cable: 0, air: 0 };
+const LINK_OFF = { rail: 26, river: 34, sea: 44, cable: 0, airship: 0, air: 0 };
 const linkStop = (L, end) => { const off = Math.min(L.poly.total / 2, LINK_OFF[L.type]); return end ? L.poly.total - off : off; };
 const railStop = linkStop;
-const LINK_CAP = { rail: 12, air: 8, river: 24, sea: 30, cable: 6 };
+const LINK_CAP = { rail: 12, air: 8, airship: 10, river: 24, sea: 30, cable: 6 };
 function linkCap(L) {
   const a = BY.get(L.a), b = BY.get(L.b), lv = Math.min(a.lvl, b.lvl);
   const m = L.type === 'rail' && S.research.express ? 1.5 : L.type === 'air' && S.research.jets ? 2 : 1;
@@ -886,7 +899,7 @@ function linkCap(L) {
 }
 function linkSpeed(L) {
   const t = L.type;
-  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : 2.5);
+  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5);
 }
 function updateLink(L, dt) {
   const v = L.veh, A = BY.get(L.a), B = BY.get(L.b);
@@ -897,13 +910,13 @@ function updateLink(L, dt) {
     if (L.type === 'sea' && eventOn('storm')) { v.timer = 1; return; }
     let room = linkCap(L) - sum(v.cargo);
     for (const g in here.sendQ) { const n = Math.min(room, Math.floor(here.sendQ[g])); if (n > 0) { add(v.cargo, g, n); add(here.sendQ, g, -n); room -= n; } }
-    if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; HOOK.sound(L.type === 'air' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
+    if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
     else v.timer = 1;
     return;
   }
   const target = linkStop(L, v.end ? 0 : 1);
   const dir = Math.sign(target - v.s), rem = Math.abs(target - v.s);
-  const acc = L.type === 'sea' || L.type === 'river' ? 10 : L.type === 'cable' ? 20 : L.type === 'rail' ? 30 : 40;
+  const acc = L.type === 'sea' || L.type === 'river' ? 10 : L.type === 'cable' || L.type === 'airship' ? 20 : L.type === 'rail' ? 30 : 40;
   const vmax = Math.min(linkSpeed(L), Math.sqrt(2 * acc * rem) + 4);
   v.v = v.v < vmax ? Math.min(vmax, v.v + acc * dt) : vmax;
   v.s += dir * Math.min(rem, v.v * dt);
@@ -992,7 +1005,12 @@ function updateBuilding(b, dt) {
     if (T.cold && w && b.served) { b.wTot += dt; if (!(b.stock.coal > 0)) b.wShort += dt; }
   }
 }
-function spoiled(b) { S.stats.spoiled++; S.today.spoil++; b.spoilT = S.t; const k = isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
+function spoiled(b) { S.stats.spoiled++; S.today.spoil++; if (b) b.spoilT = S.t; const k = !b ? 'trucks' : isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
+// a depot refitted with refrigerated trucks: their perishable cargo never spoils
+function refitReefer(b) {
+  if (!b || b.kind !== 'depot' || b.reefer || !S.research.reefer || S.money < REEFER_COST) return false;
+  spend(REEFER_COST); b.spent += REEFER_COST; b.reefer = 1; HOOK.changed(); return true;
+}
 function spoilTick() {
   const cold = !!S.research.coldstore, P = 1 / 25;
   let whSum = 0;
@@ -1009,6 +1027,13 @@ function spoilTick() {
       for (const g2 in b.inp) hit(b, b.inp, g2);
     } else if (b.kind === 'warehouse') { if (!cold) for (const g in b.store) hit(b, b.store, g, b.resOut); }
     else if (isPort(b.kind) && !cold) { for (const g in b.sendQ) hit(b, b.sendQ, g); for (const g in b.recv) hit(b, b.recv, g, b.resOut); }
+  }
+  // perishables on ordinary trucks can spoil on the road (less often than standing around)
+  for (const tr of S.trucks) {
+    const c = tr.cargo;
+    if (!c || !GOODS[c.g].perish || c.n < 1) continue;
+    const d = BY.get(tr.depot); if (d && d.reefer) continue;
+    if (Math.random() < P * .3) { c.n--; spoiled(null); } // the job keeps its reservation; unloading releases all of it
   }
   S.stats.whMax = Math.max(S.stats.whMax, whSum);
 }
@@ -1318,9 +1343,10 @@ const CHAPTERS = [
       { t: 'Grow Honeyford to level 3', h: 'Keep bread, cloth, planks and cheese in stock.', p: () => tl('honeyford') >= 3 ? 1 : 0, n: 1 },
     ] },
   { name: 'The Silver Peaks', days: 34, reg: 8,
-    intro: 'Across a deep gorge north of the Lakelands, Silverdale clings to the Silver Peaks. It’s the coldest place in the realm: keep it in coal through the winter.',
+    intro: 'Across a deep gorge north of the Lakelands, Silverdale clings to the Silver Peaks. The gorge is too wide and windy for cables: only airships cross it. It’s the coldest place in the realm, so keep it in coal through the winter.',
     goals: [
-      { t: 'Cross the gorge into the Silver Peaks', h: 'A cable car spans the gorge.', p: () => linkInto('cable', 8), n: 1 },
+      { t: 'Research Airships', h: 'Open <b>Research</b> (U).', p: () => res('airships'), n: 1 },
+      { t: 'Fly an airship over the gorge', h: 'Place an airship mast on each side, at most 40 tiles apart, and link them from the mast’s panel.', p: () => linkInto('airship', 8), n: 1 },
       { t: 'Deliver 40 coal to Silverdale', h: 'There’s a coal seam in the peaks.', p: () => tg('silverdale', 'coal'), n: 40 },
       { t: 'Deliver 40 goods to Silverdale', h: 'Bread and planks have to come over the gorge.', p: () => tgo('silverdale'), n: 40 },
       { t: 'Grow Silverdale to level 3', h: 'Keep coal, bread, planks and tools in stock.', p: () => tl('silverdale') >= 3 ? 1 : 0, n: 1 },
@@ -1457,7 +1483,7 @@ const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0 })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, state: L.veh.state, timer: L.veh.timer } })) };
   for (const k of SCALARS) data[k] = S[k];
   return data;
@@ -1479,7 +1505,7 @@ function deserialize(data) {
       const b = addBuilding(d.kind, d.x, d.y, d.dir, true);
       idmap.set(d.id, b);
       Object.assign(b, { lvl: d.lvl, out: d.out || 0, inp: d.inp || {}, store: d.store || {}, sendQ: d.sendQ || {}, recv: d.recv || {}, spent: d.spent || 0, made: d.made || 0, prog: d.prog || 0, busy: !!d.busy,
-        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null });
+        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0 });
       if (d.kind === 'town') {
         const T = TOWNS[d.town]; b.town = d.town; b.pts = d.pts || 0; b.stock = d.stock || {};
         b.plots = [];

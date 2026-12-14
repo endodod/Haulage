@@ -188,6 +188,15 @@ function drawBuilding(g, b, t, ghost) {
       g.lineCap = 'butt';
       break;
     }
+    case 'mast': {
+      g.fillStyle = '#d6d0c3'; rr(g, x0 + 3, y0 + 3, W0 - 6, H0 - 6, 10); g.fill();
+      g.strokeStyle = '#f4f1ea'; g.lineWidth = 2; g.beginPath(); g.arc(x0 + W0 / 2, y0 + H0 / 2 + 6, 17, 0, 7); g.stroke();
+      block(g, x0 + 6, y0 + 36, 18, 18, 6, roof, wall);
+      g.fillStyle = '#7d6a58'; rr(g, x0 + 38, y0 + 8, 5, 44, 2); g.fill();
+      g.fillStyle = '#5b4b3c'; circ(g, x0 + 40.5, y0 + 8, 4, '#5b4b3c');
+      g.fillStyle = '#c8473a'; g.beginPath(); g.moveTo(x0 + 43, y0 + 10); g.lineTo(x0 + 52 + Math.sin(t * 2) * 1.5, y0 + 13); g.lineTo(x0 + 43, y0 + 16); g.fill();
+      break;
+    }
     case 'cablecar': {
       g.fillStyle = '#d9d2c4'; rr(g, x0 + 4, y0 + 4, W0 - 8, H0 - 8, 8); g.fill();
       block(g, x0 + 8, y0 + 20, 48, 30, 11, roof, wall);
@@ -398,6 +407,25 @@ function drawPlane(g, L, t) {
   g.fillStyle = '#cfe8f4'; rr(g, 8, -1.6, 3, 3.2, 1.4); g.fill();
   g.restore();
 }
+// a plump airship with a gondola; it rises slowly and drifts
+function drawAirship(g, L, t) {
+  const v = L.veh, p = L.poly;
+  const [x, y, a] = polyAt(p, v.s);
+  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const flip = goingB ? 1 : -1;
+  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const alt = v.state === 'go' ? smooth(0, 90, edge) : 0, bob = Math.sin(t * 1.3 + L.id) * 1.5 * alt;
+  const ang = Math.atan2(Math.sin(a), Math.cos(a)) * .15 * flip;
+  g.fillStyle = 'rgba(40,35,25,.16)'; g.beginPath(); g.ellipse(x + 14 * alt, y + 20 * alt, 18, 6, 0, 0, 7); g.fill();
+  g.save(); g.translate(x, y - 10 * alt + bob); g.rotate(ang); g.scale(flip * Math.sign(Math.cos(a)) || 1, 1);
+  g.fillStyle = '#5b4b3c'; rr(g, -6, 7, 12, 5, 2); g.fill();
+  g.strokeStyle = 'rgba(60,50,45,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-4, 7); g.lineTo(-6, 3); g.moveTo(4, 7); g.lineTo(6, 3); g.stroke();
+  g.fillStyle = '#b07fc0'; g.beginPath(); g.ellipse(0, -2, 18, 8, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-3, -5, 11, 3, 0, 0, 7); g.fill();
+  g.fillStyle = '#8a5aa0'; g.beginPath(); g.moveTo(-15, -2); g.lineTo(-22, -9); g.lineTo(-21, -2); g.lineTo(-22, 5); g.closePath(); g.fill();
+  let k = 0; for (const gname in v.cargo) { g.fillStyle = GOODS[gname].c; rr(g, -5 + k * 3.6, 8, 3, 3, .8); g.fill(); if (++k > 2) break; }
+  g.restore();
+}
 function drawShip(g, L, t) {
   if (L.type === 'river') { drawBarge(g, L, t); return; }
   const v = L.veh, p = L.poly;
@@ -579,7 +607,7 @@ function strokeRail(g, p, a) {
 }
 function drawAirRoutes(g, t) {
   for (const L of S.links) {
-    if (L.type !== 'air') continue;
+    if (L.type !== 'air' && L.type !== 'airship') continue;
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5 / Math.max(.6, cam.z); g.setLineDash([10, 10]); g.lineDashOffset = -t * 12;
     g.beginPath(); g.moveTo(L.poly.X[0], L.poly.Y[0]); g.lineTo(L.poly.X[1], L.poly.Y[1]); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
   }
@@ -880,6 +908,7 @@ function drawGhosts(g, t) {
       else if (lt === 'sea' || lt === 'river') { g.strokeStyle = lp.ok ? 'rgba(255,255,255,.9)' : 'rgba(230,90,80,.9)'; g.lineWidth = 3; g.setLineDash([4, 8]); g.lineCap = 'round'; g.beginPath(); lp.poly.X.forEach((x, i) => i ? g.lineTo(x, lp.poly.Y[i]) : g.moveTo(x, lp.poly.Y[i])); g.stroke(); g.setLineDash([]); }
       else { g.strokeStyle = lp.ok ? 'rgba(255,255,255,.9)' : 'rgba(230,90,80,.9)'; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(lp.poly.X[0], lp.poly.Y[0]); g.lineTo(lp.poly.X[1], lp.poly.Y[1]); g.stroke(); g.setLineDash([]); }
     }
+    if (lt === 'airship' && a) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([4, 6]); g.beginPath(); g.arc((a.x + a.w / 2) * TS, (a.y + a.h / 2) * TS, AIRSHIP_RANGE * TS, 0, 7); g.stroke(); g.setLineDash([]); }
     if (lt === 'cable' && a) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([4, 6]); g.beginPath(); g.arc((a.x + a.w / 2) * TS, (a.y + a.h / 2) * TS, 16 * TS, 0, 7); g.stroke(); g.setLineDash([]); }
     for (const b of S.bld) if (isPort(b.kind) && KINDS[b.kind].link === lt && b.id !== UIS.linkFrom && !b.link) {
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2.5; g.setLineDash([6, 5]); rr(g, b.x * TS + 1, b.y * TS + 1, b.w * TS - 2, b.h * TS - 2, 10); g.stroke(); g.setLineDash([]);
@@ -932,7 +961,7 @@ function render(t, rdt) {
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable') drawCable(ctx, L, t);
-  for (const L of S.links) if (L.type === 'air') drawPlane(ctx, L, t);
+  for (const L of S.links) if (L.type === 'air') drawPlane(ctx, L, t); else if (L.type === 'airship') drawAirship(ctx, L, t);
   // screen-space overlays
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (cam.z > .45) for (const b of S.bld) {

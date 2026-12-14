@@ -41,6 +41,15 @@ const fs = require('fs');
     if (d1 && d2) check('barge valley-lakelands', G.planSea(d1, d2, true).ok, true);
     if (d2 && d3) check('barge lakelands-valley river (no water link)', G.planSea(d2, d3, true).ok, false);
     if (h1 && d1) check('no dock on the sea coast', G.canPlace('dock', h1.x, h1.y - 3, 0).reason !== '', true);
+    // the Silver Peaks gorge: cable cars can't cross it, airships can (up to 40 tiles)
+    S.research.airships = 1;
+    const g1 = nearIn('cablecar', 30, 47, 3, 12), g2 = nearIn('cablecar', 30, 34, 8, 12);
+    check('gorge cable cars placed', !!(g1 && g2), true);
+    if (g1 && g2) check('no cable car over the gorge', G.planCable(g1, g2).ok, false);
+    const m1 = nearIn('mast', 30, 50, 3, 12), m2 = nearIn('mast', 30, 30, 8, 12), m3 = nearIn('mast', 110, 74, 1, 12);
+    check('masts placed', !!(m1 && m2 && m3), true);
+    if (m1 && m2) check('airship over the gorge', G.planLink('airship', m1, m2).ok, true);
+    if (m2 && m3) check('airship range is capped', G.planLink('airship', m2, m3).ok, false);
     // every town sits in its own region
     for (const T of TOWNS) check(`${T.id} in region ${T.reg}`, W.reg[idx(T.x, T.y)], T.reg);
     return out;

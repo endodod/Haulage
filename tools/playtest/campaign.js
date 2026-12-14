@@ -144,9 +144,10 @@ const fs = require('fs');
     const { G, near, nearIn, nearT, gat, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
     S.money = 140000;
     const fw = T('fernwick'), sd = T('silverdale');
-    const c1 = nearIn('cablecar', 30, 47, 3, 12), c2 = nearIn('cablecar', 30, 34, 8, 12), dsd = nearT('depot', 'silverdale', 4, 4);
+    L.push('airships ' + G.doResearch('airships'));
+    const c1 = nearIn('mast', 30, 50, 3, 12), c2 = nearIn('mast', 30, 30, 8, 12), dsd = nearT('depot', 'silverdale', 4, 4);
     L.push('cable ends ' + (c1 && [c1.x, c1.y]) + ' ' + road(c1, fw) + ' ' + (c2 && [c2.x, c2.y]) + ' ' + road(c2, sd) + ' dsd ' + road(dsd, sd));
-    const cp = G.planLink('cable', c1, c2); L.push('cable ' + (cp.reason || 'ok') + ' ' + !!G.buildLink('cable', c1, c2, cp));
+    const cp = G.planLink('airship', c1, c2); L.push('airship ' + (cp.reason || 'ok') + ' ' + !!G.buildLink('airship', c1, c2, cp));
     for (const [k, f] of [['colliery', () => gat('colliery', 'silverdale')], ['colliery', () => gat('colliery', 'silverdale')], ['lumber', () => gat('lumber', 'silverdale')], ['sawmill', () => nearT('sawmill', 'silverdale', 6, -4)], ['mine', () => gat('mine', 'silverdale')], ['warehouse', () => nearT('warehouse', 'silverdale', -6, 4)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, sd) : 'NOPLACE')); }
     for (const [k, f] of [['farm', () => gat('farm', 'fernwick')], ['bakery', () => nearT('bakery', 'fernwick', 7, 0)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, fw) : 'NOPLACE')); }
     const wsd = S.bld.filter(b => b.kind === 'warehouse').pop(); if (wsd) wsd.mode.coal = 2;

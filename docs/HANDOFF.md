@@ -61,8 +61,12 @@ Branch **`claude/project-thread-26ss8v`** (based on `claude/fixes-and-content`).
 - `regions.js` checks a barge line across the lake chain and that a valley river dock can't reach the Lakelands.
 - `campaign.js` now plays all ten chapters. At this commit the bot finishes chapters 1, 3, 5 and 7 on its own; 2, 4, 6, 8, 9 and 10 need forcing (simple build orders, and the new chapters are unbalanced so far). Balance is step 5.
 
+**Step 3: refrigerated trucks and airships are in.**
+- Refrigerated trucks: depot refit (`refitReefer`, `b.reefer`, saved), unlocked by research `reefer` (chapter 7). Perishables on ordinary trucks now spoil in transit at 0.3× the producer rate (`spoilTick`). Not a chapter 7 goal yet.
+- Airships: `mast` (Airship Mast, 2 × 2), link type `airship`, research `airships` (chapter 8), range `AIRSHIP_RANGE` = 40. `W.gorge` marks gorge water and walls; `planCable` refuses lines that cross it, so the Silver Peaks need airships. Chapter 8 goals use them.
+- Next in step 3: conveyor belts, multi-stop lines, pipelines. `FEATURES.md` tracks the points.
+
 **Known gaps for later steps:**
-- Cable cars still span any 16 tiles. Before the Silver Peaks open, the gorge must need airships: restrict cable cars to cliff crossings or make the gorge wider than 16.
 - The barriers into the Quarry Hills and Bramble Heath are ridge and river only (trains or tunnels get in); they rely on the region lock.
 
 ## The user's decisions for the next step
