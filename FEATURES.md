@@ -421,9 +421,9 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
 - Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
 - Balance (for 12): a workshop whose input a nearby town also buys starves. In the salt-fish playtest Saltmere took about 47 of 50 fish and the curing house got 2 or 3, even when marked as priority. Trucks score town wants (prio 2) above workshop inputs; consider ranking a workshop input above a town want the town already has in stock. The playtest now marks the curing house as priority and waits up to 12 minutes, and the flake is gone.
-- Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
-- Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).
-- Idea: a per-challenge best time on the welcome screen, next to the achievements.
+- ~~Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.~~ `[x]` Done: ferry, plane and airship lines with 3+ stops get a "Run in a loop" button in a stop's panel (the closing leg costs like a normal leg). The vehicle then always goes on to the next stop round the loop; adding or removing a stop switches the loop off. Saved. `setLoop` in `sim.js`, test `tools/playtest/polish.js`. Balance (for 12): check whether loops should be cheaper to run than back-and-forth lines.
+- ~~Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).~~ `[x]` Done: the last 120 frames go to `haulage.timelapse`, tagged with a game id (`S.gid`, saved); a retried chapter drops frames from the days it rewound. `extras.js`, test `polish.js`.
+- ~~Idea: a per-challenge best time on the welcome screen, next to the achievements.~~ `[x]` Done: best days per challenge in `haulage.challengeBest`, shown on each challenge button and on the win screen ("new best"). `extras.js`, test `polish.js`.
 - Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
