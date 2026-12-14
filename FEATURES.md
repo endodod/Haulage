@@ -406,7 +406,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
 
-## 49. Finances that matter later `[~]` claude/project-thread-esbt24 (transport thread)
+## ~~49. Finances that matter later~~ `[x]` Done (finance.js): **upkeep surcharge** past 60 assets (buildings, trucks, belts, line legs): ×(1 + 0.4·(extra/100)^1.5), shown in the ledger; **stepped loan interest** (1% a day on the first $5,000, 1.5% up to $10,000, 2.5% above) and owing $12,000+ with a negative bank costs 1 reputation a day; a **quarterly report** every season (toast + ledger table): sales, upkeep and profit per chain, where a chain's upkeep includes its share of the gatherers and workshops that fed it, plus hauling and interest lines and goods made but never sold. Test in `tools/playtest/economy.js`.
 
 Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
 
@@ -447,6 +447,7 @@ Found while building; fix or tune these as their own points.
 - ~~Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).~~ `[x]` Done: the last 120 frames go to `haulage.timelapse`, tagged with a game id (`S.gid`, saved); a retried chapter drops frames from the days it rewound. `extras.js`, test `loops-replays.js`.
 - ~~Idea: a per-challenge best time on the welcome screen, next to the achievements.~~ `[x]` Done: best days per challenge in `haulage.challengeBest`, shown on each challenge button and on the win screen ("new best"). `extras.js`, test `loops-replays.js`.
 - Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
+- Balance (for 12, from point 49): first guesses to tune with the bot: NET_FREE 60 assets, NET_K 0.4, NET_POW 1.5 (a 160-asset network pays ×1.4 upkeep); loan tiers 1% / 1.5% / 2.5% at $5,000 / $10,000; creditor warning at $12,000 debt with a negative bank (−1 reputation a day). Check a late chapter-10 network isn't crushed by the surcharge.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned

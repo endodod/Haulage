@@ -146,7 +146,7 @@ function marketSell(b, g, n, tr) {
   const ship = b.link ? Math.max(0, Math.min(n, Math.floor(b.req[g] || 0) - Math.floor(b.sendQ[g] || 0))) : 0, sell = n - ship;
   if (sell > 0) {
     const pay = Math.round(marketPrice(g) * sell * satFactor(b, g));
-    addSat(b, g, sell); earn(pay);
+    addSat(b, g, sell); earn(pay); finSale(g, pay);
     S.stats.exported = (S.stats.exported || 0) + sell; S.stats.exportPay = (S.stats.exportPay || 0) + pay;
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
   }
@@ -158,7 +158,7 @@ const LOANS = [2000, 5000, 10000], LOAN_MAX = 20000, LOAN_RATE = .01;
 function borrow(n) {
   if (!LOANS.includes(n) || (S.debt || 0) + n > LOAN_MAX || S.over) return false;
   S.debt = (S.debt || 0) + n; S.money += n;
-  HOOK.toast(`Borrowed ${fmt(n)}. Interest is ${Math.round(LOAN_RATE * 100)}% a day until you pay it back.`, ''); HOOK.sound('coin');
+  HOOK.toast(`Borrowed ${fmt(n)}. Interest is now ${fmt(interestPerDay())} a day (${(loanRateAt(S.debt - 1) * 100).toFixed(1).replace('.0', '')}% on the top part) until you pay it back.`, ''); HOOK.sound('coin');
   return true;
 }
 function repay(n) {
@@ -168,7 +168,7 @@ function repay(n) {
   HOOK.toast(S.debt ? `Repaid ${fmt(n)}. ${fmt(S.debt)} still owed.` : 'Loan paid off. 🎉', S.debt ? '' : 'goal');
   return n;
 }
-const interestPerDay = () => Math.round((S.debt || 0) * LOAN_RATE);
+const interestPerDay = () => loanInterest(S.debt || 0); // steps up the more you owe (finance.js, point 49)
 
 // ---------------- 21. chained town requests ----------------
 const STORY_CHAINS = [
@@ -385,8 +385,8 @@ function econBuildingHTML(b) {
 }
 function loanHTML() {
   const d = S.debt || 0;
-  let s = `<div class="lcard"><h4>Loans</h4><div class="kv"><span>Owed</span><b>${fmt(d)}</b></div><div class="kv"><span>Interest</span><b>${fmt(interestPerDay())}/day (${Math.round(LOAN_RATE * 100)}%)</b></div><div class="kv"><span>Interest paid so far</span><b>${fmt(S.stats.interest || 0)}</b></div>`;
+  let s = `<div class="lcard"><h4>Loans</h4><div class="kv"><span>Owed</span><b>${fmt(d)}</b></div><div class="kv"><span>Interest</span><b>${fmt(interestPerDay())}/day</b></div><div class="kv"><span>Interest paid so far</span><b>${fmt(S.stats.interest || 0)}</b></div>`;
   s += `<div class="gfilter" style="margin-top:6px">${LOANS.map(n => `<button class="btn ghost" data-act="borrow" data-n="${n}" ${d + n > LOAN_MAX ? 'disabled' : ''}>Borrow ${fmt(n)}</button>`).join('')}</div>`;
   if (d) s += `<div class="gfilter" style="margin-top:6px"><button class="btn" data-act="repay" ${S.money < 1 ? 'disabled' : ''}>Repay ${fmt(Math.min(d, Math.max(0, Math.floor(S.money))))}</button></div>`;
-  return s + `<p class="muted" style="margin-top:6px">Borrow up to ${fmt(LOAN_MAX)} in total.</p></div>`;
+  return s + `<p class="muted" style="margin-top:6px">Borrow up to ${fmt(LOAN_MAX)} in total. Interest is 1% a day on the first ${fmt(5000)}, 1.5% up to ${fmt(10000)} and 2.5% above. Owing ${fmt(CREDITOR_DEBT)} or more with an empty bank costs reputation.</p></div>`;
 }
