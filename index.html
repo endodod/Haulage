@@ -156,6 +156,9 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 #menu{position:fixed;top:74px;right:14px;width:230px;padding:8px;z-index:10}
 #menu button{display:flex;width:100%;padding:10px 12px;border-radius:10px;font-weight:800;font-size:14px;justify-content:space-between}
 #menu button:hover{background:var(--panel2)}
+#sndBox{padding:2px 12px 8px;display:grid;gap:4px}
+#sndBox .snd{display:grid;grid-template-columns:76px 1fr;align-items:center;font-size:12px;font-weight:800;color:var(--muted)}
+#sndBox input{width:100%;accent-color:var(--accent)}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#70bed6;z-index:50;color:#fff;font-weight:900;font-size:20px}
 #money.neg{color:var(--bad)}
 #clock.winter{color:#5b8fd1}
@@ -365,6 +368,7 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
 <script src="qol.js"></script>
 <script src="extras.js"></script>
 <script src="polish.js"></script>
+<script src="audio.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

@@ -16,11 +16,12 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ## High priority
 
-## 53. Sound upgrade and music theme `[~]` (user request) claude/project-thread-x3r6po
-Today all sound is single oscillator blips in `ui.js` (`blip`, `HOOK.sound`), with one on/off switch in the menu and no music.
-- **Sound upgrade**: richer effects made in Web Audio, no files needed (soft envelopes, a little reverb, layered tones). Sounds for things that have none yet: trains, planes, airships, ferries leaving, construction, research done, contract won and lost, hazards, storms and rain, plus a quiet ambient bed that follows the map (birds by day, crickets at night, waves near the coast, wind in winter).
-- **Music theme**: a calm, original generative theme (chords plus a simple melody, made in Web Audio) that loops without repeating exactly, changes mood with season and time of day, and fades under big moments (chapter done, victory).
-- **Controls**: separate volume sliders for music, effects and ambience, plus mute. Settings are saved. Sound starts only after the first click (browser autoplay rule) and pauses when the tab is hidden.
+## ~~53. Sound upgrade and music theme~~ `[x]` (user request) done on `claude/project-thread-x3r6po`, in `audio.js` (all Web Audio, no files). Test `tools/playtest/sound.js`.
+- **Effects**: 20 sounds with soft envelopes, bell tones and a shared reverb, replacing the old one-oscillator blips. New ones: train chug and whistle, ship horn, plane whoosh, construction, research done, contract won and lost, events, hazards, thunder. Line departures are capped at one per kind every 1.5 s.
+- **Music**: a slow generative theme (pad chords, bass, a plucked melody) that picks a new chord progression every 8 bars, so it never repeats exactly. Key follows the season (minor in winter), and it gets slower, darker and sparser at night. It ducks under level-ups, goals, research and failures.
+- **Ambience**: wind (stronger in winter and storms), waves when the camera is over water, birds by day when zoomed in, crickets at night, thunder in storms.
+- **Controls**: the menu has Music, Effects and Ambience sliders under the Sound on/off button. Settings are saved in `haulage.audio`. Audio starts on the first click or key press and pauses while the tab is hidden.
+- Open for the user: listen to it on real speakers and say what to change (volume balance, tempo, mood).
 
 ## ~~46. Mark town-reserved tiles when placing a building~~ `[x]` HIGH PRIORITY, done: while a build or copy tool is active, town land on screen gets red diagonal hatching with a dashed red outline (`drawTownLand` in `render.js`); the ghost's own tiles still turn red where they're blocked.
 

@@ -992,7 +992,7 @@ function initUI() {
   $('menu').onclick = e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'mHelp') { $('menu').classList.add('hidden'); openWelcome(); }
-    else if (id === 'mSound') { soundOn = !soundOn; $('mSound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); }
+    else if (id === 'mSound') { if (typeof AUDIO !== 'undefined') AUDIO.toggle(); else { soundOn = !soundOn; $('mSound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); } }
     else if (id === 'mSave') { HOOK.toast(saveGame() ? 'Game saved' : 'Saving isn’t available here'); $('menu').classList.add('hidden'); }
     else if (id === 'mNew') {
       if (!armNew) { armNew = 1; $('mNew').textContent = 'Click again to restart'; setTimeout(() => { armNew = 0; $('mNew').textContent = 'New campaign'; }, 2500); }

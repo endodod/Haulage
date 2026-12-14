@@ -1415,7 +1415,7 @@ function researchState(r) {
 function doResearch(id) {
   const r = RBYID[id]; if (researchState(r).st !== 'ready') return false;
   spend(r.cost); S.research[id] = 1;
-  HOOK.toast(`Research done: <b>${r.name}</b>`, 'big'); HOOK.sound('level');
+  HOOK.toast(`Research done: <b>${r.name}</b>`, 'big'); HOOK.sound('research');
   return true;
 }
 
@@ -1452,6 +1452,7 @@ function makeEvent(force) {
   S.events.push(e); S.stats.events++;
   if (HZ[e.type]) hazardStart(e);
   HOOK.toast(`${EVENT_INFO[e.type].icon} <b>${EVENT_INFO[e.type].name}.</b> ${eventText(e)}.`, e.type === 'cavein' || e.type === 'storm' || HZ[e.type] ? 'bad' : 'big');
+  HOOK.sound(e.type === 'cavein' || e.type === 'storm' || HZ[e.type] ? 'hazard' : 'event');
   return e;
 }
 function eventTick() {
@@ -1554,11 +1555,12 @@ function contractTick() {
     const c = S.contracts[i];
     if (c.got >= c.n) {
       S.contracts.splice(i, 1); earn(c.reward); S.stats.contractsDone++;
-      HOOK.toast(`Contract done: <b>${c.n} ${GOODS[c.g].name}</b> for ${townName(c.town)} <span class="rw">+${fmt(c.reward)}</span>`, 'goal'); HOOK.sound('goal');
+      HOOK.toast(`Contract done: <b>${c.n} ${GOODS[c.g].name}</b> for ${townName(c.town)} <span class="rw">+${fmt(c.reward)}</span>`, 'goal'); HOOK.sound('contract');
       repChange(5, 'Contract fulfilled');
       if (c.chain) chainDone(c);
     } else if (S.t > c.due) {
       S.contracts.splice(i, 1); S.stats.contractsFailed++; S.chs.failed++;
+      HOOK.sound('lost');
       repChange(-7, `Contract for ${townName(c.town)} failed`);
     } else if (S.rival && c.rvRate) {
       c.rv = Math.min(c.n, (c.rv || 0) + c.rvRate);
