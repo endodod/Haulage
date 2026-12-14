@@ -315,7 +315,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 - 45.A1 `[x]` **Animated water.** Water is baked into the terrain chunks, so it never moves. Draw a cheap moving layer on top of visible water: drifting light glints and a slow shimmer, clipped to a water mask. Where: new `drawWater(g,t)` in `render.js`, called after `TERRAIN.draw`; water mask via `landMask` in `world.js`. Size M. _Done: `drawWaterGlints` in `render.js`, sparkles on open water above zoom 0.3._
 - 45.A2 `[ ]` **Shore foam that breathes.** A thin white line along coasts that pulses in and out. Precompute the coast tile edges once. Where: `world.js` (coast edge list), `render.js` draw pass. Size M.
-- 45.A3 `[ ]` **Seasonal ground tint.** Only winter changes the land today. Add a warm golden autumn tint and a fresh spring green, faded in like the snow mask. Where: `drawOverlays` + `winterAmt`-style `seasonAmt()` in `render.js`. Size S.
+- 45.A3 `[x]` **Seasonal ground tint.** Only winter changes the land today. Add a warm golden autumn tint and a fresh spring green, faded in like the snow mask. Where: `drawOverlays` + `winterAmt`-style `seasonAmt()` in `render.js`. Size S. _Done: autumn tints land golden and turns broadleaf trees orange; early spring is a fresh green. Tiles next to water stay untinted because the 1 px-per-tile mask can't follow the wavy painted coast._
 - 45.A4 `[ ]` **Ambient occlusion under buildings.** A soft dark blur around each building footprint so they sit in the ground instead of floating. Where: `drawBuilding` start, or a shadow pass before buildings in `render()`. Size S.
 - 45.A5 `[ ]` **Resource patch detail.** Patches (ore, clay, fish, salt) are colour blobs. Add small scattered rocks, clay cracks, salt crystals, fish shadows. Where: `shadePx` / chunk paint in `world.js` (baked, so no frame cost). Size M.
 - 45.A6 `[ ]` **Grass and flower specks.** Tiny scattered tufts and flowers on open grass, baked into chunks. Where: `shadePx` in `world.js`. Size S.
@@ -324,7 +324,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 **45B. Buildings and towns**
 
 - 45.B1 `[x]` **Working animations.** Windmill sails turning, sawmill blade spinning, mine cart moving, smoke only when working (smoke already exists for some). Where: `drawBuilding` in `render.js` (it gets `t` already). Size M. _Done: tractor on farms, axe at lumber camps, digger at clay pits, pick at quarries, rake at salt works, picker in vineyards, swinging fish, flickering kiln/smelter/glassworks fire, oven glow, toolsmith hammer with sparks, weaver loom, potter's wheel (sawmill blade, mine cart, paper mill wheel already moved)._
-- 45.B2 `[ ]` **Visible stockpiles.** Crates/sacks piling up beside a building as its output store fills, coloured by good. Shows at a glance where goods are stuck. Where: `drawBuilding`, reading `b.out`. Size S.
+- 45.B2 `[x]` **Visible stockpiles.** Crates/sacks piling up beside a building as its output store fills, coloured by good. Shows at a glance where goods are stuck. Where: `drawBuilding`, reading `b.out`. Size S. _Done: a store's crates by the entrance now stack a second layer (up to 18) as it fills._
 - 45.B3 `[ ]` **Upgrade level visible.** Each building level adds something (extra chimney, flag, bigger roof, fence). Where: `drawBuilding` per kind, uses `b.lvl`. Size M.
 - 45.B4 `[ ]` **Town house variety.** Houses are one shape. Add 3–4 shapes (L-shape, two-storey, cottage with garden, shop with awning), picked from the plot seed; level 3+ towns get taller houses. Where: `drawHouse` in `render.js`. Size M.
 - 45.B5 `[ ]` **Town growth pop-in.** New houses scale up with a little bounce and a dust puff instead of appearing. Where: `drawHouse` + spawn time on the plot (`sim.js` sets it). Size S.
@@ -335,7 +335,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 - ~~45.C1 **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.~~ `[x]` Done: reefer depots' trucks (driving and parked) have a closed white box with a blue stripe; with Bigger Trucks the box is longer and shows more cargo (`truckLong`).
 - 45.C2 `[ ]` **Turning and braking.** Trucks lean slightly into turns, small dust puff when starting on dirt roads. Where: `drawTruckShape`, `emitSmoke`. Size S.
-- 45.C3 `[ ]` **Wakes behind ships and barges.** A fading V-shaped wake trail. Where: `drawShip`, `drawBarge` + FX. Size S.
+- 45.C3 `[x]` **Wakes behind ships and barges.** A fading V-shaped wake trail. Where: `drawShip`, `drawBarge` + FX. Size S. _Done: ferries and barges trail a V-shaped wake with churned water at the stern._
 - ~~45.C4 **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.~~ `[x]` Done: steam puffs from moving engines (thin puffs when out of coal), open hopper wagons with a heap for bulk goods, round tank wagons for liquids, covered vans for the rest (`wagonKind`).
 - ~~45.C5 **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.~~ `[x]` Done: planes already had both; airships now also grow as they climb and their shadow fades and shrinks with height.
 - ~~45.C6 **Vehicle headlights** at night (pairs with FEATURES #33 Day and night). Where: `drawTruckShape`, `drawTrain`. Size S.~~ `[x]` Done: trucks already had headlights (#33); trains now throw a headlamp beam and flying planes blink red/green wing lights (`drawNight` in events.js).
@@ -351,9 +351,9 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45E. Effects and feedback**
 
-- 45.E1 `[ ]` **Build/demolish juice.** Building drops in with a squash-and-stretch, dust ring on placement, debris puff on demolish. Where: `HOOK.float` / `addFX` types, `drawBuilding` scale. Size S.
-- 45.E2 `[ ]` **Delivery sparkle.** When a town gets a delivery, a small burst of the good's colour above the town. Where: `addFX` new type, triggered from `sim.js` delivery hook. Size S.
-- 45.E3 `[ ]` **Level-up celebration.** Town level up: confetti burst and a ring pulse. Where: `addFX`, `drawFX`. Size S.
+- 45.E1 `[x]` **Build/demolish juice.** Building drops in with a squash-and-stretch, dust ring on placement, debris puff on demolish. Where: `HOOK.float` / `addFX` types, `drawBuilding` scale. Size S. _Done: new buildings drop in with a squash-and-settle and a dust ring; demolished ones burst into debris and dust (`watchBuildings` in `render.js`, render-side, so loads and retries make no effects)._
+- 45.E2 `[x]` **Delivery sparkle.** When a town gets a delivery, a small burst of the good's colour above the town. Where: `addFX` new type, triggered from `sim.js` delivery hook. Size S. _Done: `HOOK.deliver` (one line in `sim.js` town selling) sprays sparkles in the good's colour above the town._
+- 45.E3 `[x]` **Level-up celebration.** Town level up: confetti burst and a ring pulse. Where: `addFX`, `drawFX`. Size S. _Done: town level-up gives confetti and two golden ring pulses._
 - 45.E4 `[ ]` **Road placement preview** animates along the drag path, red where blocked. Where: `drawGhosts`. Size S.
 - 45.E5 `[ ]` **Selection outline.** Selected building gets a soft animated glow outline instead of a plain box. Where: `drawGhosts` / selection draw. Size S.
 - 45.E6 `[ ]` **Route highlight.** Hovering a depot or link draws the routes its trucks drive, with moving dashes. Where: new pass in `render()`, data from `S.trucks` / links. Size M.
@@ -380,6 +380,8 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H1 `[x]` **Cache static layers.** Trees and houses are redrawn every frame; bake them per chunk like the terrain and only redraw on change. Where: `render.js` + chunk cache like `makeTerrain`. Size L. _Done for trees, lock and fog (see H0); houses are still drawn live, they were cheap in profiling._
 - 45.H2 `[x]` **Skip invisible links.** Ships, trains, cables are drawn even when off-screen; cull with the existing `vis()` check. Where: `render()`. Size S. _Done: links whose route is off-screen and off-screen trucks are skipped._
 - 45.H3 `[x]` **FPS / draw-time readout** behind a debug key, to measure the above. Where: `main.js` loop. Size S. _Done: F3 shows fps, render ms, zoom and composite count (bottom right)._
+- 45.H4 `[ ]` **Bake seasonal tints into the terrain composites.** Autumn/spring tint and snow are still a screen-sized overlay when zoomed in; baking them per season into the chunk images (as the zoomed-out composites already do with snow) would save a full-screen blit per frame and let the tint follow the painted coast instead of 1 px-per-tile steps. Where: `compositeChunk` / `drawSeasonTint` in `render.js`. Size M.
+- 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S.
 
 
 ---

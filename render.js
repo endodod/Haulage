@@ -377,7 +377,7 @@ function drawBuilding(g, b, t, ghost) {
   for (let k = 1; k < b.lvl; k++) { circ(g, x0 + 9 + (k - 1) * 7, y0 + H0 - 8, 3, '#fff'); circ(g, x0 + 9 + (k - 1) * 7, y0 + H0 - 8, 2, '#f0b429'); }
   // stock crates near entrance
   const crates = [];
-  if (isGather(b.kind) || isMake(b.kind)) for (let k = 0; k < Math.min(b.out, 9); k++) crates.push(GOODS[K.out].c);
+  if (isGather(b.kind) || isMake(b.kind)) for (let k = 0; k < Math.min(b.out, 18); k++) crates.push(GOODS[K.out].c); // 45.B2: a second layer stacks on top as the store fills
   else if (b.kind === 'warehouse') for (const gname in b.store) for (let k = 0; k < Math.min(Math.round(b.store[gname]), 12) && crates.length < 15; k++) crates.push(GOODS[gname].c);
   else if (isPort(b.kind)) { for (const o of [b.sendQ, b.recv]) for (const gname in o) for (let k = 0; k < Math.floor(o[gname]) && crates.length < 12; k++) crates.push(GOODS[gname].c); }
   if (crates.length) {
@@ -386,8 +386,8 @@ function drawBuilding(g, b, t, ghost) {
     const bx = ex - D[0] * TS * .95, by = ey - D[1] * TS * .95;
     const px = -D[1], py = D[0];
     for (let k = 0; k < crates.length; k++) {
-      const col = k % 3, row = (k / 3) | 0;
-      const cx = bx + px * (13 + col * 6.5) - D[0] * row * 6.5, cy = by + py * (13 + col * 6.5) - D[1] * row * 6.5;
+      const kk = k % 9, layer = (k / 9) | 0, col = kk % 3, row = (kk / 3) | 0;
+      const cx = bx + px * (13 + col * 6.5) - D[0] * row * 6.5 + layer * 1.2, cy = by + py * (13 + col * 6.5) - D[1] * row * 6.5 - layer * 3.2;
       g.fillStyle = 'rgba(60,45,30,.25)'; rr(g, cx - 2.5, cy - 1.5, 6, 6, 1.5); g.fill();
       g.fillStyle = crates[k]; rr(g, cx - 3, cy - 3, 6, 6, 1.5); g.fill();
       if (crates[k] === GOODS.wool.c) { g.strokeStyle = '#cfc6b5'; g.lineWidth = .8; g.stroke(); }
@@ -412,7 +412,7 @@ function drawTree(g, tr, snow) {
     }
     return;
   }
-  const c = tr.s < .33 ? '#76ad62' : tr.s < .66 ? '#86ba6c' : '#6ba35c';
+  const c = treeAutumn && !snow ? (tr.s < .33 ? '#d9893e' : tr.s < .66 ? '#e2ad48' : '#c9663c') : tr.s < .33 ? '#76ad62' : tr.s < .66 ? '#86ba6c' : '#6ba35c';
   circ(g, tr.x, tr.y, tr.r, c);
   circ(g, tr.x - tr.r * .3, tr.y - tr.r * .35, tr.r * .45, snow ? '#f4f6f6' : shade(c, .22));
 }
@@ -530,16 +530,30 @@ function drawAirship(g, L, t) {
   let k = 0; for (const gname in v.cargo) { g.fillStyle = GOODS[gname].c; rr(g, -5 + k * 3.6, 8, 3, 3, .8); g.fill(); if (++k > 2) break; }
   g.restore();
 }
+// V-shaped wake trailing a boat (45.C3): two arms spreading out behind the stern, fading with distance
+function drawWake(g, p, s, dir, len, w0, t) {
+  const arms = [[], []];
+  for (let d = 0; d <= len; d += 5) {
+    const [x, y, a] = polyAt(p, s - dir * d); const nx = -Math.sin(a), ny = Math.cos(a), spread = w0 + d * .32 + Math.sin(t * 5 - d * .35) * .8;
+    arms[0].push([x + nx * spread, y + ny * spread]); arms[1].push([x - nx * spread, y - ny * spread]);
+  }
+  g.lineCap = 'round';
+  for (const arm of arms) for (let i = 1; i < arm.length; i++) {
+    const u = i / arm.length;
+    g.strokeStyle = `rgba(255,255,255,${.55 * (1 - u)})`; g.lineWidth = 2.2 * (1 - u * .5);
+    g.beginPath(); g.moveTo(arm[i - 1][0], arm[i - 1][1]); g.lineTo(arm[i][0], arm[i][1]); g.stroke();
+  }
+  // churned water right behind the stern
+  const [sx, sy] = polyAt(p, s - dir * 4);
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(sx, sy, 4 + Math.sin(t * 7) * .8, 0, 7); g.fill();
+}
 function drawShip(g, L, t) {
   if (L.type === 'river') { drawBarge(g, L, t); return; }
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
   const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 2 + L.id) * .06;
-  if (v.state === 'go') for (let k = 1; k <= 3; k++) {
-    const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 9);
-    g.fillStyle = `rgba(255,255,255,${.35 - k * .09})`; g.beginPath(); g.ellipse(wx, wy, 5 + k * 2, 3 + k, ang, 0, 7); g.fill();
-  }
+  if (v.state === 'go') drawWake(g, p, v.s - (goingB ? 1 : -1) * 14, goingB ? 1 : -1, 70, 5, t);
   g.save(); g.translate(x, y); g.rotate(ang + bob);
   g.fillStyle = 'rgba(30,60,80,.2)'; g.beginPath(); g.ellipse(2, 3, 20, 8, 0, 0, 7); g.fill();
   g.fillStyle = '#c8473a'; g.beginPath(); g.moveTo(-17, -7); g.lineTo(11, -7); g.quadraticCurveTo(21, 0, 11, 7); g.lineTo(-17, 7); g.quadraticCurveTo(-20, 0, -17, -7); g.fill();
@@ -557,10 +571,7 @@ function drawBarge(g, L, t) {
   const [x, y, a] = polyAt(p, v.s);
   const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 1.6 + L.id) * .03;
-  if (v.state === 'go') for (let k = 1; k <= 2; k++) {
-    const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 10);
-    g.fillStyle = `rgba(255,255,255,${.3 - k * .1})`; g.beginPath(); g.ellipse(wx, wy, 5 + k * 2, 3 + k, ang, 0, 7); g.fill();
-  }
+  if (v.state === 'go') drawWake(g, p, v.s - (goingB ? 1 : -1) * 15, goingB ? 1 : -1, 40, 4, t);
   g.save(); g.translate(x, y); g.rotate(ang + bob);
   g.fillStyle = 'rgba(30,60,80,.2)'; g.beginPath(); g.ellipse(2, 3, 19, 7, 0, 0, 7); g.fill();
   g.fillStyle = '#6b4b3a'; rr(g, -17, -6, 34, 12, 5); g.fill();
@@ -763,7 +774,7 @@ function updateFX(dt) {
   for (let i = FX.length - 1; i >= 0; i--) {
     const f = FX[i]; f.age += dt;
     if (f.age >= f.life) { FX.splice(i, 1); continue; }
-    if (f.vx != null) { f.x += f.vx * dt; f.y += f.vy * dt; }
+    if (f.vx != null) { if (f.gy) f.vy += f.gy * dt; if (f.drag) { f.vx *= Math.exp(-f.drag * dt); f.vy *= Math.exp(-f.drag * dt); } f.x += f.vx * dt; f.y += f.vy * dt; }
   }
 }
 function drawFX(g) {
@@ -774,9 +785,74 @@ function drawFX(g) {
     } else if (f.type === 'crate') {
       const x = lerp(f.fx, f.x, u), y = lerp(f.fy, f.y, u) - Math.sin(u * Math.PI) * 14;
       g.fillStyle = f.color; rr(g, x - 3, y - 3, 6, 6, 1.5); g.fill();
+    } else if (f.type === 'ring') { // dust ring when a building lands
+      g.strokeStyle = `rgba(214,196,160,${.7 * (1 - u)})`; g.lineWidth = 5 * (1 - u) + 1;
+      g.beginPath(); g.ellipse(f.x, f.y, f.r * (.6 + u * .7), f.r * (.6 + u * .7) * .75, 0, 0, 7); g.stroke();
+    } else if (f.type === 'spark') { // delivery sparkle: a little four-point star
+      const s = f.r * (1 - u * .6);
+      g.globalAlpha = 1 - smooth(.5, 1, u); g.fillStyle = f.color;
+      g.beginPath(); g.moveTo(f.x, f.y - s); g.lineTo(f.x + s * .3, f.y - s * .3); g.lineTo(f.x + s, f.y); g.lineTo(f.x + s * .3, f.y + s * .3); g.lineTo(f.x, f.y + s); g.lineTo(f.x - s * .3, f.y + s * .3); g.lineTo(f.x - s, f.y); g.lineTo(f.x - s * .3, f.y - s * .3); g.closePath(); g.fill();
+      g.globalAlpha = 1;
+    } else if (f.type === 'confetti') {
+      g.save(); g.translate(f.x, f.y); g.rotate(f.rot + f.age * f.spin); g.globalAlpha = 1 - smooth(.7, 1, u);
+      g.fillStyle = f.color; g.fillRect(-2.5, -1.5 * Math.abs(Math.cos(f.age * 6 + f.rot)), 5, 3 * Math.abs(Math.cos(f.age * 6 + f.rot)) + .4); g.restore();
+    } else if (f.type === 'pulse') { // ring pulse around a town that levelled up
+      g.strokeStyle = `rgba(240,180,41,${.8 * (1 - u)})`; g.lineWidth = 4 * (1 - u) + 1;
+      g.beginPath(); g.arc(f.x, f.y, f.r * (.3 + u), 0, 7); g.stroke();
+    } else if (f.type === 'debris') {
+      g.globalAlpha = 1 - smooth(.6, 1, u); g.fillStyle = f.color; rr(g, f.x - 2, f.y - 2, 4, 4, 1); g.fill(); g.globalAlpha = 1;
     }
   }
 }
+// ---------------- building juice (45.E1), delivery sparkle (45.E2), level-up (45.E3) ----------------
+// watched from the renderer: a building id that shows up is new (bounce + dust ring), one that disappears
+// was demolished (debris); a town whose level goes up gets confetti. Many changes at once (load, new
+// game, retry) count as a reset and make no effects.
+const JUICE = { born: new Map(), known: new Map(), lvl: new Map(), init: false };
+function watchBuildings(t) {
+  const seen = new Set(); let added = [], gone = [];
+  for (const b of S.bld) { seen.add(b.id); if (!JUICE.known.has(b.id)) added.push(b); }
+  for (const [id, r] of JUICE.known) if (!seen.has(id)) gone.push(r);
+  const reset = !JUICE.init || added.length + gone.length > 3;
+  for (const b of added) {
+    JUICE.known.set(b.id, { x: b.x, y: b.y, w: b.w, h: b.h, c: (KINDS[b.kind] || {}).roof || '#c9b9a5' });
+    if (reset || b.kind === 'town') continue;
+    JUICE.born.set(b.id, t);
+    addFX({ type: 'ring', x: (b.x + b.w / 2) * TS, y: (b.y + b.h / 2 + .2) * TS, r: Math.max(b.w, b.h) * TS * .62, life: .55 });
+  }
+  for (const r of gone) {
+    for (const [id, rr0] of JUICE.known) if (rr0 === r) JUICE.known.delete(id);
+    if (reset) continue;
+    const cx = (r.x + r.w / 2) * TS, cy = (r.y + r.h / 2) * TS;
+    for (let k = 0; k < 10; k++) addFX({ type: 'debris', x: cx + (Math.random() - .5) * r.w * TS * .6, y: cy + (Math.random() - .5) * r.h * TS * .6, vx: (Math.random() - .5) * 70, vy: -30 - Math.random() * 40, gy: 160, drag: 1.5, color: k % 3 ? '#b8a68c' : r.c, life: .7 });
+    for (let k = 0; k < 6; k++) addFX({ type: 'smoke', x: cx + (Math.random() - .5) * 20, y: cy + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 16, vy: -10 - Math.random() * 8, r: 6, life: 1 });
+  }
+  for (const b of S.bld) {
+    if (b.kind !== 'town') continue;
+    const was = JUICE.lvl.get(b.id); JUICE.lvl.set(b.id, b.lvl);
+    if (reset || was == null || b.lvl <= was) continue;
+    const cx = (b.x + 1) * TS, cy = (b.y + 1) * TS, cols = ['#f0b429', '#e8735a', '#6fb7d8', '#8cc66b', '#c98ad6', '#fff'];
+    addFX({ type: 'pulse', x: cx, y: cy, r: TS * 5, life: 1.2 }); addFX({ type: 'pulse', x: cx, y: cy, r: TS * 3.5, life: .9 });
+    for (let k = 0; k < 46; k++) { const a = Math.random() * 6.28, sp = 60 + Math.random() * 110; addFX({ type: 'confetti', x: cx, y: cy - 10, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * .6 - 90, gy: 140, drag: 1.8, color: cols[k % cols.length], rot: Math.random() * 6, spin: (Math.random() - .5) * 10, life: 1.6 + Math.random() * .6 }); }
+  }
+  JUICE.init = true;
+}
+// scale for a building that was just placed: drops in, squashes, settles
+function bounceAt(b, t) {
+  const t0 = JUICE.born.get(b.id); if (t0 == null) return null;
+  const u = (t - t0) / .45; if (u >= 1 || u < 0) { JUICE.born.delete(b.id); return null; }
+  return u < .45 ? [.6 + u / .45 * .5, .6 + u / .45 * .55] : [1 + Math.sin((u - .45) / .55 * Math.PI) * .07 * (1 - u), 1 - Math.sin((u - .45) / .55 * Math.PI) * .1 * (1 - u)];
+}
+function drawBuildingAnim(g, b, t) {
+  const s = bounceAt(b, t);
+  if (!s) { drawBuilding(g, b, t, false); return; }
+  const cx = (b.x + b.w / 2) * TS, by = (b.y + b.h) * TS;
+  g.save(); g.translate(cx, by); g.scale(s[0], s[1]); g.translate(-cx, -by); drawBuilding(g, b, t, false); g.restore();
+}
+HOOK.deliver = (b, g, n) => {
+  const c = GOODS[g] ? GOODS[g].c : '#fff', cx = (b.x + 1) * TS, cy = (b.y + .5) * TS;
+  for (let k = 0; k < Math.min(8, 3 + n); k++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.2, sp = 30 + Math.random() * 40; addFX({ type: 'spark', x: cx + (Math.random() - .5) * 20, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 2.5, r: 3 + Math.random() * 2.5, color: k % 3 === 2 ? '#fff6c8' : c, life: .7 + Math.random() * .3 }); }
+};
 function drawFXText() {
   for (const f of FX) {
     if (f.type !== 'money') continue;
@@ -951,7 +1027,7 @@ function chunkTrees(k) {
 function compositeChunk(k, l, img) {
   if (!compOn) return img;
   const key = k + ':' + l, trees = chunkTrees(k);
-  let sig = (lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0)) * 3 + compSnow;
+  let sig = (lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0)) * 6 + compSnow + (treeAutumn ? 3 : 0);
   for (const tr of trees) if (treeBlocked(tr)) sig = (sig * 31 + tr.i) | 0;
   let e = comps.get(key);
   if (e && e.sig === sig && e.src === img) { e.f = compFrame; comps.delete(key); comps.set(key, e); return e.c; } // keep in LRU order
@@ -991,12 +1067,26 @@ function updateLockMask() {
   }
 }
 function drawOverlays(g) {
+  drawSeasonTint(g);
   if (!compOn) drawMask(g, lockMask);
   const w = winterAmt();
   if (w > 0 && !(compOn && compSnow === 2)) {
     if (!snowMask) snowMask = makeSnowMask();
     g.globalAlpha = w; drawMask(g, snowMask); g.globalAlpha = 1;
   }
+}
+// autumn and spring tints (45.A3): golden land and orange trees in autumn, fresh green early in spring
+let treeAutumn = false, autumnMask = null, springMask = null;
+function seasonPh() { const sd = DAY * SEASON_DAYS; return (S.t % (sd * 4)) / sd; }
+function autumnAmt() { const ph = seasonPh(); return smooth(1.8, 2.1, ph) * (1 - smooth(2.8, 3, ph)); }
+function springAmt() { const ph = seasonPh(); return smooth(0, .15, ph) * (1 - smooth(.55, .9, ph)); }
+function drawSeasonTint(g) {
+  const a = autumnAmt(), s = springAmt();
+  // skip tiles next to water: the painted coast is wavy, the 1 px per tile mask isn't
+  const wet = i => W.ter[i] === WATER, x = i => i % MW;
+  const land = (r, gg, b, al) => i => wet(i) || W.ter[i] === MTN || (x(i) > 0 && wet(i - 1)) || (x(i) < MW - 1 && wet(i + 1)) || (i >= MW && wet(i - MW)) || (i < MW * (MH - 1) && wet(i + MW)) ? [r, gg, b, 0] : [r, gg, b, al];
+  if (a > 0) { if (!autumnMask) autumnMask = landMask(land(236, 168, 72, 62)); g.globalAlpha = a; drawMask(g, autumnMask); g.globalAlpha = 1; }
+  if (s > 0) { if (!springMask) springMask = landMask(land(150, 222, 110, 50)); g.globalAlpha = s; drawMask(g, springMask); g.globalAlpha = 1; }
 }
 function winterAmt() {
   const sd = DAY * SEASON_DAYS, ph = (S.t % (sd * 4)) / sd; // 0..4
@@ -1236,7 +1326,7 @@ function drawCloudShadows(g, t, tx0, ty0, tx1, ty1) {
     for (let k = 0; k < 22; k++) clouds.push({ x: r() * MW * TS, y: r() * MH * TS, s: 9 + r() * 9, v: 10 + r() * 8 });
   }
   const span = MW * TS + 40 * TS, X0 = tx0 * TS, Y0 = ty0 * TS, X1 = tx1 * TS, Y1 = ty1 * TS;
-  g.globalAlpha = .45;
+  g.globalAlpha = .3;
   for (const c of clouds) {
     const w = c.s * TS, h = w * .625, x = ((c.x + t * c.v) % span + span) % span - 20 * TS, y = c.y + Math.sin(t * .02 + c.s) * TS;
     if (x + w < X0 || x > X1 || y + h < Y0 || y > Y1) continue;
@@ -1269,7 +1359,7 @@ function render(t, rdt) {
   VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
-  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; }
+  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; }
   TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
@@ -1282,7 +1372,8 @@ function render(t, rdt) {
   drawRails(ctx);
   drawRoads(ctx);
   drawBelts(ctx, t);
-  for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
+  watchBuildings(t);
+  for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
