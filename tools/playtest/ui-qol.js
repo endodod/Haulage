@@ -116,9 +116,9 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(await ev(() => { const b = H.G.BY.get(H.G.UIS.sel); return b && b.kind === 'depot' && !H.G.UIS.veh; }), 'Show depot selects the depot (its trucks’ routes are drawn)');
   await pg.keyboard.press('Escape');
   // line vehicle pick
-  const lk = await ev(() => { const { G, nearIn } = H; G.S.research.shipping = 1; G.S.money = 99999; const ch0 = G.S.chapter; H.openAll(); G.S.chapter = ch0; const a = nearIn('harbour', 80, 108, 1, 20), b = nearIn('harbour', 76, 124, 4, 20); if (!a || !b) return null; const p = G.planLink('sea', a, b); if (!p.ok) return null; const L = G.buildLink('sea', a, b, p); const [vx, vy] = polyAt(L.poly, L.veh.s); const x = G.pickVehicle(vx, vy); return { id: L.id, pick: x }; });
-  ok(!lk || (lk.pick && lk.pick.k === 'link'), 'pickVehicle finds a ferry on its route ' + JSON.stringify(lk));
-  if (lk) { await ev(id => H.G.selectVehicle({ k: 'link', id }), lk.id); await pg.waitForTimeout(200); ok(/Ferry/.test(await ev(() => document.getElementById('insp').textContent)), 'ferry panel shown'); await pg.keyboard.press('Escape'); }
+  const lk = await ev(() => { const { G, nearIn } = H; G.S.research.shipping = 1; G.S.money = 99999; const ch0 = G.S.chapter; G.S.chapter = 4; const a = nearIn('harbour', 80, 108, 1, 20), b = nearIn('harbour', 76, 124, 4, 20); G.S.chapter = ch0; if (!a || !b) return 'noharbour'; const p = G.planLink('sea', a, b); if (!p.ok) return p.reason; const L = G.buildLink('sea', a, b, p); const [vx, vy] = polyAt(L.poly, L.veh.s); const x = G.pickVehicle(vx, vy); return { id: L.id, pick: x }; });
+  ok(lk && (lk.pick && lk.pick.k === 'link'), 'pickVehicle finds a ferry on its route ' + JSON.stringify(lk));
+  if (lk && lk.id) { await ev(id => H.G.selectVehicle({ k: 'link', id }), lk.id); await pg.waitForTimeout(200); ok(/Ferry/.test(await ev(() => document.getElementById('insp').textContent)), 'ferry panel shown'); await pg.keyboard.press('Escape'); }
 
   // ---- 42. problems list ----
   await ev(() => { const { nearT } = H; nearT('depot', 'millbrook', 12, -10); }); // a depot with no road
