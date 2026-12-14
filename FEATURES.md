@@ -402,7 +402,7 @@ From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-st
 
 Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
 
-## 50. Logistics tools for big networks `[ ]`
+## 50. Logistics tools for big networks `[~]` claude/project-thread-esbt24 (transport thread)
 
 As the networks grow, give the player tools to manage them: depot assignments (a depot serves only chosen goods or buildings), transfer hubs (a warehouse that sorts goods between road networks and links), and a fleet panel showing idle and overloaded depots. Part of the difficulty ramp in point 12.
 
