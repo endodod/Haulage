@@ -13,7 +13,7 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ---
 
-## 1. Statistics screen `[ ]`
+## ~~1. Statistics screen~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 **Goal.** A full statistics screen that shows how the company is doing over time, beyond the small 30-day ledger.
 
@@ -38,7 +38,7 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ---
 
-## 2. Copy hotkey: copy the building under the cursor `[ ]`
+## ~~2. Copy hotkey: copy the building under the cursor~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 **Goal.** Press a key while hovering over a building to start placing a copy of it, like a pipette tool.
 

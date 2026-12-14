@@ -63,6 +63,8 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `X` | Remove tool |
 | `U` | Research |
 | `L` | Ledger |
+| `T` | Statistics |
+| `C` / `Ctrl+C` | Copy the building under the cursor |
 | `H` | How to play |
 | `Space` | Pause |
 | Right-click / `Esc` | Cancel |
@@ -77,6 +79,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `sim.js` | Simulation: roads, trucks and dispatch, rail/sea/cable/air links, production, seasons, spoilage, landmarks, events, reputation, contracts and the rival, chapters and stars, free play, save/load |
 | `render.js` | Canvas drawing: buildings, vehicles, overlays, labels |
 | `ui.js` | Dock, inspector, chapter card, contracts, ledger, modals, minimap, input |
+| `stats.js` | Statistics screen |
 | `main.js` | Boot and game loop |
 
 ## Playtest scripts
@@ -88,6 +91,7 @@ cd tools/playtest
 node regions.js            # region barriers: roads, rails, ferries, cable cars
 node chapter1-balance.js   # chapter 1 on starting money
 node campaign.js           # scripted run through all five chapters
+node ui-qol.js             # statistics, copy hotkey and other quality-of-life features
 node ui-flows.js           # linking, warehouse modes, contracts, game over, retry, victory, reload
 node fixes-and-content.js  # regressions (parallel lines, save/load of lines, lost cargo) + new content
 ```
