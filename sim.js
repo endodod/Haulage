@@ -1361,6 +1361,7 @@ function buildingStatus(b) {
   }
   if (b.kind === 'survey') return surveyStatus(b);
   if (b.kind === 'roadcrew') return crewStatus(b);
+  if (b.kind === 'watch') return watchStatus(b);
   if (b.state === 'fire') return { t: 'bad', msg: 'On fire! Work stops until it burns out', icon: 'fire' };
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
@@ -1816,7 +1817,7 @@ function tick(dt) {
   S.t += dt;
   ensureNets();
   for (const b of S.bld) updateBuilding(b, dt);
-  if (typeof wearTick === 'function') wearTick(dt); // point 58 (harder.js)
+  if (typeof wearTick === 'function') { wearTick(dt); banditTick(dt); } // points 58, 59 (harder.js)
   demandT -= dt; if (demandT <= 0) { demandT = 1; linkDemand(); }
   spoilT -= dt; if (spoilT <= 0) { spoilT = 1; spoilTick(); ageTick(); contractTick(); eventTick(); worldTick(); }
   dispatchT -= dt;
@@ -1866,7 +1867,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);

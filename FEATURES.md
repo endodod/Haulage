@@ -432,7 +432,7 @@ As the networks grow, give the player tools to manage them: depot assignments (a
 ---
 
 ## New mechanics for "harder over time" (points 54–59, 2026-12-14)
-These are mechanics, not number tuning: they keep earlier work relevant while the player expands, and they switch on chapter by chapter. Numbers in them are starting values for point 12. Order = priority. Owner: `claude/project-thread-x3r6po`.
+These are mechanics, not number tuning: they keep earlier work relevant while the player expands, and they switch on chapter by chapter. Numbers in them are starting values for point 12. Order = priority. All six done on `claude/project-thread-x3r6po` (code in `harder.js`, test `tools/playtest/harder.js`).
 
 ## ~~54. Neglected towns decline~~ `[x]` done in `harder.js` (`townNeglect`, called from the daily town check in `sim.js`). Towns in the current chapter's region are exempt; a drop costs 3 reputation; warnings as toasts, in the town panel and in the problems list; `neg` saved per town. Test `tools/playtest/harder.js`.
 From chapter 3, a town that has had none of its wants in stock for 3 days in a row starts losing growth progress, and after 3 more days it drops a level (never below level 1, never below the level a finished chapter goal asked for while that chapter runs). The town panel and the problems list warn a day before. So old regions need their supply kept up while you build new ones. Free play uses it too.
@@ -449,7 +449,7 @@ Heavy goods (ore, iron, stone, coal, bricks) can't cross wooden road bridges lon
 ## ~~58. Road wear and repairs~~ `[x]` done in `harder.js` (`wearTick`, `wearMult`, `drawWear`, building **Road Crew** $300 in Logistics). From chapter 3 each moving truck wears its tile (more when loaded); tiles past 60 wear slow trucks down to 55% at 100; a crew repairs every road tile within 10 tiles (+2 per level). Worn tiles show potholes and cracks; one-time explainer toast; `S.wear` saved. No separate wear view yet. Test `tools/playtest/harder.js`.
 Busy road tiles wear down with truck traffic. Worn tiles slow trucks down (like winter). A Road Crew building ($, Logistics, chapter 3) repairs worn tiles within 10 tiles over time. Without one, roads in old regions slowly get worse. A wear view joins the traffic view (M).
 
-## 59. Bandits on remote roads `[ ]`
+## ~~59. Bandits on remote roads~~ `[x]` done in `harder.js` (`banditTick`, `safeTiles`, building **Watch Post** $250 in Logistics). From chapter 7 a loaded truck on a road more than 20 tiles from every town and 12 from every Watch Post is robbed about 0.6 times per day spent there and loses half its load (counted as lost in transit and `stats.robbed`). Toast explains the Watch Post the first time. Test `tools/playtest/harder.js`.
 From chapter 7, trucks on roads more than 20 tiles from any town or Watch Post can be robbed now and then (cargo lost, shown as an event). A Watch Post ($, Logistics) protects roads within 12 tiles. Rail, water and air are safe.
 
 ## Workstreams for parallel agents

@@ -181,3 +181,50 @@ function drawRoadCrew(g, b, t, x0, y0) {
   const rx = x0 + 46 + (b.fixing ? Math.sin(t * 1.5) * 3 : 0);
   g.fillStyle = '#e0a23c'; rr(g, rx - 6, y0 + 40, 12, 8, 2); g.fill(); circ(g, rx - 5, y0 + 50, 4, '#6f6a62'); circ(g, rx + 5, y0 + 50, 3, '#6f6a62');
 }
+
+// ---------------- 59. bandits on remote roads ----------------
+// From chapter 7, a truck on a road tile more than BAND_TOWN tiles from every town and BAND_WATCH from every Watch Post
+// can be robbed now and then: half its load is gone. Rail, water and air are safe.
+const BAND_FROM_CH = 7, BAND_TOWN = 20, BAND_WATCH = 12, BAND_RATE = .6; // robberies per truck per day spent on remote roads
+KINDS.watch = { name: 'Watch Post', cat: 'logi', w: 1, h: 1, cost: 250, roof: '#7d6a58', desc: `Guards roads within ${BAND_WATCH} tiles from bandits (from chapter 7, roads far from towns aren't safe).` };
+UPKEEP.watch = 3;
+const banditsOn = () => isFree() || S.chapter >= BAND_FROM_CH;
+let safeCache = { v: -1, t: null };
+function safeTiles() {
+  const v = bldVersion * 7919 + S.bld.length;
+  if (safeCache.v === v) return safeCache.t;
+  const t = new Uint8Array(MW * MH);
+  const mark = (cx, cy, r) => { for (let y = Math.max(0, cy - r); y <= Math.min(MH - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(MW - 1, cx + r); x++) t[y * MW + x] = 1; };
+  for (const b of S.bld) { if (b.kind === 'town') mark(b.x + 1, b.y + 1, BAND_TOWN); else if (b.kind === 'watch') mark(b.x, b.y, BAND_WATCH); }
+  safeCache = { v, t };
+  return t;
+}
+const remoteRoad = i => S.road[i] && !safeTiles()[i];
+let banditT = 0;
+function banditTick(dt) {
+  banditT += dt; if (banditT < 1) return; const step = banditT; banditT = 0;
+  if (!banditsOn()) return;
+  for (const tr of S.trucks) {
+    if (tr.state !== 'move' || !tr.cargo || !(tr.cargo.n > 0)) continue;
+    const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y) || !remoteRoad(idx(x, y))) continue;
+    if (Math.random() >= BAND_RATE * step / DAY) continue;
+    const n = Math.ceil(tr.cargo.n / 2); tr.cargo.n -= n;
+    S.stats.robbed = (S.stats.robbed || 0) + n; S.stats.lost = (S.stats.lost || 0) + n;
+    HOOK.float(tr.x, tr.y - 12, `Robbed! −${n}`, '#c0392b', 'money'); HOOK.sound('hazard');
+    HOOK.toast(`🗡 <b>Bandits</b> stopped a truck far from any town and took ${n} ${GOODS[tr.cargo.g].name.toLowerCase()}.${S.banditNote ? '' : ' Build a <b>Watch Post</b> (Logistics) to guard roads around it.'}`, 'bad');
+    S.banditNote = 1;
+  }
+}
+function watchStatus(b) {
+  const t = safeTiles(); let n = 0; for (let y = Math.max(0, b.y - BAND_WATCH); y <= Math.min(MH - 1, b.y + BAND_WATCH); y++) for (let x = Math.max(0, b.x - BAND_WATCH); x <= Math.min(MW - 1, b.x + BAND_WATCH); x++) if (S.road[y * MW + x]) n++;
+  return { t: 'ok', msg: n ? `Guarding ${n} road tiles within ${BAND_WATCH} tiles` : `No roads within ${BAND_WATCH} tiles to guard` };
+}
+function drawWatch(g, b, t, x0, y0) {
+  g.fillStyle = 'rgba(70,55,35,.18)'; g.beginPath(); g.ellipse(x0 + 17, y0 + 28, 11, 4, 0, 0, 7); g.fill();
+  g.strokeStyle = '#7d6a58'; g.lineWidth = 2; g.beginPath();
+  g.moveTo(x0 + 9, y0 + 28); g.lineTo(x0 + 13, y0 + 10); g.moveTo(x0 + 25, y0 + 28); g.lineTo(x0 + 21, y0 + 10);
+  g.moveTo(x0 + 11, y0 + 21); g.lineTo(x0 + 23, y0 + 21); g.stroke();
+  g.fillStyle = '#a5876a'; rr(g, x0 + 9, y0 + 6, 16, 6, 1.5); g.fill();
+  g.fillStyle = '#7d6a58'; g.beginPath(); g.moveTo(x0 + 7, y0 + 7); g.lineTo(x0 + 17, y0 + 1); g.lineTo(x0 + 27, y0 + 7); g.fill();
+  g.fillStyle = '#c75b4a'; g.fillRect(x0 + 16.5, y0 - 6, 1.2, 7); g.beginPath(); g.moveTo(x0 + 17.7, y0 - 6); g.lineTo(x0 + 17.7 + 5 + Math.sin(t * 3) * 1, y0 - 4); g.lineTo(x0 + 17.7, y0 - 2); g.fill();
+}

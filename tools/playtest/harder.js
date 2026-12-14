@@ -121,6 +121,24 @@ const fs = require('fs');
   check('58: trucks wear roads, a very worn tile slows them, wear is saved', r.tiles > 0 && r.maxW > 0 && r.slow < .6 && r.saved && r.note === 1, r);
   check('58: a Road Crew repairs the roads around it', r.crew && /Repairing/.test(r.st0) && r.after < 100, r);
 
+  // ---- 59. bandits on remote roads
+  r = await pg.evaluate(() => {
+    const { G, T } = H; G.newGame(); const S = G.S; S.nextEvent = 1e12; S.money = 1e6; H.surveyed();
+    // a remote road tile: far from every town
+    const towns = S.bld.filter(b => b.kind === 'town'); let far = -1;
+    for (let i = 0; i < MW * MH && far < 0; i++) { const x = i % MW, y = (i / MW) | 0; if (W.ter[i] !== LAND) continue; if (towns.every(t => Math.max(Math.abs(t.x + 1 - x), Math.abs(t.y + 1 - y)) > 25)) { const p = G.planRoad(i, idx(x + 3, y)); if (p.ok) { G.buildRoad(p); far = i; } } }
+    const tr = { state: 'move', x: (far % MW + .5) * TS, y: (((far / MW) | 0) + .5) * TS, cargo: { g: 'iron', n: 6 }, v: 1 };
+    S.trucks.push(tr);
+    S.chapter = 6; for (let k = 0; k < 400; k++) banditTick(1); const early = tr.cargo.n;
+    S.chapter = 7; for (let k = 0; k < 400 && tr.cargo.n === 6; k++) banditTick(1); const robbed = tr.cargo.n;
+    const nearTown = !remoteRoad(idx(towns[0].x + 3, towns[0].y + 3)) ;
+    const w = H.near('watch', far % MW + 2, ((far / MW) | 0) + 2); const guarded = w && !remoteRoad(far);
+    tr.cargo.n = 6; for (let k = 0; k < 400; k++) banditTick(1); const afterWatch = tr.cargo.n;
+    S.trucks.splice(S.trucks.indexOf(tr), 1);
+    return { far, early, robbed, nearTown, guarded, afterWatch, st: w && G.buildingStatus(w).msg, stat: S.stats.robbed, note: S.banditNote };
+  });
+  check('59: from chapter 7 trucks on remote roads get robbed, a Watch Post stops it', r.far >= 0 && r.early === 6 && r.robbed === 3 && r.nearTown && r.guarded && r.afterWatch === 6 && /Guarding/.test(r.st) && r.stat === 3 && r.note === 1, r);
+
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   await br.close();
   process.exit(fails ? 1 : 0);

@@ -332,6 +332,7 @@ function drawBuilding(g, b, t, ghost) {
     }
     case 'survey': drawSurvey(g, b, t, x0, y0); break;
     case 'roadcrew': drawRoadCrew(g, b, t, x0, y0); break;
+    case 'watch': drawWatch(g, b, t, x0, y0); break;
     case 'warehouse': {
       block(g, x0 + 5, y0 + 7, 54, 40, 15, roof, '#eef3ef', false);
       g.strokeStyle = shade(roof, .22); g.lineWidth = 1.4;
