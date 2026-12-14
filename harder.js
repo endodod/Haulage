@@ -93,3 +93,31 @@ function fashionDay() {
   }
   if (news.length && !first) HOOK.toast(`👒 <b>New fashions this season.</b> ${news.slice(0, 4).join(', ')}${news.length > 4 ? '…' : ''}. In-fashion goods pay ${Math.round((FASH_PRICE - 1) * 100)}% more.`, 'big');
 }
+
+// ---------------- 57. heavy loads and weak bridges ----------------
+// Road bridges of WEAK_LEN+ water tiles are wooden: trucks carrying heavy goods crawl across them until Stone Bridges is researched.
+const HEAVY = new Set(['ore', 'coal', 'stone', 'iron', 'bricks']), WEAK_LEN = 3, HEAVY_SLOW = .35;
+let weakCache = { v: -1, t: null };
+function weakBridges() {
+  if (weakCache.v === roadVersion) return weakCache.t;
+  const t = new Uint8Array(MW * MH), seen = new Uint8Array(MW * MH), q = [];
+  for (let i = 0; i < MW * MH; i++) {
+    if (!S.road[i] || seen[i] || W.ter[i] !== WATER) continue;
+    const run = [i]; seen[i] = 1; q.length = 0; q.push(i);
+    while (q.length) {
+      const j = q.pop(), x = j % MW, y = (j / MW) | 0;
+      for (const [dx, dy] of DIRS) { const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue; const k = idx(xx, yy); if (!S.road[k] || seen[k] || W.ter[k] !== WATER) continue; seen[k] = 1; q.push(k); run.push(k); }
+    }
+    if (run.length >= WEAK_LEN) for (const k of run) t[k] = 1;
+  }
+  weakCache = { v: roadVersion, t };
+  return t;
+}
+const isWeakBridge = i => !S.research.stonebridge && weakBridges()[i] === 1;
+function heavyMult(tr) {
+  if (S.research.stonebridge || !tr.cargo || !HEAVY.has(tr.cargo.g)) return 1;
+  const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y)) return 1;
+  if (!weakBridges()[idx(x, y)]) return 1;
+  if (!S.heavyNote) { S.heavyNote = 1; HOOK.toast(`🌉 <b>Heavy loads crawl over wooden bridges.</b> Trucks with ore, coal, stone, iron or bricks slow right down on bridges of ${WEAK_LEN}+ tiles. Research <b>Stone Bridges</b> to fix it, or go round.`, 'big'); }
+  return HEAVY_SLOW;
+}

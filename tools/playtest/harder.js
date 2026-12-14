@@ -79,6 +79,28 @@ const fs = require('fs');
   check('56: a level-3 town gets an in-fashion luxury the company makes; small towns don\'t', ['cider', 'jewellery', 'clocks'].includes(r.f1) && r.inWants && !r.smallTown, r);
   check('56: the fashion pays more, is saved, re-draws each season and shows in the panel', r.pay1 > r.pay2 && r.saved === 'jewellery' && r.after && r.after !== r.before && r.panel, r);
 
+  // ---- 57. heavy loads and weak bridges
+  r = await pg.evaluate(() => {
+    const { G, T } = H; G.newGame(); const S = G.S; S.nextEvent = 1e12; S.money = 1e6; H.surveyed();
+    // find a row near Millbrook with a river 3-5 tiles wide and build a road over it
+    const mb = T('millbrook'); let built = null;
+    for (let y = mb.y - 20; y < mb.y + 20 && !built; y++) for (let x = 2; x < MW - 8 && !built; x++) {
+      if (W.ter[idx(x, y)] === WATER || W.ter[idx(x - 1, y)] === WATER) continue;
+      let n = 0; while (W.ter[idx(x + 1 + n, y)] === WATER) n++;
+      if (n < 3 || n > 5 || W.ter[idx(x + 1 + n, y)] === WATER) continue;
+      const p = G.planRoad(idx(x, y), idx(x + n + 1, y)); if (!p.ok || p.tiles.filter(k => W.ter[k] === WATER).length < 3) continue;
+      G.buildRoad(p); built = { x, y, n };
+    }
+    if (!built) return { built };
+    const wr = []; for (let k = 0; k < MW * MH; k++) if (S.road[k] && W.ter[k] === WATER) wr.push([k % MW, (k / MW) | 0]); built.wr = wr;
+    const i = weakBridges().indexOf(1), weak = i >= 0 && isWeakBridge(i);
+    const tr = { x: (i % MW + .5) * TS, y: (((i / MW) | 0) + .5) * TS, cargo: { g: 'ore', n: 4 } };
+    const slowOre = heavyMult(tr); tr.cargo.g = 'bread'; const bread = heavyMult(tr); tr.cargo.g = 'coal';
+    S.research.stonebridge = 1; const after = heavyMult(tr), weakAfter = isWeakBridge(i);
+    return { built, weak, slowOre, bread, after, weakAfter, note: S.heavyNote, res: !!RBYID.stonebridge };
+  });
+  check('57: heavy loads crawl over a long wooden bridge, other goods don\'t, Stone Bridges fixes it', r.built && r.weak && r.slowOre < .5 && r.bread === 1 && r.after === 1 && !r.weakAfter && r.note === 1 && r.res, r);
+
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   await br.close();
   process.exit(fails ? 1 : 0);

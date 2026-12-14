@@ -796,9 +796,11 @@ function drawRoads(g) {
     const hz = c.includes(1) || c.includes(3);
     g.fillStyle = 'rgba(40,70,90,.18)';
     if (hz) { g.fillRect(x, y + 8, TS, 20); } else { g.fillRect(x + 8, y + 4, 20, TS); }
-    g.fillStyle = '#b48d68';
-    if (hz) { rr(g, x - .5, y + 4, TS + 1, 24, 2); g.fill(); g.fillStyle = '#9b7554'; g.fillRect(x, y + 4, TS, 2.5); g.fillRect(x, y + 25.5, TS, 2.5); }
-    else { rr(g, x + 4, y - .5, 24, TS + 1, 2); g.fill(); g.fillStyle = '#9b7554'; g.fillRect(x + 4, y, 2.5, TS); g.fillRect(x + 25.5, y, 2.5, TS); }
+    // point 57: long bridges are wooden (brown) until Stone Bridges, short ones and researched ones are stone (grey)
+    const stone = S.research.stonebridge || (typeof isWeakBridge === 'function' && !isWeakBridge(i)), c1 = stone ? '#b7b0a4' : '#b48d68', c2 = stone ? '#968e82' : '#9b7554';
+    g.fillStyle = c1;
+    if (hz) { rr(g, x - .5, y + 4, TS + 1, 24, 2); g.fill(); g.fillStyle = c2; g.fillRect(x, y + 4, TS, 2.5); g.fillRect(x, y + 25.5, TS, 2.5); }
+    else { rr(g, x + 4, y - .5, 24, TS + 1, 2); g.fill(); g.fillStyle = c2; g.fillRect(x + 4, y, 2.5, TS); g.fillRect(x + 25.5, y, 2.5, TS); }
   }
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);

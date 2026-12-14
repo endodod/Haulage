@@ -443,7 +443,7 @@ From chapter 4, each chapter draws one ongoing condition that lasts the whole ch
 ## ~~56. Changing tastes in big towns~~ `[x]` done in `harder.js` (`fashionDay`, `fashionOf`): each season a level-3+ town adds one in-fashion good from what the company has made (price 24+, not already a base want). It is a normal want (stock, happiness, shortages), pays +30% and grows the town 1.5× faster, shows 👒 in the town panel, toast on change, saved per town. Note for point 12: the fashion want also counts in the daily shortage check, so an unserved fashion can cost reputation. Test `tools/playtest/harder.js`.
 A town at level 3+ adds one rotating "in fashion" luxury want (from goods unlocked so far: cider, honey, candles, jewellery, books, clocks, fine cloth…) that changes each season. Supplying it gives a growth and price bonus, missing it costs a little happiness. The player has to keep re-routing chains instead of building once.
 
-## 57. Heavy loads and weak bridges `[ ]`
+## ~~57. Heavy loads and weak bridges~~ `[x]` done in `harder.js` (`weakBridges`, `heavyMult`) + research **Stone Bridges** (ch. 4, $1,800, `data.js`). Simpler than planned: trucks don't re-route, they crawl at 35% speed over road bridges of 3+ water tiles while carrying ore, coal, stone, iron or bricks. Wooden bridges are drawn brown, stone ones grey (`drawRoads`). One-time explainer toast. Test `tools/playtest/harder.js`.
 Heavy goods (ore, iron, stone, coal, bricks) can't cross wooden road bridges longer than 2 tiles. Research "Stone bridges" (chapter 4) or rebuild a bridge as a stone bridge ($ per tile) to lift it. The route planner and road ghost show which bridges are wooden. Trucks with heavy goods route around them.
 
 ## 58. Road wear and repairs `[ ]`
