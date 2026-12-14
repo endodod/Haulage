@@ -373,6 +373,9 @@ function drawBuilding(g, b, t, ghost) {
     }
   }
   if (ghost || b.kind === 'town') return;
+  drawLevelExtras(g, b, x0, y0, W0, H0, t);
+  drawStalled(g, b, x0, y0, W0, H0);
+  drawScaffold(g, b, x0, y0, W0, H0, t);
   // level pips
   for (let k = 1; k < b.lvl; k++) { circ(g, x0 + 9 + (k - 1) * 7, y0 + H0 - 8, 3, '#fff'); circ(g, x0 + 9 + (k - 1) * 7, y0 + H0 - 8, 2, '#f0b429'); }
   // stock crates near entrance
@@ -394,11 +397,50 @@ function drawBuilding(g, b, t, ghost) {
     }
   }
 }
-function drawHouse(g, p, t) {
+// house shapes (45.B4): picked from the plot seed; level 3+ towns build taller houses more often
+function houseShape(p, lvl) {
+  const h = hash2(p.x * 5 + 1, p.y * 11 + 3);
+  if (lvl >= 3 && h < .3) return 'tall';
+  return h < .35 ? 'plain' : h < .55 ? 'ell' : h < .72 ? 'cottage' : h < .86 ? 'shop' : 'tall';
+}
+function drawHouse(g, p, t, lvl) {
   const cx = (p.x + .5) * TS, cy = (p.y + .5) * TS, w = 18 + p.s * 5, d = 17 + p.s * 3;
-  block(g, cx - w / 2, cy - d / 2, w, d, 6, p.c, '#fbf3e4');
-  door(g, cx - 2, cy + d / 2 - 6, 4, 5);
-  if (p.s > .6) { g.fillStyle = '#c9b9a5'; rr(g, cx + w / 2 - 7, cy - d / 2 - 2, 4, 6, 1); g.fill(); }
+  // pop-in (45.B5): grows with a little bounce and a dust puff
+  let sc = 1;
+  if (p.onR) {
+    const u = (t - p.onR) / .45;
+    if (u < 0) return;
+    if (u < 1) sc = 1 + Math.sin(u * Math.PI) * .18 - (1 - u) * (1 - u) * .9;
+    else { if (!p.puffed) { p.puffed = 1; for (let k = 0; k < 5; k++) addFX({ type: 'dust', x: cx + (Math.random() - .5) * w, y: cy + d / 2 - 2, vx: (Math.random() - .5) * 14, vy: -4 - Math.random() * 4, r: 2.4, life: .8 }); } p.onR = 0; }
+  }
+  if (sc !== 1) { g.save(); g.translate(cx, cy + d / 2); g.scale(sc, sc); g.translate(-cx, -cy - d / 2); }
+  const kind = houseShape(p, lvl || 1), wall = '#fbf3e4';
+  if (kind === 'ell') {
+    block(g, cx - w / 2, cy - d / 2, w * .62, d, 6, p.c, wall);
+    block(g, cx - w / 2 + w * .5, cy - d / 2 + d * .35, w * .5, d * .65, 5, shade(p.c, -.08), wall);
+    door(g, cx - w / 2 + 4, cy + d / 2 - 6, 4, 5);
+  } else if (kind === 'cottage') {
+    const ww = w * .8;
+    g.fillStyle = '#a9cf86'; rr(g, cx - w / 2 - 1, cy + d / 2 - 3, w + 2, 6, 3); g.fill();
+    circ(g, cx - w / 2 + 2, cy + d / 2, 1.6, '#f2a6b8'); circ(g, cx + w / 2 - 2, cy + d / 2 + 1, 1.6, '#f4d36a');
+    block(g, cx - ww / 2, cy - d / 2, ww, d - 2, 5, p.c, wall);
+    door(g, cx - 2, cy + d / 2 - 8, 4, 5);
+  } else if (kind === 'shop') {
+    block(g, cx - w / 2, cy - d / 2, w, d, 7, p.c, wall);
+    const aw = shade(p.c, -.18);
+    for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? '#fbf3e4' : aw; g.fillRect(cx - w / 2 + 1 + k * (w - 2) / 4, cy + d / 2 - 9, (w - 2) / 4, 3); }
+    win(g, cx - w / 2 + 3, cy + d / 2 - 5.5); door(g, cx + 2, cy + d / 2 - 6, 4, 5);
+  } else if (kind === 'tall') {
+    const ww = w * .82;
+    block(g, cx - ww / 2, cy - d / 2 - 4, ww, d + 4, 11, p.c, wall);
+    win(g, cx - ww / 2 + 2.5, cy + d / 2 - 10); win(g, cx + ww / 2 - 7.5, cy + d / 2 - 10);
+    door(g, cx - 2, cy + d / 2 - 5, 4, 5);
+  } else {
+    block(g, cx - w / 2, cy - d / 2, w, d, 6, p.c, wall);
+    door(g, cx - 2, cy + d / 2 - 6, 4, 5);
+  }
+  if (p.s > .6 && kind !== 'shop') { g.fillStyle = '#c9b9a5'; rr(g, cx + w / 2 - 7, cy - d / 2 - 2 - (kind === 'tall' ? 4 : 0), 4, 6, 1); g.fill(); }
+  if (sc !== 1) g.restore();
 }
 function drawTree(g, tr, snow) {
   g.fillStyle = 'rgba(60,80,40,.18)'; g.beginPath(); g.ellipse(tr.x + 2, tr.y + tr.r * .7, tr.r * .95, tr.r * .5, 0, 0, 7); g.fill();
@@ -417,6 +459,48 @@ function drawTree(g, tr, snow) {
   circ(g, tr.x - tr.r * .3, tr.y - tr.r * .35, tr.r * .45, snow ? '#f4f6f6' : shade(c, .22));
 }
 
+// upgrade level shows on the lot (45.B3): level 2 adds a fence and a flower bed, level 3 a flagpole
+// and a white-painted fence
+function drawLevelExtras(g, b, x0, y0, W0, H0, t) {
+  if (b.lvl < 2 || isDeco(b.kind)) return;
+  g.strokeStyle = b.lvl >= 3 ? '#fbf7ee' : '#b89870'; g.lineWidth = b.lvl >= 3 ? 1.3 : 1;
+  g.beginPath();
+  for (let k = 0; k <= 6; k++) { const x = x0 + 5 + k * (W0 - 10) / 6; g.moveTo(x, y0 + 4); g.lineTo(x, y0 + 8); }
+  g.moveTo(x0 + 5, y0 + 5.5); g.lineTo(x0 + W0 - 5, y0 + 5.5); g.stroke();
+  g.fillStyle = '#c9e0a6'; rr(g, x0 + W0 - 17, y0 + H0 - 9, 12, 4, 2); g.fill();
+  circ(g, x0 + W0 - 14, y0 + H0 - 7, 1.4, '#ef8a9a'); circ(g, x0 + W0 - 10, y0 + H0 - 7.5, 1.4, '#f4d36a'); circ(g, x0 + W0 - 7, y0 + H0 - 7, 1.4, '#e6edf2');
+  if (b.lvl < 3) return;
+  g.fillStyle = '#7a6656'; g.fillRect(x0 + W0 - 7, y0 - 6, 1.5, 16);
+  g.fillStyle = '#e07b39'; g.beginPath(); g.moveTo(x0 + W0 - 5.5, y0 - 6); g.lineTo(x0 + W0 + 3 + Math.sin(t * 3 + b.id) * 1.2, y0 - 3.5); g.lineTo(x0 + W0 - 5.5, y0 - 1); g.fill();
+}
+// stalled buildings look washed out, so it shows when zoomed out (45.B6)
+function stalledNow(b) {
+  if (b.state === 'work' || !(isGather(b.kind) || isMake(b.kind))) return false;
+  if (b._stR == null || nowR() - b._stR > .5) { b._stR = nowR(); const st = buildingStatus(b); b._stl = st.t === 'bad' || st.t === 'warn'; }
+  return b._stl;
+}
+function drawStalled(g, b, x0, y0, W0, H0) {
+  if (!stalledNow(b)) return;
+  g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,.75)'; rr(g, x0 + 2, y0 + 2, W0 - 4, H0 - 4, 10); g.fill(); g.restore();
+  g.fillStyle = 'rgba(235,232,225,.18)'; rr(g, x0 + 2, y0 + 2, W0 - 4, H0 - 4, 10); g.fill();
+}
+// scaffolding for a moment after building or upgrading (45.B7); it rises, then comes down with a puff
+const SCAFFOLD_T = 1.4;
+function drawScaffold(g, b, x0, y0, W0, H0, t) {
+  const r0 = Math.max(b.bornR || 0, b.upR || 0); if (!r0) return;
+  const u = (t - r0) / SCAFFOLD_T;
+  if (u < 0 || u >= 1) { if (u >= 1) { b.bornR = b.upR = 0; for (let k = 0; k < 6; k++) addFX({ type: 'dust', x: x0 + 6 + Math.random() * (W0 - 12), y: y0 + H0 - 6, vx: (Math.random() - .5) * 16, vy: -5 - Math.random() * 5, r: 3, life: .9 }); } return; }
+  const fresh = b.bornR >= (b.upR || 0), h = (H0 - 8) * Math.min(1, u * 2.2);
+  if (fresh) { g.fillStyle = `rgba(239,231,211,${.85 * (1 - smooth(.4, 1, u))})`; rr(g, x0 + 3, y0 + 3, W0 - 6, (H0 - 6) * (1 - u), 8); g.fill(); }
+  g.strokeStyle = '#a07a52'; g.lineWidth = 1.4;
+  const bot = y0 + H0 - 4, cols = Math.max(2, b.w * 2);
+  g.beginPath();
+  for (let k = 0; k <= cols; k++) { const x = x0 + 4 + k * (W0 - 8) / cols; g.moveTo(x, bot); g.lineTo(x, bot - h); }
+  for (let y = bot; y >= bot - h; y -= 10) { g.moveTo(x0 + 2, y); g.lineTo(x0 + W0 - 2, y); }
+  g.moveTo(x0 + 4, bot); g.lineTo(x0 + W0 - 4, bot - h); g.stroke();
+  g.fillStyle = '#d9b48a'; for (let y = bot - 10; y >= bot - h; y -= 20) { g.fillRect(x0 + 2, y - 1.5, W0 - 4, 3); }
+}
+
 // ---------------- vehicles ----------------
 // opt.reefer: white insulated box with a blue stripe (45.C1); opt.long: extra box length for bigger trucks
 function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha, opt) {
@@ -424,6 +508,8 @@ function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha, opt) {
   if (alpha != null) g.globalAlpha = alpha;
   const ln = opt && opt.long || 0, bx = -8.5 - ln, bw = 11.5 + ln;
   g.fillStyle = 'rgba(40,35,25,.22)'; rr(g, -7 - ln, -3.5, 17 + ln, 9, 3); g.fill();
+  // lean (45.C2): the body rolls toward the outside of a turn over its shadow
+  if (opt && opt.lean) { g.translate(0, -opt.lean * 1.6); g.transform(1, 0, -opt.lean * .12, 1, 0, 0); }
   if (opt && opt.reefer) {
     g.fillStyle = '#fdfdfb'; rr(g, bx, -4.8, bw, 9.6, 2); g.fill();
     g.strokeStyle = 'rgba(90,110,130,.45)'; g.lineWidth = .6; g.stroke();
@@ -782,6 +868,8 @@ function drawFX(g) {
     const u = f.age / f.life;
     if (f.type === 'smoke') {
       g.fillStyle = `rgba(250,248,244,${.75 * (1 - u)})`; g.beginPath(); g.arc(f.x, f.y, f.r * (1 + u * 1.4), 0, 7); g.fill();
+    } else if (f.type === 'dust') {
+      g.fillStyle = `rgba(200,176,132,${.55 * (1 - u)})`; g.beginPath(); g.arc(f.x, f.y, f.r * (1 + u * 1.8), 0, 7); g.fill();
     } else if (f.type === 'crate') {
       const x = lerp(f.fx, f.x, u), y = lerp(f.fy, f.y, u) - Math.sin(u * Math.PI) * 14;
       g.fillStyle = f.color; rr(g, x - 3, y - 3, 6, 6, 1.5); g.fill();
@@ -1375,7 +1463,7 @@ function render(t, rdt) {
   watchBuildings(t);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
-  for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
+  for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t, b.lvl);
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
   const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
@@ -1383,7 +1471,10 @@ function render(t, rdt) {
   for (const tr of S.trucks) {
     if (tr.state === 'home' || tr.x < tx0 * TS || tr.x > tx1 * TS || tr.y < ty0 * TS || tr.y > ty1 * TS) continue;
     const dep = BY.get(tr.depot);
-    drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha, { reefer: dep && dep.reefer, long: truckLong() });
+    drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha, { reefer: dep && dep.reefer, long: truckLong(), lean: tr.lean });
+    // a dust puff when pulling away on a dirt road, not on highways (45.C2)
+    if ((tr.pv || 0) < 2 && tr.v >= 2 && tr.alpha > .5) { const i = idx(Math.floor(tr.x / TS), Math.floor(tr.y / TS)); if (S.road[i] === 1 && !isWinter()) for (let k = 0; k < 3; k++) addFX({ type: 'dust', x: tr.x - Math.cos(tr.ang) * 9 + (Math.random() - .5) * 4, y: tr.y - Math.sin(tr.ang) * 9 + (Math.random() - .5) * 4, vx: -Math.cos(tr.ang) * 6 + (Math.random() - .5) * 4, vy: -Math.sin(tr.ang) * 6 - 3, r: 2 + Math.random(), life: .9 }); }
+    tr.pv = tr.v;
     if (tr.broke > S.t && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
   }
   for (const L of S.links) if (L.type === 'rail' && linkVis(L)) drawTrain(ctx, L, t);

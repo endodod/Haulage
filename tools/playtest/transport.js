@@ -283,6 +283,33 @@ const fs = require('fs');
   await pg.waitForTimeout(400); await pg.screenshot({ path: 'v_trucks.png', clip: { x: 420, y: 250, width: 600, height: 400 } });
   check('vehicle graphics: wagons by cargo (open, tank, van), train smoke, long trucks; draws without errors', r.kinds.join() === 'open,tank,van' && r.puffs > 0 && r.tl === 5 && !errs.length, r);
 
+  // ---- 45.C2 truck lean and dust, 45.B3-B7 building graphics
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, gat, road, run, T } = H, S = G.S;
+    const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = '';
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 4), farm = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3);
+    for (const b of [dep, farm, bak]) road(b, mb);
+    let lean = 0; for (let i = 0; i < 120; i++) { run(.25); for (const tr of S.trucks) lean = Math.max(lean, Math.abs(tr.lean || 0)); }
+    // a stalled bakery next to an upgraded one
+    const bak2 = nearT('bakery', 'millbrook', -5, -4); road(bak2, mb);
+    G.upgradeBuilding(farm); G.upgradeBuilding(farm); G.upgradeBuilding(dep);
+    bak2.inp = {}; bak2.state = 'idle';
+    const shapes = new Set(); for (const p of mb.plots) shapes.add(houseShape(p, 1));
+    const tallLow = mb.plots.filter(p => houseShape(p, 1) === 'tall').length, tallHigh = mb.plots.filter(p => houseShape(p, 3) === 'tall').length;
+    // the town levels up: new houses pop in
+    const on0 = mb.plots.filter(p => p.on).length; mb.lvl = 2; growHouses(mb, 1);
+    const popping = mb.plots.filter(p => p.onR).length;
+    G.cam.x = (mb.x + 1) * 32; G.cam.y = (mb.y + 1) * 32; G.cam.z = G.cam.tz = 2.2;
+    for (const el of document.querySelectorAll('#goal, #toasts')) el.style.display = 'none';
+    return { lean, shapes: [...shapes], tallLow, tallHigh, popping, farmLvl: farm.lvl, scaffold: !!farm.upR, stalled: stalledNow(bak2), working: stalledNow(farm) };
+  });
+  await pg.waitForTimeout(250); await pg.screenshot({ path: 'v_buildings_pop.png' });
+  await pg.waitForTimeout(2200); await pg.screenshot({ path: 'v_buildings.png' });
+  await pg.evaluate(() => { const G = H.G, S = G.S, f = S.bld.find(b => b.kind === 'farm'); G.cam.x = (f.x + 4) * 32; G.cam.y = (f.y + 3) * 32; }); await pg.waitForTimeout(250); await pg.screenshot({ path: 'v_buildings2.png' });
+  const r2 = await pg.evaluate(() => ({ left: H.G.S.bld.filter(b => b.bornR || b.upR).length }));
+  check('truck lean, house shapes, pop-in, level extras, stalled look and scaffolding', r.lean > .05 && r.shapes.length >= 5 && r.tallHigh > r.tallLow && r.popping > 0 && r.farmLvl === 3 && r.scaffold && r.stalled && !r.working && r2.left === 0 && !errs.length, { ...r, ...r2 });
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();
