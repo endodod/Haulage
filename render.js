@@ -977,6 +977,8 @@ function render(t, rdt) {
   }
   for (const L of S.links) if (L.type === 'rail') drawTrain(ctx, L, t);
   drawFX(ctx);
+  if (UIS.overlay === 'supply') drawSupplyWorld(ctx);
+  drawRoutes(ctx, t);
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable') drawCable(ctx, L, t);
@@ -991,6 +993,7 @@ function render(t, rdt) {
   drawSnowfall(t);
   drawStorm(t);
   drawTownLabels();
+  if (UIS.overlay === 'supply') drawSupplyScreen();
   drawRegionLabels();
   drawFXText();
 }

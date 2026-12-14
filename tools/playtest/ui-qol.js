@@ -94,6 +94,55 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(await ev(() => H.G.UIS.mode) === 'select', 'C without money shows an error and stays in select');
   await ev(() => { H.G.S.money = 50000; });
 
+  // ---- 40. supply overlay ----
+  await ev(() => { const G = H.G, m = H.T('millbrook'); G.cam.x = (m.x + 1) * 32; G.cam.y = (m.y + 1) * 32; G.cam.z = G.cam.tz = .8; });
+  await pg.keyboard.press('o'); await pg.waitForTimeout(300);
+  ok(await ev(() => H.G.UIS.overlay) === 'supply', 'O turns the supply overlay on');
+  await pg.screenshot({ path: 'v_supply.png' });
+  await pg.keyboard.press('o'); await pg.waitForTimeout(100);
+  ok(await ev(() => H.G.UIS.overlay) === null, 'O again turns it off');
+
+  // ---- 41. route view ----
+  await ev(() => H.G.setSpeed(1));
+  await pg.waitForFunction(() => H.G.S.trucks.some(t => t.state !== 'home' && t.path), null, { timeout: 20000 });
+  const trp = await ev(() => { const G = H.G; G.setSpeed(0); const t = G.S.trucks.find(t => t.state !== 'home' && t.path); G.cam.x = t.x; G.cam.y = t.y; G.cam.z = G.cam.tz = 1.2; return [t.id, t.x, t.y]; });
+  await pg.waitForTimeout(200);
+  [sx, sy] = await ev(([x, y]) => { const G = H.G; return [(x - G.cam.x) * G.cam.z + innerWidth / 2, (y - G.cam.y) * G.cam.z + innerHeight / 2]; }, [trp[1], trp[2]]);
+  await pg.mouse.click(sx, sy); await pg.waitForTimeout(300);
+  const vs = await ev(() => ({ veh: H.G.UIS.veh, insp: document.getElementById('insp').textContent }));
+  ok(vs.veh && vs.veh.k === 'truck' && vs.veh.id === trp[0] && /Truck/.test(vs.insp), 'clicking a truck selects it and shows its panel');
+  await pg.screenshot({ path: 'v_route.png' });
+  await pg.click('#insp [data-vact="depot"]'); await pg.waitForTimeout(200);
+  ok(await ev(() => { const b = H.G.BY.get(H.G.UIS.sel); return b && b.kind === 'depot' && !H.G.UIS.veh; }), 'Show depot selects the depot (its trucks’ routes are drawn)');
+  await pg.keyboard.press('Escape');
+  // line vehicle pick
+  const lk = await ev(() => { const { G, nearIn } = H; G.S.research.shipping = 1; G.S.money = 99999; const ch0 = G.S.chapter; H.openAll(); G.S.chapter = ch0; const a = nearIn('harbour', 80, 108, 1, 20), b = nearIn('harbour', 76, 124, 4, 20); if (!a || !b) return null; const p = G.planLink('sea', a, b); if (!p.ok) return null; const L = G.buildLink('sea', a, b, p); const [vx, vy] = polyAt(L.poly, L.veh.s); const x = G.pickVehicle(vx, vy); return { id: L.id, pick: x }; });
+  ok(!lk || (lk.pick && lk.pick.k === 'link'), 'pickVehicle finds a ferry on its route ' + JSON.stringify(lk));
+  if (lk) { await ev(id => H.G.selectVehicle({ k: 'link', id }), lk.id); await pg.waitForTimeout(200); ok(/Ferry/.test(await ev(() => document.getElementById('insp').textContent)), 'ferry panel shown'); await pg.keyboard.press('Escape'); }
+
+  // ---- 42. problems list ----
+  await ev(() => { const { nearT } = H; nearT('depot', 'millbrook', 12, -10); }); // a depot with no road
+  await pg.waitForTimeout(1300);
+  const pb = await ev(() => ({ n: H.G.collectProblems().length, badge: document.querySelector('#btnProb .cnt').textContent }));
+  ok(pb.n > 0 && +pb.badge > 0, 'problems found and badge shows a count: ' + JSON.stringify(pb));
+  await pg.click('#btnProb'); await pg.waitForTimeout(300);
+  ok(await ev(() => !document.getElementById('probs').classList.contains('hidden') && document.querySelectorAll('#probs [data-pid]').length > 0), 'problems panel lists entries');
+  await pg.screenshot({ path: 'v_problems.png' });
+  const pid = await ev(() => +document.querySelector('#probs [data-pid]').dataset.pid);
+  await pg.click('#probs [data-pid]'); await pg.waitForTimeout(200);
+  ok(await ev(() => H.G.UIS.sel) === pid, 'clicking a problem selects that building');
+  await pg.click('#btnProb'); await pg.keyboard.press('Escape');
+
+  // ---- 44. photo mode ----
+  await pg.keyboard.press('p'); await pg.waitForTimeout(200);
+  ok(await ev(() => document.body.classList.contains('photo') && getComputedStyle(document.getElementById('dockWrap')).display === 'none'), 'P hides the UI');
+  for (let i = 0; i < 25; i++) await pg.mouse.wheel(0, 300);
+  await pg.waitForTimeout(400);
+  ok(await ev(() => H.G.cam.tz < .2), 'photo mode zooms out past the normal limit: ' + await ev(() => H.G.cam.tz));
+  await pg.screenshot({ path: 'v_photo.png' });
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
+  ok(await ev(() => !document.body.classList.contains('photo') && H.G.cam.tz >= .2), 'Esc leaves photo mode and restores zoom limits');
+
   console.log(errs.join('\n') || 'no errors');
   await br.close();
   if (fails) { console.log(fails + ' failed'); process.exit(1); }
