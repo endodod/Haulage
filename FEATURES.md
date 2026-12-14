@@ -44,6 +44,9 @@ User request: when placing a building, tiles reserved for a town should be visib
 - ~~Text under the pinned welcome/chapter button peeked out below it~~: the button's backdrop now covers the card's bottom padding.
 - Checked and fine: every chapter start view shows its town below the goals card; goal titles, letters and day counts for chapters 2–10; victory screen; ledger with a loan; problems list; rival toasts.
 
+## Performance pass on a big late game `[~]` PAUSED (2026-12-14), owner `claude/project-thread-x3r6po`
+Started, nothing changed in the game yet. `tools/perf/big-save.js` builds a big free-play save (11 towns, 154 buildings, 154 trucks, 1,200 road tiles) as a test bed. Next: load it, measure frame time at several zooms and sim tick time (a Chrome CPU profile of `tick`), list the hotspots here as tickets, fix them. Earlier numbers for comparison: ~11 ms a frame at normal zoom in headless Chromium (45.H5).
+
 ## ~~Review 3: points 54–59 together with the rest of the game~~ `[x]` done on `claude/project-thread-x3r6po` (no new mechanics). Ran the 10-chapter campaign bot before and after 54–59: same path, both end at 0 reputation from chapter 4 on because the bot can't keep old towns stocked (that's point 12's work, not caused by 54–59; no town shrank in either run). Then 15 days of free play with a rival and all research. Fixed:
 - ~~Starting a new game (or loading one) after a game with worn roads crashed every frame~~ (`drawWear` kept the last game's worn tiles).
 - ~~Worn roads were invisible in the problems list~~: one entry per region with worn tiles no Road Crew covers, jumping to the nearest building (`harderProblems`).
