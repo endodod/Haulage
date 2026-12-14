@@ -1,0 +1,33 @@
+'use strict';
+// ======================= boot & loop =======================
+function boot() {
+  resize();
+  genWorld();
+  TERRAIN = renderTerrain();
+  const loaded = loadGame();
+  if (!loaded) newGame();
+  initUI();
+  focusChapter();
+  if (!loaded) { saveCheckpoint(); openWelcome(); }
+  else if (S.over) HOOK.gameOver('reputation hit zero');
+  $('loading').remove();
+  renderTop(); renderGoal(); renderContracts(); refreshDock();
+  let last = performance.now(), uiT = 0, miniT = 0, saveT = 0;
+  function frame(now) {
+    const rdt = Math.min(.1, (now - last) / 1000); last = now;
+    stepCam(rdt);
+    const sdt = rdt * SPEED;
+    let rem = sdt;
+    while (rem > 1e-6) { const st = Math.min(rem, 1 / 30); tick(st); rem -= st; }
+    updateFX(rdt); emitSmoke(sdt);
+    render(now / 1000, rdt);
+    uiT -= rdt; if (uiT <= 0) { uiT = .2; renderTop(); renderGoal(); renderContracts(); renderInspector(); renderResearch(); refreshDock(); }
+    miniT -= rdt; if (miniT <= 0) { miniT = .25; drawMini(); }
+    saveT -= rdt; if (saveT <= 0) { saveT = 15; saveGame(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+  window.__game = { get S() { return S; }, BY, KINDS, placeBuilding, canPlace, planRoad, buildRoad, tick, townById, upgradeBuilding, planRail, planAir, planSea, planCable, planLink, buildLink, doResearch, cam, UIS, setSpeed, comp, ensureNets, W, CHAPTERS, checkGoals, completeChapter, acceptOffer, makeOffer, retryChapter, saveGame, loadGame, repChange, dayTick, upkeepPerDay, tileOpen, regionOpen, chapterDaysLeft, linkDemand, buildingStatus, removeBuilding, get SPEED() { return SPEED; } };
+}
+requestAnimationFrame(() => setTimeout(boot, 20));

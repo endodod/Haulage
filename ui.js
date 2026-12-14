@@ -1,0 +1,711 @@
+'use strict';
+// ======================= UI & input =======================
+const $ = id => document.getElementById(id);
+const gchip = g => `<span class="chip"><i class="gd" style="--c:${GOODS[g].c}"></i>${GOODS[g].name}</span>`;
+const gdot = g => `<i class="gd" style="--c:${GOODS[g].c}"></i>`;
+let SPEED = 1, lastSpeed = 1, soundOn = true;
+const THUMB = {};
+
+// ---------- sound ----------
+let AC = null;
+function blip(f, d, type, vol, slide) {
+  if (!soundOn) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .06, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) { }
+}
+let coinT = 0;
+HOOK.sound = n => {
+  if (n === 'coin') { const now = performance.now(); if (now - coinT < 120) return; coinT = now; blip(1320, .12, 'sine', .035); setTimeout(() => blip(1760, .14, 'sine', .03), 60); }
+  else if (n === 'place') { blip(330, .14, 'triangle', .07, 520); }
+  else if (n === 'road') blip(240, .08, 'triangle', .05, 300);
+  else if (n === 'remove') blip(300, .16, 'triangle', .05, 160);
+  else if (n === 'upgrade') { blip(523, .12, 'triangle', .06); setTimeout(() => blip(784, .18, 'triangle', .06), 90); }
+  else if (n === 'level' || n === 'goal') { [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => blip(f, .22, 'sine', .055), k * 90)); }
+  else if (n === 'click') blip(700, .05, 'sine', .03);
+  else if (n === 'error') blip(200, .14, 'square', .025, 150);
+  else if (n === 'fail') { [392, 330, 262].forEach((f, k) => setTimeout(() => blip(f, .32, 'triangle', .06), k * 160)); }
+  else if (n === 'ship') blip(150, .5, 'sine', .05, 120);
+};
+
+// ---------- toasts / tooltip ----------
+HOOK.toast = (html, type) => {
+  const el = document.createElement('div'); el.className = 'toast ' + (type || ''); el.innerHTML = html;
+  const box = $('toasts'); box.appendChild(el);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, type === 'goal' || type === 'big' || type === 'bad' ? 4600 : 2600);
+};
+const err = msg => { HOOK.toast(msg, 'err'); HOOK.sound('error'); };
+function showTip(html, x, y) {
+  const t = $('tip'); t.innerHTML = html; t.classList.remove('hidden');
+  const r = t.getBoundingClientRect();
+  t.style.left = clamp(x + 14, 8, VW - r.width - 8) + 'px'; t.style.top = clamp(y + 16, 8, VH - r.height - 8) + 'px';
+}
+const hideTip = () => $('tip').classList.add('hidden');
+
+// ---------- thumbnails ----------
+function makeThumbs() {
+  for (const k in KINDS) {
+    const K = KINDS[k], c = document.createElement('canvas'), s = 2;
+    const pw = K.w * TS + 16, ph = K.h * TS + 24;
+    c.width = pw * s; c.height = ph * s;
+    const g = c.getContext('2d'); g.scale(s, s); g.translate(8, 16);
+    drawBuilding(g, { kind: k, x: 0, y: 0, w: K.w, h: K.h, dir: 0, lvl: 1, color: K.roof }, 0, true);
+    THUMB[k] = c.toDataURL();
+  }
+  const c = document.createElement('canvas'); c.width = 160; c.height = 176; const g = c.getContext('2d'); g.scale(2, 2); g.translate(8, 16);
+  drawBuilding(g, { kind: 'town', town: 0, x: 0, y: 0, w: 2, h: 2, dir: 0, lvl: 1 }, 0, true);
+  THUMB.town = c.toDataURL();
+}
+
+// ---------- dock ----------
+const ICONS = {
+  road: '<svg viewBox="0 0 24 24"><path d="M7 21 10 3M17 21 14 3M12 6v2M12 11v2M12 16v2"/></svg>',
+  gather: '<svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zM12 10c0-3 2-5 5-5 0 3-2 5-5 5z"/><path d="M5 21h14"/></svg>',
+  make: '<svg viewBox="0 0 24 24"><path d="M3 21V10l5 3V10l5 3V6h3l1-3h2l1 3v15z"/><path d="M7 17h2M12 17h2"/></svg>',
+  logi: '<svg viewBox="0 0 24 24"><path d="M2 15V7h11v8"/><path d="M13 10h4l4 4v1h-8"/><circle cx="6.5" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  doze: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+};
+const CATS = [
+  { id: 'road', name: 'Road', key: 'Q' }, { id: 'gather', name: 'Gather', key: '1' }, { id: 'make', name: 'Produce', key: '2' }, { id: 'logi', name: 'Logistics', key: '3' },
+];
+let openCat = null;
+function buildDock() {
+  const d = $('dock');
+  d.innerHTML = CATS.map(c => `<button class="tool" data-cat="${c.id}">${ICONS[c.id]}<span>${c.name}</span><kbd>${c.key}</kbd></button>`).join('') +
+    `<div class="dsep"></div><button class="tool" data-cat="doze">${ICONS.doze}<span>Remove</span><kbd>X</kbd></button>`;
+  d.onclick = e => {
+    const b = e.target.closest('.tool'); if (!b) return;
+    const c = b.dataset.cat; HOOK.sound('click');
+    if (c === 'road') return setMode(UIS.mode === 'road' ? 'select' : 'road');
+    if (c === 'doze') return setMode(UIS.mode === 'doze' ? 'select' : 'doze');
+    toggleCat(c);
+  };
+  $('fly').onclick = e => {
+    const c = e.target.closest('.card'); if (!c) return;
+    const k = c.dataset.k;
+    if (!isUnlocked(k)) { err(`${KINDS[k].name} needs research: <b>${RBYID[KINDS[k].req].name}</b>`); return; }
+    HOOK.sound('click');
+    setMode('build', k);
+  };
+  $('fly').addEventListener('pointermove', e => {
+    const c = e.target.closest('.card'); if (!c) return hideTip();
+    const K = KINDS[c.dataset.k];
+    let extra = '';
+    if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + GOODS[g].name).join(' + ')} → ${GOODS[K.out].name}</div>`;
+    else if (K.out) extra = `<div class="m">Makes ${GOODS[K.out].name} · bigger patches yield more</div>`;
+    showTip(`<b>${K.name}</b> · ${fmt(K.cost)}<br>${K.desc}${extra}`, e.clientX, e.clientY - 120);
+  });
+  $('fly').addEventListener('pointerleave', hideTip);
+}
+function toggleCat(c) {
+  if (openCat === c) { openCat = null; if (UIS.mode === 'build') setMode('select'); }
+  else { openCat = c; if (UIS.mode === 'road' || UIS.mode === 'doze') setMode('select', null, true); }
+  refreshDock();
+}
+function refreshDock() {
+  document.querySelectorAll('#dock .tool').forEach(t => {
+    const c = t.dataset.cat;
+    t.classList.toggle('on', c === openCat || (c === 'road' && UIS.mode === 'road') || (c === 'doze' && UIS.mode === 'doze'));
+  });
+  const f = $('fly');
+  if (!openCat) { f.classList.add('hidden'); return; }
+  f.classList.remove('hidden');
+  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
+  const html = kinds.map(k => {
+    const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights' })[k] : '';
+    return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
+  }).join('');
+  if (f._h !== html) { f.innerHTML = html; f._h = html; }
+}
+
+// ---------- modes ----------
+function setMode(m, kind, keepCat) {
+  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.dozeTiles = null; UIS.linkPlan = null;
+  if (m !== 'link') { UIS.linkFrom = null; UIS.linkType = null; }
+  if (m !== 'build' && !keepCat) openCat = null;
+  if (m === 'build') openCat = KINDS[kind].cat;
+  if (m !== 'select' && m !== 'link') select(null);
+  cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
+  refreshDock(); updateHint();
+}
+function updateHint() {
+  const h = $('hint'); let s = '';
+  const m = UIS.mode;
+  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
+  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
+  else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
+  else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to link it</span><span>Right-click to cancel</span>`;
+  h.innerHTML = s; h.classList.toggle('hidden', !s);
+}
+
+const LINK_END = { rail: 'station', sea: 'harbour', cable: 'cable car station', air: 'airfield' };
+const LINK_VEH = { rail: 'Train', sea: 'Ferry', cable: 'Gondola', air: 'Plane' };
+// ---------- inspector ----------
+let inspHover = false, armDemolish = 0;
+function select(id) {
+  UIS.sel = id; armDemolish = 0;
+  const el = $('insp');
+  if (!id) { el.classList.add('hidden'); el._h = ''; return; }
+  el.classList.remove('hidden'); el._h = '';
+  renderInspector(true);
+}
+const bar = (v, cls) => `<div class="bar ${cls || ''}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
+function renderInspector(force) {
+  const el = $('insp');
+  const b = UIS.sel && BY.get(UIS.sel);
+  if (!b) { if (UIS.sel) select(null); return; }
+  if (inspHover && !force) return; // don't rebuild under the pointer while pressing
+  const K = KINDS[b.kind], st = buildingStatus(b);
+  let h = '';
+  const name = b.kind === 'town' ? TOWNS[b.town].name : K.name;
+  h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.kind === 'town' ? 'Town · ' : ''}Level ${b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
+  h += `<div class="st ${st.t}"><i></i>${st.msg}</div>`;
+  if (isGather(b.kind)) {
+    const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
+    h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
+    h += `<div class="row">${bar(b.prog, 'g')}</div>`;
+    h += `<div class="muted">${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
+    h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
+  } else if (isMake(b.kind)) {
+    const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
+    h += `<div class="sec"><h4>Recipe · ${(K.time / sp).toFixed(1)}s</h4><div class="recipe">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gchip(g)).join('<span class="ar">+</span>')}<span class="ar">→</span>${gchip(K.out)}</div>`;
+    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div></div>`;
+    h += `<div class="sec"><h4>Inputs</h4>` + Object.keys(K.inp).map(g => `<div class="row">${gdot(g)}${bar((b.inp[g] || 0) / inCap(b), 'b')}<span class="v">${Math.floor(b.inp[g] || 0)} / ${inCap(b)}</span></div>`).join('') + `</div>`;
+    h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
+  } else if (b.kind === 'depot') {
+    const trs = S.trucks.filter(t => t.depot === b.id);
+    h += `<div class="sec"><h4>Trucks · ${trs.length} · carry ${truckCap()} each</h4><div class="tlist">` + trs.map((t, k) => {
+      let s = 'Parked';
+      if (t.state !== 'home') {
+        const j = t.job, src = j && BY.get(j.src), dst = j && BY.get(j.dst);
+        const nm = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name) : '?';
+        if (t.cargo && dst) s = `${gdot(t.cargo.g)}${t.cargo.n} ${GOODS[t.cargo.g].name} → ${nm(dst)}`;
+        else if (j && src) s = `Picking up ${GOODS[j.g].name} at ${nm(src)}`;
+        else s = 'Driving home';
+      }
+      return `<div class="tl"><span class="sw" style="background:${b.color}"></span>${s}</div>`;
+    }).join('') + `</div></div>`;
+    if (b.net < 0) h += `<p class="muted">Connect the entrance to a road.</p>`;
+  } else if (b.kind === 'warehouse') {
+    const keys = Object.keys(GOODS).filter(g => b.store[g] >= 1 || b.mode[g] != null || S.stats.made[g] > 0);
+    h += `<div class="sec"><h4>Stored · ${Math.floor(sum(b.store))} / ${whCap(b)}</h4>`;
+    if (!keys.length) h += '<p class="muted">Empty. Trucks bring surplus goods here when producers fill up.</p>';
+    else h += `<p class="muted" style="margin:0 0 6px">Per good: <b>Off</b> ignore · <b>Surplus</b> take overflow · <b>Stock</b> keep ${15 * b.lvl} on hand.</p>` + keys.map(g => {
+      const md = b.mode[g] != null ? b.mode[g] : 1;
+      return `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v" style="min-width:24px">${Math.floor(b.store[g] || 0)}</span><span class="mini-seg">${['Off', 'Surplus', 'Stock'].map((t, k) => `<button data-act="mode" data-g="${g}" data-m="${k}" class="${md === k ? 'on' : ''}">${t}</button>`).join('')}</span></div>`;
+    }).join('');
+    h += `</div>`;
+  } else if (isPort(b.kind)) {
+    const lt = KINDS[b.kind].link;
+    if (b.link) {
+      const L = S.links.find(l => l.id === b.link), o = BY.get(L.a === b.id ? L.b : L.a);
+      const req = Object.keys(b.req), sq = Object.keys(b.sendQ).filter(g => b.sendQ[g] >= 1), rv = Object.keys(b.recv).filter(g => b.recv[g] >= 1);
+      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">Linked to the ${LINK_END[lt]} near ${nearTown(o)}. ${LINK_VEH[lt]} carries ${linkCap(L)}. Upkeep ${fmt(UPKEEP[lt])}/day.</div></div>`;
+      h += `<div class="sec"><h4>The other side needs</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
+      if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
+      if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
+      h += `<div class="sec"><button class="btn ghost" data-act="unlink">Remove ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
+    } else {
+      const txt = { rail: 'Lay rails to another station. Rails tunnel through mountains and bridge short stretches of water, but can’t climb cliffs.', sea: 'Open a ferry route to another harbour. Ferries are slow but carry a lot.', cable: 'String a cable to another cable car station up to 16 tiles away — straight over cliffs.', air: 'Link this airfield to another one. Planes fly anywhere, fast.' }[lt];
+      h += `<div class="sec"><p class="muted">${txt} Each side forwards whatever the other side’s network needs.</p>
+        <button class="btn" data-act="link">Build ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
+    }
+  } else if (b.kind === 'town') {
+    const T = TOWNS[b.town], maxL = T.wants.length;
+    if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}</h4><div class="row">${bar(b.pts / LVL_PTS[b.lvl - 1], 'g')}<span class="v">${b.pts} / ${LVL_PTS[b.lvl - 1]}</span></div></div>`;
+    else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
+    h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}<span class="v">${fmt(PRICE[g])}</span></div>`).join('') + `</div>`;
+    if (b.lvl < maxL) { const nw = T.wants[b.lvl].filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
+    const cs = S.contracts.filter(c => c.town === T.id);
+    if (cs.length) h += `<div class="sec"><h4>Contracts</h4>${cs.map(c => `<div class="row">${gdot(c.g)}<span style="flex:1">${GOODS[c.g].name}</span>${bar(c.got / c.n)}<span class="v">${c.got}/${c.n}</span></div>`).join('')}</div>`;
+    h += `<p class="muted">${S.stats.town[T.id] || 0} goods delivered so far. Prices ×${priceMult().toFixed(2)} at your reputation.</p>`;
+  }
+  // priority (for anything trucks deliver to)
+  if (isMake(b.kind) || b.kind === 'town' || b.kind === 'warehouse' || (isPort(b.kind) && b.link)) {
+    if (b.kind !== 'town' || townOpen(b)) h += `<div class="sec"><h4>Delivery priority</h4><div class="seg3">${['Low', 'Normal', 'High'].map((t, k) => `<button data-act="prio" data-p="${k - 1}" class="${(b.prio || 0) === k - 1 ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+  }
+  // upgrade
+  if (b.kind !== 'town') {
+    if (b.lvl < 3) {
+      const c = upCost(b.kind, b.lvl);
+      let eff = '';
+      if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks`;
+      else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
+      else if (isPort(b.kind)) eff = `${{ rail: 'Trains', sea: 'Ferries', cable: 'Gondolas', air: 'Planes' }[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}%`;
+      else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
+      h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%</p><button class="btn" data-act="up" ${S.money < c ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
+    } else h += `<div class="up"><p><b>Max level.</b> This one is as good as it gets.</p></div>`;
+    h += `<div class="sec"><button class="btn danger ${armDemolish ? 'armed' : ''}" data-act="demolish">${armDemolish ? 'Click again to demolish' : 'Demolish'} <small>+${fmt(b.spent * .5)}</small></button></div>`;
+  }
+  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+}
+function nearTown(b) {
+  let best = null, bd = 1e9;
+  for (const t of S.bld) if (t.kind === 'town') { const d = Math.hypot(t.x - b.x, t.y - b.y); if (d < bd) { bd = d; best = t; } }
+  return best ? TOWNS[best.town].name : 'somewhere';
+}
+function initInspector() {
+  const el = $('insp');
+  el.addEventListener('pointerdown', () => inspHover = true);
+  window.addEventListener('pointerup', () => setTimeout(() => inspHover = false, 0));
+  el.addEventListener('click', e => {
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    const b = BY.get(UIS.sel); if (!b) return;
+    const act = a.dataset.act;
+    if (act === 'close') select(null);
+    else if (act === 'up') { if (upgradeBuilding(b)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
+    else if (act === 'demolish') {
+      if (!armDemolish) { armDemolish = 1; setTimeout(() => { armDemolish = 0; }, 2500); }
+      else { const r = removeBuilding(b); HOOK.toast(`Demolished · +${fmt(r)}`); select(null); return; }
+    } else if (act === 'link') { setMode('link'); UIS.linkType = KINDS[b.kind].link; UIS.linkFrom = b.id; UIS.sel = b.id; updateHint(); }
+    else if (act === 'mode') { b.mode[a.dataset.g] = +a.dataset.m; HOOK.sound('click'); }
+    else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
+    else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
+    renderInspector(true);
+  });
+}
+
+// ---------- chapter card ----------
+let goalCollapsed = false;
+function renderGoal() {
+  const el = $('goal');
+  let h;
+  if (S.won) h = `<div class="k"><span>Campaign complete</span><span>★★★</span></div><div class="t">The whole realm is thriving 🎉</div><div class="h">Keep playing freely — every town can still grow.</div>`;
+  else {
+    const C = CHAPTERS[S.chapter - 1], left = chapterDaysLeft(), urgent = left < 5;
+    const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
+    h = `<div class="k"><span>Chapter ${S.chapter} of ${CHAPTERS.length} · ${C.name}</span><span class="${urgent ? 'late' : ''}">${left > 0 ? Math.ceil(left) + ' days left' : 'overdue'}</span></div>`;
+    h += `<div class="row" style="margin:4px 0 8px">${bar(doneN / C.goals.length, 'g')}<span class="v">${doneN} / ${C.goals.length}</span></div>`;
+    const firstOpen = C.goals.findIndex((_, i) => !S.cdone[i]);
+    h += '<div class="gl">' + C.goals.map((G, i) => {
+      const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
+      if (goalCollapsed && i !== firstOpen) return '';
+      return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done && G.n > 1 ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
+    }).join('') + '</div>';
+  }
+  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+  el.classList.toggle('collapsed', goalCollapsed);
+}
+
+// ---------- contracts ----------
+function renderContracts() {
+  const el = $('contracts');
+  if (!S.offers.length && !S.contracts.length) { if (!el.classList.contains('hidden')) { el.classList.add('hidden'); el._h = ''; } return; }
+  el.classList.remove('hidden');
+  let h = '<h4>Contracts</h4>';
+  for (const c of S.contracts) {
+    const left = (c.due - S.t) / DAY;
+    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span></div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h'} left</span><span class="rw">+${fmt(c.reward)} · +5 rep</span></div></div>`;
+  }
+  for (const o of S.offers) {
+    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span></div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div><div class="fine">Failing costs 7 reputation.</div></div>`;
+  }
+  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+}
+
+// ---------- research modal ----------
+function openResearch() {
+  const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'research';
+  renderResearch(true);
+}
+function renderResearch(force) {
+  const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
+  let h = `<div class="sheet panel"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b>. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div><div class="eras">`;
+  CHAPTERS.forEach((C, ci) => {
+    const lock = ci + 1 > S.chapter;
+    h += `<div class="era ${lock ? 'lockd' : ''}"><h3>${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}</h3>`;
+    for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
+      const st = researchState(r);
+      h += `<div class="rc ${st.st}"><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span style="color:var(--accent-d);font-size:13px">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
+      if (st.st === 'ready') h += `<button class="btn" data-r="${r.id}">Research</button>`;
+      else if (st.st === 'poor') h += `<button class="btn" disabled>Need ${fmt(r.cost - S.money)} more</button>`;
+      else if (st.st === 'locked') h += `<button class="btn" disabled>🔒 ${st.why}</button>`;
+      h += `</div>`;
+    }
+    h += `</div>`;
+  });
+  h += `</div></div>`;
+  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+}
+const isBlocking = () => { const k = $('modal').dataset.kind; return !$('modal').classList.contains('hidden') && (k === 'over'); };
+function closeModal() {
+  const m = $('modal');
+  if (m.dataset.kind === 'over') return;
+  const k = m.dataset.kind;
+  m.classList.add('hidden'); m._h = ''; m.dataset.kind = '';
+  if (k === 'chapter' && m._pan) { const [x, y] = m._pan; cam.x = x * TS; cam.y = y * TS; cam.tz = .8; clampCam(); m._pan = null; }
+}
+function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
+function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
+function openWelcome() {
+  const C = CHAPTERS[0];
+  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2><div class="sub">A campaign in five chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
+  <div class="steps">
+   <div class="step"><b class="n">1</b><div><b>Gather & produce.</b> Place farms, pits and camps on resource patches; workshops turn raw goods into what towns want.</div></div>
+   <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, ferries, cable cars and planes.</div></div>
+   <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts, debt and missed chapter deadlines cost reputation. At zero you lose the company.</div></div>
+   <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
+  </div>
+  <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
+}
+HOOK.chapter = (n, bonus) => {
+  const C = CHAPTERS[n - 1];
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div><h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
+  $('modal')._pan = [REGIONS[C.reg].cx, REGIONS[C.reg].cy];
+  refreshDock();
+};
+HOOK.gameOver = why => {
+  SPEED = 0;
+  showModal('over', `<div class="sheet panel welcome"><h2>Your company has folded</h2><div class="sub">Nobody trusts your haulage company anymore. The final straw: <b>${why}</b>.</div>
+  <div class="steps"><div class="step"><b class="n">!</b><div>Reputation drops when towns you supply run short, contracts fail, you fall into debt or miss a chapter deadline. Warehouses and spare trucks help you ride out trouble.</div></div></div>
+  <div class="r3"><button class="btn" data-act="retry">Retry chapter ${S.chapter}</button><button class="btn ghost" data-act="newc">New campaign</button></div></div>`);
+};
+HOOK.victory = () => {
+  const total = Object.values(S.stats.del).reduce((a, b) => a + b, 0);
+  showModal('victory', `<div class="sheet panel welcome"><div class="kick">Campaign complete</div><h2>The realm is thriving 🎉</h2><div class="sub">All five regions are linked by your roads, rails, ferries, cable cars and planes.</div>
+  <div class="steps"><div class="step"><b class="n">★</b><div><b>${total.toLocaleString('en-US')}</b> goods delivered in <b>${S.day}</b> days · reputation <b>${Math.round(S.rep)}</b> · ${S.stats.contractsDone} contracts fulfilled · ${S.stats.spoiled} goods spoiled</div></div></div>
+  <button class="btn" data-act="close" style="height:48px;font-size:16px">Keep playing</button></div>`);
+};
+function initModal() {
+  $('modal').addEventListener('click', e => {
+    if (e.target.id === 'modal') { if ($('modal').dataset.kind === 'research') closeModal(); return; }
+    const a = e.target.closest('[data-act]');
+    if (a && a.dataset.act === 'close') return closeModal();
+    if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
+    if (a && a.dataset.act === 'newc') { const m = $('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startNew(); return; }
+    const r = e.target.closest('[data-r]'); if (r) { doResearch(r.dataset.r); renderResearch(true); refreshDock(); updateHint(); }
+  });
+  $('contracts').addEventListener('click', e => {
+    const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
+    if (a) acceptOffer(+a.dataset.acc); else if (d) declineOffer(+d.dataset.dec);
+    $('contracts')._h = ''; renderContracts();
+  });
+}
+function focusChapter() {
+  const C = CHAPTERS[S.chapter - 1];
+  if (S.chapter === 1) { const m = townById('millbrook'); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
+  else { cam.x = REGIONS[C.reg].cx * TS; cam.y = REGIONS[C.reg].cy * TS; cam.z = cam.tz = .8; }
+  clampCam();
+}
+
+// ---------- minimap ----------
+let MINIBASE = null;
+function initMini() {
+  const c = $('minicv'); MINIBASE = document.createElement('canvas'); MINIBASE.width = c.width; MINIBASE.height = c.height;
+  MINIBASE.getContext('2d').drawImage(TERRAIN, 0, 0, c.width, c.height);
+  let down = false;
+  const go = e => { const r = c.getBoundingClientRect(); cam.x = (e.clientX - r.left) / r.width * MW * TS; cam.y = (e.clientY - r.top) / r.height * MH * TS; clampCam(); };
+  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); go(e); });
+  c.addEventListener('pointermove', e => { if (down) go(e); });
+  c.addEventListener('pointerup', () => down = false);
+}
+function drawMini() {
+  const c = $('minicv'), g = c.getContext('2d'), k = c.width / MW, sx = c.width / (MW * TS), sy = c.height / (MH * TS);
+  g.drawImage(MINIBASE, 0, 0);
+  if (lockMask) { g.imageSmoothingEnabled = true; g.drawImage(lockMask, 0, 0, c.width, c.height); }
+  g.fillStyle = '#efe4c8';
+  for (let i = 0; i < MW * MH; i++) if (S.road[i]) g.fillRect((i % MW) * k, ((i / MW) | 0) * k, k + .3, k + .3);
+  g.lineWidth = 1.2;
+  for (const L of S.links) {
+    g.strokeStyle = L.type === 'rail' ? '#6e6862' : L.type === 'sea' ? 'rgba(255,255,255,.9)' : L.type === 'cable' ? '#c75b4a' : '#7f8fd6';
+    g.beginPath(); g.moveTo(L.poly.X[0] * sx, L.poly.Y[0] * sy);
+    for (let i = 1; i < L.poly.X.length; i += 3) g.lineTo(L.poly.X[i] * sx, L.poly.Y[i] * sy);
+    g.lineTo(L.poly.X[L.poly.X.length - 1] * sx, L.poly.Y[L.poly.Y.length - 1] * sy); g.stroke();
+  }
+  for (const b of S.bld) {
+    g.fillStyle = b.kind === 'town' ? TOWNS[b.town].pal[0] : b.kind === 'depot' ? b.color : KINDS[b.kind].roof;
+    if (b.kind === 'town') { g.beginPath(); g.arc((b.x + 1) * k, (b.y + 1) * k, 3.2, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); }
+    else g.fillRect(b.x * k, b.y * k, b.w * k + .5, b.h * k + .5);
+  }
+  g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+  const [x0, y0] = s2w(0, 0), [x1, y1] = s2w(VW, VH);
+  g.strokeRect(x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy);
+}
+
+// ---------- top bar ----------
+function renderTop() {
+  $('money').textContent = fmt(S.money);
+  $('money').classList.toggle('neg', S.money < 0);
+  const inc = Math.round(incomePerMin());
+  const ie = $('income'); ie.textContent = `+${fmt(inc)} / min`; ie.classList.toggle('pos', inc > 0);
+  const part = (S.t % DAY) / DAY;
+  $('day').textContent = 'Day ' + dayNum();
+  $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening');
+  $('clock').classList.toggle('winter', isWinter());
+  const r = Math.round(S.rep), re = $('rep');
+  re.textContent = r; re.style.color = r < 25 ? 'var(--bad)' : r < 45 ? 'var(--warn)' : 'var(--good)';
+  $('repbar').style.width = r + '%'; $('repbar').style.background = r < 25 ? 'var(--bad)' : r < 45 ? 'var(--warn)' : 'var(--good)';
+  document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('on', +b.dataset.s === SPEED));
+  $('btnResearch').querySelector('.dot').classList.toggle('hidden', !RESEARCH.some(r => researchState(r).st === 'ready'));
+}
+function topTip() {
+  const lg = S.log.slice(0, 5).map(l => `<br><span class="m">Day ${l.d}: ${l.n > 0 ? '+' : '−'}${Math.abs(l.n)} ${l.why}</span>`).join('');
+  return `<b>Reputation ${Math.round(S.rep)} / 100</b><br><span class="m">Towns pay ×${priceMult().toFixed(2)}. At 0 your company folds.</span><br><b>Upkeep</b> ${fmt(upkeepPerDay())} / day<br><span class="m">Charged every morning for buildings, trucks and lines.</span>${lg ? '<br><b>Recent</b>' + lg : ''}`;
+}
+function setSpeed(s) { if (s > 0) lastSpeed = s; SPEED = s; renderTop(); }
+
+// ---------- camera ----------
+function clampCam() {
+  const m = 4 * TS;
+  cam.x = clamp(cam.x, -m + VW / 2 / cam.z * .3, MW * TS + m - VW / 2 / cam.z * .3);
+  cam.y = clamp(cam.y, -m + VH / 2 / cam.z * .3, MH * TS + m - VH / 2 / cam.z * .3);
+}
+const ZMIN = .32, ZMAX = 2.6;
+function zoomAt(sx, sy, factor) {
+  cam.tz = clamp(cam.tz * factor, ZMIN, ZMAX);
+  const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.sx = sx; cam.sy = sy;
+}
+function stepCam(dt) {
+  if (Math.abs(cam.z - cam.tz) > .0005) {
+    cam.z = lerp(cam.z, cam.tz, 1 - Math.exp(-dt * 14));
+    if (cam.ax != null) { cam.x = cam.ax - (cam.sx - VW / 2) / cam.z; cam.y = cam.ay - (cam.sy - VH / 2) / cam.z; }
+  } else { cam.z = cam.tz; cam.ax = null; }
+  const sp = 700 / cam.z * dt;
+  if (KEYS.has('a') || KEYS.has('arrowleft')) cam.x -= sp;
+  if (KEYS.has('d') || KEYS.has('arrowright')) cam.x += sp;
+  if (KEYS.has('w') || KEYS.has('arrowup')) cam.y -= sp;
+  if (KEYS.has('s') || KEYS.has('arrowdown')) cam.y += sp;
+  clampCam();
+}
+
+// ---------- input ----------
+const KEYS = new Set();
+const PTR = new Map();
+let drag = null, pinch = null;
+function tileAt(sx, sy) { const [wx, wy] = s2w(sx, sy); return [Math.floor(wx / TS), Math.floor(wy / TS)]; }
+function bAt(x, y) { if (!inb(x, y)) return null; const o = S.occ[idx(x, y)]; return o > 0 ? BY.get(o) : null; }
+function snapRoad(x, y) {
+  const b = bAt(x, y);
+  if (b) return b.ent;
+  return inb(x, y) ? idx(x, y) : -1;
+}
+function initInput() {
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    hideTip();
+    if (PTR.size === 2) {
+      const [a, b] = [...PTR.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.tz, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, cx: cam.x, cy: cam.y };
+      drag = null; UIS.plan = null; UIS.dozeTiles = null; return;
+    }
+    const [tx, ty] = tileAt(e.clientX, e.clientY);
+    drag = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, btn: e.button, moved: false, tx, ty, pan: e.button !== 0 };
+    if (e.button === 0) {
+      if (UIS.mode === 'road') {
+        const s = snapRoad(tx, ty);
+        if (s >= 0) { drag.road = s; drag.pan = false; UIS.plan = planRoad(s, s); }
+      } else if (UIS.mode === 'doze') {
+        if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
+      }
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (PTR.has(e.pointerId)) PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && PTR.size >= 2) {
+      const [a, b] = [...PTR.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      cam.z = cam.tz = clamp(pinch.z * d / pinch.d, ZMIN, ZMAX); cam.ax = null;
+      cam.x = pinch.cx - (mx - pinch.mx) / cam.z; cam.y = pinch.cy - (my - pinch.my) / cam.z; clampCam();
+      return;
+    }
+    const [tx, ty] = tileAt(e.clientX, e.clientY);
+    UIS.hover = [tx, ty];
+    if (drag) {
+      const d = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+      if (d > 6) drag.moved = true;
+      if (drag.road != null) {
+        const g = snapRoad(tx, ty);
+        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = planRoad(drag.road, g); UIS.plan._g = g; }
+        return;
+      }
+      if (drag.doze) {
+        if (inb(tx, ty)) { const i = idx(tx, ty); if (S.road[i] && !entOf[i]) UIS.dozeTiles.add(i); }
+        return;
+      }
+      if (drag.moved || drag.pan) {
+        cam.x = drag.cx - (e.clientX - drag.sx) / cam.z; cam.y = drag.cy - (e.clientY - drag.sy) / cam.z; cam.ax = null; clampCam();
+        cv.style.cursor = 'grabbing';
+      }
+      return;
+    }
+    hoverTip(e, tx, ty);
+  });
+  const up = e => {
+    PTR.delete(e.pointerId);
+    if (pinch) { if (PTR.size < 2) pinch = null; drag = null; return; }
+    if (!drag) return;
+    const dg = drag; drag = null;
+    cv.style.cursor = UIS.mode === 'select' ? 'default' : 'crosshair';
+    if (dg.btn === 2 && !dg.moved) { // right click: cancel
+      if (UIS.mode !== 'select') setMode('select'); else select(null);
+      return;
+    }
+    if (dg.btn !== 0) return;
+    const [tx, ty] = tileAt(e.clientX, e.clientY);
+    if (dg.road != null) {
+      const p = UIS.plan; UIS.plan = null;
+      if (p && p.tiles.some(i => !S.road[i])) {
+        if (p.ok) buildRoad(p); else err(p.reason);
+      }
+      return;
+    }
+    if (dg.doze) {
+      let r = 0; for (const i of UIS.dozeTiles) r += removeRoad(i);
+      UIS.dozeTiles = null; if (r) { HOOK.sound('remove'); }
+      return;
+    }
+    if (dg.moved) return;
+    clickTile(tx, ty);
+  };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { if (!drag) { UIS.hover = null; hideTip(); } });
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-dy * .0016));
+  }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
+    if (k === 'escape') {
+      if (!$('modal').classList.contains('hidden')) closeModal();
+      else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
+      else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
+      else if (UIS.mode !== 'select') setMode('select');
+      else if (openCat) { openCat = null; refreshDock(); }
+      else select(null);
+    }
+    else if (!$('modal').classList.contains('hidden')) return;
+    else if (k === 'q') setMode(UIS.mode === 'road' ? 'select' : 'road');
+    else if (k === 'x') setMode(UIS.mode === 'doze' ? 'select' : 'doze');
+    else if (k === '1') toggleCat('gather');
+    else if (k === '2') toggleCat('make');
+    else if (k === '3') toggleCat('logi');
+    else if (k === 'r') { if (UIS.mode === 'build') { UIS.dir = (UIS.dir + (e.shiftKey ? 3 : 1)) % 4; HOOK.sound('click'); } }
+    else if (k === 'u') openResearch();
+    else if (k === 'h') openWelcome();
+    else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
+    else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
+    else if (k === '-') zoomAt(VW / 2, VH / 2, .8);
+  });
+  window.addEventListener('keyup', e => KEYS.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => KEYS.clear());
+}
+function clickTile(tx, ty) {
+  const m = UIS.mode;
+  if (m === 'build') {
+    const K = KINDS[UIS.kind];
+    const x = tx - ((K.w - 1) >> 1), y = ty - ((K.h - 1) >> 1);
+    const c = canPlace(UIS.kind, x, y, UIS.dir);
+    if (!c.ok) { err(c.reason); return; }
+    const b = placeBuilding(UIS.kind, x, y, UIS.dir);
+    if (b && isPort(b.kind)) { setMode('select'); select(b.id); }
+    refreshDock();
+    return;
+  }
+  if (m === 'doze') {
+    const b = bAt(tx, ty) || (inb(tx, ty) && entOf[idx(tx, ty)] ? BY.get(entOf[idx(tx, ty)]) : null);
+    if (b && b.kind !== 'town') { const nm = KINDS[b.kind].name, r = removeBuilding(b); HOOK.toast(`Removed ${nm} · +${fmt(r)}`); if (UIS.sel === b.id) select(null); }
+    else if (b) err('Towns can’t be removed');
+    return;
+  }
+  if (m === 'link') {
+    const b = bAt(tx, ty), a = BY.get(UIS.linkFrom), lt = UIS.linkType;
+    if (!a) return setMode('select');
+    if (!b || !isPort(b.kind) || KINDS[b.kind].link !== lt || b === a) { err(`Click another ${LINK_END[lt]}`); return; }
+    if (b.link) { err('That one is already linked'); return; }
+    const plan = planLink(lt, a, b);
+    if (!plan.ok) { err(plan.reason); return; }
+    buildLink(lt, a, b, plan);
+    HOOK.toast(`${LINK_NAMES[lt]} opened · ${fmt(plan.cost)}`, 'big');
+    const id = a.id; setMode('select'); select(id);
+    return;
+  }
+  // select
+  const b = bAt(tx, ty);
+  if (b) { HOOK.sound('click'); select(b.id); }
+  else if (inb(tx, ty) && S.occ[idx(tx, ty)] === -1) { const t = S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town); if (t) select(t.id); }
+  else select(null);
+}
+function hoverTip(e, tx, ty) {
+  if (UIS.mode === 'link') {
+    const b = bAt(tx, ty), a = BY.get(UIS.linkFrom), lt = UIS.linkType;
+    if (a && b && b !== a && isPort(b.kind) && KINDS[b.kind].link === lt && !b.link) {
+      if (!UIS.linkPlan || UIS.linkPlan._b !== b.id) { UIS.linkPlan = planLink(lt, a, b); UIS.linkPlan._b = b.id; }
+      const p = UIS.linkPlan;
+      showTip(`<b>${LINK_NAMES[lt]}</b> · ${fmt(p.cost)} · upkeep ${fmt(UPKEEP[lt])}/day${p.ok ? '' : `<br><span class="m">${p.reason}</span>`}`, e.clientX, e.clientY);
+    } else { UIS.linkPlan = null; hideTip(); }
+    return;
+  }
+  if (UIS.mode === 'road' && UIS.plan == null) {
+    if (inb(tx, ty)) {
+      const i = idx(tx, ty), t = W.ter[i];
+      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} opens in chapter ${W.reg[i]}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
+      else hideTip();
+    }
+    return;
+  }
+  if (UIS.mode === 'build' && UIS.place) {
+    const c = UIS.place.c, K = KINDS[UIS.kind];
+    let h = `<b>${K.name}</b> · ${fmt(K.cost)}`;
+    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'}${c.n >= 2 ? ` · yield ×${depYield(UIS.kind, c.n).toFixed(2)}` : ''}`;
+    if (!c.ok) h += `<br><span class="m">${c.reason}</span>`;
+    showTip(h, e.clientX, e.clientY);
+    return;
+  }
+  if (UIS.mode !== 'select') { hideTip(); return; }
+  const b = bAt(tx, ty);
+  if (b) {
+    const st = buildingStatus(b);
+    const nm = b.kind === 'town' ? TOWNS[b.town].name : KINDS[b.kind].name;
+    showTip(`<b>${nm}</b> · Lv ${b.lvl}<br><span class="m">${st.msg}</span>`, e.clientX, e.clientY);
+  } else if (inb(tx, ty) && !tileOpen(idx(tx, ty))) {
+    const r = W.reg[idx(tx, ty)];
+    showTip(`<b>🔒 ${REGIONS[r].name}</b><br><span class="m">Opens in chapter ${r}</span>`, e.clientX, e.clientY);
+  } else if (inb(tx, ty) && W.dep[idx(tx, ty)] && !S.road[idx(tx, ty)]) {
+    const d = W.dep[idx(tx, ty)];
+    showTip(`<b>${DEP[d].name}</b><br><span class="m">Build a ${DEP[d].b} here</span>`, e.clientX, e.clientY);
+  } else hideTip();
+}
+
+function initUI() {
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput();
+  $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
+  $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
+  $('goal').onclick = () => { goalCollapsed = !goalCollapsed; renderGoal(); };
+  $('topL').addEventListener('pointermove', e => showTip(topTip(), e.clientX, e.clientY + 10));
+  $('topL').addEventListener('pointerleave', hideTip);
+  $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');
+  let armNew = 0;
+  $('menu').onclick = e => {
+    const id = e.target.closest('button') && e.target.closest('button').id;
+    if (id === 'mHelp') { $('menu').classList.add('hidden'); openWelcome(); }
+    else if (id === 'mSound') { soundOn = !soundOn; $('mSound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); }
+    else if (id === 'mSave') { HOOK.toast(saveGame() ? 'Game saved' : 'Saving isn’t available here'); $('menu').classList.add('hidden'); }
+    else if (id === 'mNew') {
+      if (!armNew) { armNew = 1; $('mNew').textContent = 'Click again to restart'; setTimeout(() => { armNew = 0; $('mNew').textContent = 'New campaign'; }, 2500); }
+      else { armNew = 0; $('mNew').textContent = 'New campaign'; $('menu').classList.add('hidden'); startNew(); }
+    }
+    else if (id === 'mRetry') { $('menu').classList.add('hidden'); retryChapter(); FX.length = 0; select(null); setMode('select'); saveGame(); focusChapter(); HOOK.toast(`Restarted chapter ${S.chapter}`, 'big'); }
+  };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
+  window.addEventListener('resize', () => { resize(); clampCam(); });
+}
+function startNew() {
+  clearSaves(); newGame(); select(null); setMode('select'); FX.length = 0;
+  focusChapter();
+  saveGame();
+  openWelcome();
+}

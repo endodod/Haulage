@@ -1,0 +1,4 @@
+node_modules/
+tools/playtest/*.png
+tools/playtest/*.out
+.DS_Store

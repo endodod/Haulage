@@ -1,0 +1,151 @@
+'use strict';
+// ---------- core constants ----------
+const TS = 32, MW = 150, MH = 100;
+const WATER = 0, LAND = 1, HILL = 2, MTN = 3, CLIFF = 4;
+const DIRS = [[0, 1], [-1, 0], [0, -1], [1, 0]]; // 0 S, 1 W, 2 N, 3 E
+const idx = (x, y) => y * MW + x;
+const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const fmt = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const r10 = n => Math.round(n / 10) * 10;
+
+// ---------- time ----------
+const DAY = 60;                 // seconds per day
+const SEASON_DAYS = 4;          // days per season
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+
+// ---------- goods ----------
+const GOODS = {
+  wheat: { name: 'Wheat', c: '#eabb3a' },
+  clay: { name: 'Clay', c: '#d9895c' },
+  logs: { name: 'Logs', c: '#7d5233' },
+  fish: { name: 'Fish', c: '#58a6d6', perish: 1 },
+  wool: { name: 'Wool', c: '#f3eee2', light: 1 },
+  grapes: { name: 'Grapes', c: '#9a62c2' },
+  ore: { name: 'Iron Ore', c: '#8a7f86' },
+  coal: { name: 'Coal', c: '#3b3838' },
+  sand: { name: 'Sand', c: '#f0d9a6', light: 1 },
+  milk: { name: 'Milk', c: '#ffffff', light: 1, perish: 1 },
+  bread: { name: 'Bread', c: '#e8913f' },
+  bricks: { name: 'Bricks', c: '#c8473a' },
+  planks: { name: 'Planks', c: '#c99a63' },
+  cloth: { name: 'Cloth', c: '#ee7fa8' },
+  iron: { name: 'Iron', c: '#9db3c9' },
+  glass: { name: 'Glass', c: '#86d8d0' },
+  cheese: { name: 'Cheese', c: '#ffdd55' },
+  pie: { name: 'Fish Pie', c: '#3cb39a' },
+  furniture: { name: 'Furniture', c: '#5e4232' },
+  tools: { name: 'Tools', c: '#3f5f86' },
+  wine: { name: 'Wine', c: '#8a2251' },
+};
+const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45 };
+const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3 };
+
+// deposits (tile resources)
+const DEP = {
+  1: { id: 'wheat', name: 'Wheat field', b: 'Farm' },
+  2: { id: 'clay', name: 'Clay bank', b: 'Clay Pit' },
+  3: { id: 'forest', name: 'Forest', b: 'Lumber Camp' },
+  4: { id: 'meadow', name: 'Meadow', b: 'Sheep Farm' },
+  5: { id: 'shoal', name: 'Fish shoal', b: 'Fishery (on the shore)' },
+  6: { id: 'vines', name: 'Vine slopes', b: 'Vineyard' },
+  7: { id: 'ore', name: 'Iron ore', b: 'Iron Mine' },
+  8: { id: 'coal', name: 'Coal seam', b: 'Coal Mine' },
+  9: { id: 'sand', name: 'Sand dunes', b: 'Sand Quarry' },
+  10: { id: 'pasture', name: 'Alpine pasture', b: 'Dairy' },
+};
+
+// ---------- buildings ----------
+const KINDS = {
+  farm: { name: 'Farm', cat: 'gather', w: 2, h: 2, cost: 150, dep: 1, out: 'wheat', time: 4, roof: '#e06c55', up: 3, seasonal: 1, desc: 'Grows wheat. Half speed in winter.' },
+  claypit: { name: 'Clay Pit', cat: 'gather', w: 2, h: 2, cost: 160, dep: 2, out: 'clay', time: 4.5, roof: '#c77b52', up: 3, desc: 'Digs clay from the river banks.' },
+  lumber: { name: 'Lumber Camp', cat: 'gather', w: 2, h: 2, cost: 170, dep: 3, out: 'logs', time: 4, roof: '#8b5e3c', up: 3, desc: 'Fells trees in a forest.' },
+  fishery: { name: 'Fishery', cat: 'gather', w: 2, h: 2, cost: 220, dep: 5, coastal: 1, out: 'fish', time: 4.5, roof: '#4f8fbf', up: 3, req: 'cuisine', desc: 'Catches fish. Build on the shore next to a shoal. Fish spoils!' },
+  sheep: { name: 'Sheep Farm', cat: 'gather', w: 2, h: 2, cost: 260, dep: 4, out: 'wool', time: 5, roof: '#79a35a', up: 3, seasonal: 1, req: 'textiles', desc: 'Shears wool on a meadow. Half speed in winter.' },
+  mine: { name: 'Iron Mine', cat: 'gather', w: 2, h: 2, cost: 350, dep: 7, out: 'ore', time: 5, roof: '#7b7b86', up: 3, req: 'metallurgy', desc: 'Digs iron ore out of the hills.' },
+  colliery: { name: 'Coal Mine', cat: 'gather', w: 2, h: 2, cost: 330, dep: 8, out: 'coal', time: 4.5, roof: '#4b4746', up: 3, req: 'metallurgy', desc: 'Digs coal. Towns burn it, smelters and glassworks need it.' },
+  quarry: { name: 'Sand Quarry', cat: 'gather', w: 2, h: 2, cost: 300, dep: 9, out: 'sand', time: 4, roof: '#d8b36a', up: 3, req: 'glassmaking', desc: 'Scoops sand from the dunes.' },
+  dairy: { name: 'Dairy', cat: 'gather', w: 2, h: 2, cost: 380, dep: 10, out: 'milk', time: 4.5, roof: '#6aa0c8', up: 3, seasonal: 1, req: 'dairy', desc: 'Milks cows on alpine pasture. Milk spoils! Stops in winter.' },
+  vineyard: { name: 'Vineyard', cat: 'gather', w: 2, h: 2, cost: 320, dep: 6, out: 'grapes', time: 5, roof: '#8a5aa8', up: 3, seasonal: 1, req: 'viticulture', desc: 'Picks grapes on vine slopes. Half speed in winter.' },
+  bakery: { name: 'Bakery', cat: 'make', w: 2, h: 2, cost: 250, inp: { wheat: 2 }, out: 'bread', time: 5, roof: '#e9965a', desc: 'Bakes 2 wheat into bread.' },
+  kiln: { name: 'Brick Kiln', cat: 'make', w: 2, h: 2, cost: 300, inp: { clay: 2 }, out: 'bricks', time: 5.5, roof: '#b6533f', desc: 'Fires 2 clay into bricks.' },
+  sawmill: { name: 'Sawmill', cat: 'make', w: 2, h: 2, cost: 280, inp: { logs: 2 }, out: 'planks', time: 5, roof: '#a8794e', desc: 'Saws 2 logs into planks.' },
+  kitchen: { name: 'Pie Kitchen', cat: 'make', w: 2, h: 2, cost: 500, inp: { fish: 1, bread: 1 }, out: 'pie', time: 6, roof: '#3aa58f', req: 'cuisine', desc: 'Bakes fish and bread into fish pie.' },
+  weaver: { name: 'Weaver', cat: 'make', w: 2, h: 2, cost: 450, inp: { wool: 2 }, out: 'cloth', time: 6, roof: '#e07aa0', req: 'textiles', desc: 'Weaves 2 wool into cloth.' },
+  workshop: { name: 'Furniture Shop', cat: 'make', w: 2, h: 2, cost: 700, inp: { planks: 1, cloth: 1 }, out: 'furniture', time: 7, roof: '#6b4b3a', req: 'textiles', desc: 'Builds furniture from planks and cloth.' },
+  smelter: { name: 'Smelter', cat: 'make', w: 2, h: 2, cost: 650, inp: { ore: 2, coal: 1 }, out: 'iron', time: 6, roof: '#5d5f6b', req: 'metallurgy', desc: 'Smelts 2 ore with 1 coal into iron.' },
+  toolsmith: { name: 'Toolsmith', cat: 'make', w: 2, h: 2, cost: 750, inp: { iron: 1, planks: 1 }, out: 'tools', time: 7, roof: '#3f5f86', req: 'metallurgy', desc: 'Forges tools from iron and planks.' },
+  glassworks: { name: 'Glassworks', cat: 'make', w: 2, h: 2, cost: 700, inp: { sand: 2, coal: 1 }, out: 'glass', time: 6, roof: '#4fb3aa', req: 'glassmaking', desc: 'Melts 2 sand with 1 coal into glass.' },
+  creamery: { name: 'Creamery', cat: 'make', w: 2, h: 2, cost: 650, inp: { milk: 2 }, out: 'cheese', time: 6, roof: '#e6c13d', req: 'dairy', desc: 'Turns 2 milk into cheese, which keeps forever.' },
+  winery: { name: 'Winery', cat: 'make', w: 2, h: 2, cost: 800, inp: { grapes: 2 }, out: 'wine', time: 7, roof: '#86224e', req: 'viticulture', desc: 'Presses 2 grapes into wine.' },
+  depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
+  warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
+  station: { name: 'Train Station', cat: 'logi', w: 2, h: 2, cost: 600, roof: '#d9a441', req: 'rail', link: 'rail', desc: 'Link two stations with rails. Rails tunnel through mountains.' },
+  harbour: { name: 'Harbour', cat: 'logi', w: 2, h: 2, cost: 900, roof: '#3d7fb6', req: 'shipping', link: 'sea', coastal: 2, desc: 'Build on the shore. Ferries carry big loads slowly across the sea.' },
+  cablecar: { name: 'Cable Car', cat: 'logi', w: 2, h: 2, cost: 700, roof: '#c75b4a', req: 'cable', link: 'cable', desc: 'Gondolas climb cliffs in a straight line (up to 16 tiles).' },
+  airport: { name: 'Airfield', cat: 'logi', w: 3, h: 3, cost: 1500, roof: '#7f8fd6', req: 'aviation', link: 'air', desc: 'Planes fly anywhere, fast but costly.' },
+};
+const isPort = k => !!(KINDS[k] && KINDS[k].link);
+const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7], wcap: [30, 60, 100], vcap: [1, 1.5, 2] };
+const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
+const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
+const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
+const UPKEEP = { gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, harbour: 14, cablecar: 8, airport: 25, truck: 3, rail: 30, sea: 35, cable: 15, air: 60 };
+const upkeepOf = k => KINDS[k].cat === 'gather' ? UPKEEP.gather : KINDS[k].cat === 'make' ? UPKEEP.make : UPKEEP[k] || 0;
+
+// ---------- research (grouped by chapter) ----------
+const RESEARCH = [
+  { id: 'paving', ch: 1, name: 'Paved Roads', cost: 500, desc: 'All roads get paved. Trucks drive 40% faster.' },
+  { id: 'tools', ch: 1, name: 'Better Tools', cost: 600, desc: 'Every gatherer works 25% faster.' },
+  { id: 'trucks2', ch: 1, name: 'Bigger Trucks', cost: 800, desc: 'Trucks carry 6 instead of 4.' },
+  { id: 'cuisine', ch: 1, name: 'Cuisine', cost: 900, town: ['millbrook', 2], desc: 'Unlocks the Fishery and the Pie Kitchen.' },
+  { id: 'rail', ch: 2, name: 'Railways', cost: 1500, desc: 'Unlocks Train Stations.' },
+  { id: 'metallurgy', ch: 2, name: 'Metallurgy', cost: 1400, desc: 'Unlocks mines, the Smelter and the Toolsmith.' },
+  { id: 'textiles', ch: 2, name: 'Textiles', cost: 1300, desc: 'Unlocks Sheep Farm, Weaver and Furniture Shop.' },
+  { id: 'machinery', ch: 2, name: 'Machinery', cost: 1800, desc: 'Every workshop works 30% faster.' },
+  { id: 'trucks3', ch: 2, name: 'Lorries', cost: 2000, needs: 'trucks2', desc: 'Trucks carry 8.' },
+  { id: 'shipping', ch: 3, name: 'Shipping', cost: 2200, desc: 'Unlocks Harbours and ferry routes.' },
+  { id: 'glassmaking', ch: 3, name: 'Glassmaking', cost: 1800, desc: 'Unlocks the Sand Quarry and the Glassworks.' },
+  { id: 'coldstore', ch: 3, name: 'Cold Storage', cost: 2000, desc: 'Fish and milk no longer spoil inside warehouses.' },
+  { id: 'express', ch: 3, name: 'Express Trains', cost: 2400, needs: 'rail', desc: 'Trains run 50% faster and carry 50% more.' },
+  { id: 'tunnels', ch: 3, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
+  { id: 'cable', ch: 4, name: 'Cable Cars', cost: 2500, desc: 'Unlocks Cable Car stations to climb the cliffs.' },
+  { id: 'dairy', ch: 4, name: 'Dairy Farming', cost: 2200, desc: 'Unlocks the Dairy and the Creamery.' },
+  { id: 'plough', ch: 4, name: 'Snow Ploughs', cost: 2800, desc: 'Winter no longer slows trucks down.' },
+  { id: 'greenhouse', ch: 4, name: 'Greenhouses', cost: 3200, desc: 'Farms, vineyards and sheep work at full speed in winter.' },
+  { id: 'aviation', ch: 5, name: 'Aviation', cost: 4000, desc: 'Unlocks Airfields and flight routes.' },
+  { id: 'viticulture', ch: 5, name: 'Viticulture', cost: 2500, desc: 'Unlocks the Vineyard and the Winery.' },
+  { id: 'jets', ch: 5, name: 'Cargo Planes', cost: 3500, needs: 'aviation', desc: 'Planes carry twice as much.' },
+  { id: 'bigships', ch: 5, name: 'Steamships', cost: 3000, needs: 'shipping', desc: 'Ferries sail 60% faster.' },
+];
+const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
+
+// ---------- towns ----------
+const TOWNS = [
+  { id: 'millbrook', name: 'Millbrook', x: 38, y: 46, reg: 1, pal: ['#e8836a', '#f0b25a', '#e36f6f', '#f39a7b'],
+    wants: [['bread'], ['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'pie', 'furniture'], ['bread', 'bricks', 'planks', 'pie', 'furniture', 'tools', 'wine']] },
+  { id: 'ashford', name: 'Ashford', x: 11, y: 51, reg: 1, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
+    wants: [['planks'], ['planks', 'bread', 'fish'], ['planks', 'bread', 'fish', 'bricks', 'furniture']] },
+  { id: 'woolhaven', name: 'Woolhaven', x: 92, y: 40, reg: 2, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
+    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass']] },
+  { id: 'saltmere', name: 'Saltmere', x: 39, y: 87, reg: 3, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
+    wants: [['bread', 'fish'], ['bread', 'fish', 'bricks', 'glass'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools', 'furniture', 'wine']] },
+  { id: 'frostholm', name: 'Frostholm', x: 60, y: 9, reg: 4, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
+    wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth']] },
+  { id: 'vinerest', name: 'Vinerest', x: 88, y: 85, reg: 5, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
+    wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools']] },
+  { id: 'kingsport', name: 'Kingsport', x: 131, y: 47, reg: 5, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
+    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie']] },
+];
+const LVL_PTS = [40, 140, 360, 700];
+
+// ---------- regions & chapters ----------
+const REGIONS = {
+  1: { name: 'The Valley', cx: 34, cy: 50 },
+  2: { name: 'Eastmoor', cx: 94, cy: 48 },
+  3: { name: 'The Harbour Coast', cx: 40, cy: 92 },
+  4: { name: 'The Frost Uplands', cx: 60, cy: 12 },
+  5: { name: 'The Archipelago', cx: 120, cy: 72 },
+};
