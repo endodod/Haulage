@@ -215,6 +215,36 @@ body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.pho
 .lt .n{text-align:right}.lt tr.lk{opacity:.5}.lt .ok{color:var(--good)}
 @media (max-width:1540px){#goal{top:80px;width:min(440px,calc(100vw - 28px))}#insp{top:150px}}
 @media (max-width:760px){.tool{width:58px}.tool span{font-size:11px}#mini{display:none}.bigbtn span{display:none}}
+
+/* 45.G2 panel transitions and button feedback */
+@keyframes pin{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes pinR{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+#menu:not(.hidden){animation:pin .16s ease-out}
+#fly:not(.hidden){animation:pin .18s ease-out}
+#contracts:not(.hidden),#probs:not(.hidden){animation:pinR .2s ease-out}
+#modal:not(.hidden)>*{animation:cardIn .24s cubic-bezier(.3,1.4,.5,1)}
+button:active:not(:disabled){transform:scale(.96)}
+.tool,.card,.bigbtn,.iconbtn,.seg button,#menu button{transition:transform .1s,background .15s,color .15s}
+/* 45.G3 money flash */
+@keyframes flUp{0%{color:var(--good);transform:scale(1.12)}100%{color:inherit;transform:none}}
+@keyframes flDn{0%{color:var(--bad);transform:scale(.94)}100%{color:inherit;transform:none}}
+#money{display:inline-block;transform-origin:left center}
+#money.flashUp{animation:flUp .7s ease-out}
+#money.flashDn{animation:flDn .7s ease-out}
+/* 45.G5 dark and high-contrast themes (panels only; the map keeps its colours) */
+body.dark{--panel:#2c2724;--panel2:#3a332e;--ink:#f1e8dc;--muted:#b3a696;--line:#4a413a;--accent:#ef956d;--accent-d:#f3a37f;--good:#7cc78c;--bad:#f07a6b;--warn:#f2b85a;--sh:0 10px 30px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3)}
+body.dark .toast.goal{background:#f1e8dc;color:#2c2724}
+body.dark .toast.big{background:#3d342b}
+body.dark .toast.err,body.dark .toast.bad{background:#4a2c28;color:#ffb3a8}
+body.dark .seg button.on,body.dark .tool.on{background:var(--accent);color:#2c2724}
+body.dark .tool.on svg{stroke:#2c2724}
+body.dark .tool,body.dark .seg button{color:#cfc3b4}
+body.dark svg{stroke:currentColor}
+body.contrast{--panel:#ffffff;--panel2:#ececec;--ink:#000000;--muted:#333333;--line:#000000;--accent:#c4421a;--accent-d:#a1330f;--good:#156b2a;--bad:#b3140a;--warn:#8a5a00;--sh:0 0 0 2px #000}
+body.contrast .panel{border:2px solid #000}
+body.contrast .tool,body.contrast .seg button{color:#000}
+body.contrast .toast{border:2px solid #000}
 </style>
 </head>
 <body>
@@ -284,6 +314,7 @@ body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.pho
 <script src="stats.js"></script>
 <script src="qol.js"></script>
 <script src="extras.js"></script>
+<script src="polish.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
