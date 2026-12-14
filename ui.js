@@ -118,7 +118,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   if (f._h !== html) { f.innerHTML = html; f._h = html; }
@@ -146,8 +146,9 @@ function updateHint() {
   h.innerHTML = s; h.classList.toggle('hidden', !s);
 }
 
-const LINK_END = { rail: 'station', airship: 'airship mast', river: 'river dock', sea: 'harbour', cable: 'cable car station', air: 'airfield' };
-const LINK_VEH = { rail: 'Train', airship: 'Airship', river: 'Barge', sea: 'Ferry', cable: 'Gondola', air: 'Plane' };
+const LINK_END = { pipe: 'pump', rail: 'station', airship: 'airship mast', river: 'river dock', sea: 'harbour', cable: 'cable car station', air: 'airfield' };
+const LINK_PLURAL = { pipe: 'Pipelines', rail: 'Trains', river: 'Barges', sea: 'Ferries', cable: 'Gondolas', airship: 'Airships', air: 'Planes' };
+const LINK_VEH = { pipe: 'Flow', rail: 'Train', airship: 'Airship', river: 'Barge', sea: 'Ferry', cable: 'Gondola', air: 'Plane' };
 // ---------- inspector ----------
 let inspHover = false, armDemolish = 0;
 function select(id) {
@@ -225,7 +226,7 @@ function renderInspector(force) {
     if (b.link) {
       const L = S.links.find(l => l.id === b.link), P = linkStops(L), o = P.find(x => x && x !== b) || b, multi = P.length > 2, lowest = Math.min(...P.map(x => x.lvl));
       const req = Object.keys(b.req), sq = Object.keys(b.sendQ).filter(g => b.sendQ[g] >= 1), rv = Object.keys(b.recv).filter(g => b.recv[g] >= 1);
-      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${LINK_VEH[lt]} carries ${linkCap(L)}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
+      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${lt === 'pipe' ? `Liquids flow ${Math.round(DAY / PIPE_TIME * LV.vcap[lowest - 1])} a day each way` : `${LINK_VEH[lt]} carries ${linkCap(L)}`}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
       if (multi || (S.research.multistop && MULTI_TYPES.includes(lt))) {
         h += `<div class="route">${P.map((x, k) => `<div class="row"><span class="rs ${x === b ? 'me' : ''}">${k + 1}</span><span style="flex:1">${x === b ? '<b>This ' + LINK_END[lt] + '</b>' : nearTown(x)}${linkAt(L) === x && L.veh.state === 'wait' ? ' · ' + LINK_VEH[lt].toLowerCase() + ' here' : ''}</span>${multi ? `<button class="btn ghost" style="flex:none;width:auto;padding:2px 8px;font-size:11px" data-act="unstop" data-id="${x.id}">Remove stop</button>` : ''}</div>`).join('')}</div>`;
         if (isLineEnd(L, b) && MULTI_TYPES.includes(lt)) h += S.research.multistop ? `<button class="btn" data-act="extend">Add a stop after this one</button>` : '';
@@ -233,14 +234,15 @@ function renderInspector(force) {
       h += `</div>`;
       const v = L.veh, at = linkAt(L), to = linkNext(L), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
       const where = v.state === 'go' ? `on the way to ${to === b ? 'this ' + LINK_END[lt] : nearTown(to)}` : `loading at ${at === b ? 'this ' + LINK_END[lt] : nearTown(at)}`;
-      h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
+      if (lt === 'pipe') { const fl = [0, 1].map(k => v.flow && v.flow[k] && S.t - v.flow[k].t < 3 ? v.flow[k] : null).filter(Boolean); h += `<div class="sec"><h4>Flowing</h4>${fl.length ? fl.map(f => `<div class="row">${gdot(f.g)}<span style="flex:1">${GOODS[f.g].name}</span></div>`).join('') : '<p class="muted">Nothing right now. Only liquids go through pipes: ' + liquids().map(g => GOODS[g].name.toLowerCase()).join(', ') + '.</p>'}</div>`; }
+      else h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
       if (RENEW_LINK[L.type]) { const age = vehAge(v); h += `<div class="sec"><h4>${LINK_VEH[lt]} age · ${Math.floor(age)} days${v.broke > S.t ? ' · 🔧 broken down' : ''}</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'It breaks down now and then, more often as it ages.' : `Breakdowns start after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renewveh" ${S.money < RENEW_LINK[L.type] ? 'disabled' : ''}>Renew ${LINK_VEH[lt].toLowerCase()} · ${fmt(RENEW_LINK[L.type])}</button></div>`; }
       h += `<div class="sec"><h4>${multi ? 'The other stops need' : 'The other side needs'}</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
       if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
       h += `<div class="sec"><button class="btn ghost" data-act="unlink">Remove ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
     } else {
-      const txt = { rail: 'Lay rails to another station. Rails tunnel through mountains and bridge short stretches of water, but can’t climb cliffs.', sea: 'Open a ferry route to another harbour. Ferries are slow but carry a lot.', airship: 'Link this mast to another one up to 40 tiles away. Airships float over anything.', river: 'Open a barge line to another river dock on the same waters. Barges are slow and cheap and sail under bridges.', cable: 'String a cable to another cable car station up to 16 tiles away — straight over cliffs.', air: 'Link this airfield to another one. Planes fly anywhere, fast.' }[lt];
+      const txt = { rail: 'Lay rails to another station. Rails tunnel through mountains and bridge short stretches of water, but can’t climb cliffs.', sea: 'Open a ferry route to another harbour. Ferries are slow but carry a lot.', airship: 'Link this mast to another one up to 40 tiles away. Airships float over anything.', river: 'Open a barge line to another river dock on the same waters. Barges are slow and cheap and sail under bridges.', cable: 'String a cable to another cable car station up to 16 tiles away — straight over cliffs.', air: 'Link this airfield to another one. Planes fly anywhere, fast.', pipe: 'Lay a pipeline to another pump. Liquids (' + liquids().map(g => GOODS[g].name.toLowerCase()).join(', ') + ') flow through it non-stop, both ways. Pipes run underground like rails, but can’t cross cliffs or open sea.' }[lt];
       h += `<div class="sec"><p class="muted">${txt} Each side forwards whatever the other side’s network needs.</p>
         <button class="btn" data-act="link">Build ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
     }
@@ -292,7 +294,7 @@ function renderInspector(force) {
       let eff = '';
       if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks`;
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
-      else if (isPort(b.kind)) eff = `${{ rail: 'Trains', sea: 'Ferries', cable: 'Gondolas', air: 'Planes' }[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
+      else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
       const blk = chainsUpBlock(b);
       h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;

@@ -101,9 +101,11 @@ Lines with 3+ stops (`stops: [ids]`), per-stop `linkDemand()`, build mode that a
 
 Done: research *Multi-stop Lines* (chapter 5). Rail, barge, ferry, airship and flight lines can have any number of stops (`L.stops`, one leg per pair, `L.legs`); cable cars stay two-ended. Add stops one by one from either end ("Add a stop after this one" in the station panel; with the research, link mode keeps going from the new end until right-click). The station panel lists the route, with "Remove stop" (a middle stop re-joins its neighbours). The vehicle runs back and forth, drops cargo addressed to each stop (`veh.dest`) and loads what stops ahead need (`L.need`, per stop, from `linkDemand`). Removing a station takes it off its line. Old saves load as 2-stop lines. Playtest: `tools/playtest/transport.js`.
 
-## 9. Pipelines `[ ]`
+## ~~9. Pipelines~~ `[x]` done on `claude/project-thread-esbt24`
 
 Continuous link for liquid goods (`GOODS.x.liquid = 1`: milk, wine, water), laid like rails. Crown Coast chapter. Depends on: 3, and water from point 10.
+
+Done: research *Pipelines* (chapter 10) unlocks the Pipeline Pump (2 × 2, $550). Link two pumps from the pump's panel; the pipe is routed like rails (same A*, 70% of the cost) but buried, so it blocks nothing. Only liquid goods (`GOODS.x.liquid`: milk, wine, water, cider) are requested and flow, 40 a day each way (more with upgraded pumps), with no vehicle (`pipeFlow` in `network.js`). Upkeep $12/day per pipe. Pipes stay two-ended. Playtest: `tools/playtest/transport.js`.
 
 ## ~~10. New resources and chains~~ `[x]` all eight chains done (workstream B, `chains.js`, playtest `goods.js`)
 
