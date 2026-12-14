@@ -118,7 +118,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   if (f._h !== html) { f.innerHTML = html; f._h = html; }
@@ -126,7 +126,7 @@ function refreshDock() {
 
 // ---------- modes ----------
 function setMode(m, kind, keepCat) {
-  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.dozeTiles = null; UIS.linkPlan = null;
+  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.copy = null; UIS.dozeTiles = null; UIS.linkPlan = null;
   if (m !== 'link') { UIS.linkFrom = null; UIS.linkType = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
@@ -138,7 +138,7 @@ function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
-  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
+  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to link it</span><span>Right-click to cancel</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -170,7 +170,7 @@ function renderInspector(force) {
     const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
-    h += `<div class="muted">${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
+    h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
     const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
@@ -189,8 +189,11 @@ function renderInspector(force) {
         else if (j && src) s = `Picking up ${GOODS[j.g].name} at ${nm(src)}`;
         else s = 'Driving home';
       }
+      if (t.broke > S.t) s = '🔧 Broken down · ' + s;
       return `<div class="tl"><span class="sw" style="background:${b.color}"></span>${s}</div>`;
     }).join('') + `</div></div>`;
+    { const age = trs.length ? Math.max(...trs.map(vehAge)) : 0, c = renewTruckCost(b);
+      h += `<div class="sec"><h4>Fleet age · ${Math.floor(age)} days</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'Old trucks break down now and then, more often as they age.' : `Trucks start breaking down after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renew" ${S.money < c ? 'disabled' : ''}>Renew all trucks · ${fmt(c)}</button></div>`; }
     if (b.net < 0) h += `<p class="muted">Connect the entrance to a road.</p>`;
     else {
       const seen = new Set();
@@ -203,6 +206,7 @@ function renderInspector(force) {
       const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
       if (S.research.reefer || b.reefer) h += `<div class="sec"><h4>Refrigerated trucks</h4>${b.reefer ? '<p class="muted">❄ Fitted. Fish and milk never spoil on these trucks.</p>' : `<p class="muted" style="margin:0 0 6px">Ordinary trucks can lose fish and milk on the road.</p><button class="btn" data-act="reefer" ${S.money < REEFER_COST ? 'disabled' : ''}>Refit with cold trucks · ${fmt(REEFER_COST)}</button>`}</div>`;
       if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
+      if (gl.length) h += `<div class="sec"><h4>Express good</h4><p class="muted" style="margin:0 0 6px">${b.express ? `⚡ These trucks take ${GOODS[b.express].name.toLowerCase()} jobs before anything else.` : 'Pick one good these trucks always haul first.'}</p><div class="gfilter xp">${gl.filter(g => !(b.skip && b.skip[g])).map(g => `<button data-act="express" data-g="${g}" class="${b.express === g ? 'sel' : ''}">${b.express === g ? '⚡' : ''}${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
     }
   } else if (b.kind === 'warehouse') {
     const keys = Object.keys(GOODS).filter(g => b.store[g] >= 1 || b.mode[g] != null || S.stats.made[g] > 0);
@@ -222,6 +226,7 @@ function renderInspector(force) {
       const v = L.veh, at = BY.get(v.end ? L.b : L.a), to = BY.get(v.end ? L.a : L.b), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
       const where = v.state === 'go' ? `on the way to ${to === b ? 'this ' + LINK_END[lt] : nearTown(to)}` : `loading at ${at === b ? 'this ' + LINK_END[lt] : nearTown(at)}`;
       h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
+      if (RENEW_LINK[L.type]) { const age = vehAge(v); h += `<div class="sec"><h4>${LINK_VEH[lt]} age · ${Math.floor(age)} days${v.broke > S.t ? ' · 🔧 broken down' : ''}</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'It breaks down now and then, more often as it ages.' : `Breakdowns start after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renewveh" ${S.money < RENEW_LINK[L.type] ? 'disabled' : ''}>Renew ${LINK_VEH[lt].toLowerCase()} · ${fmt(RENEW_LINK[L.type])}</button></div>`; }
       h += `<div class="sec"><h4>The other side needs</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
       if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
@@ -297,7 +302,10 @@ function initInspector() {
     else if (act === 'mode') { b.mode[a.dataset.g] = +a.dataset.m; HOOK.sound('click'); }
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
-    else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else b.skip[a.dataset.g] = 1; if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
+    else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
+    else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
     else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
     renderInspector(true);
@@ -402,12 +410,12 @@ function renderLedger() {
     const T = TOWNS[b.town], open = townOpen(b), miss = open ? townWants(b).filter(g => !(b.stock[g] > 0)) : [];
     return `<tr class="${open ? '' : 'lk'}"><td><b>${T.name}</b>${lmDone(b) ? ' <span class="stars"><span class="star on">★</span></span>' : ''}</td><td>L${b.lvl}/${T.wants.length}</td><td class="n">${(S.stats.town[T.id] || 0).toLocaleString('en-US')}</td><td>${!open ? '🔒' : !b.served ? '<span class="muted">not served yet</span>' : miss.length ? miss.map(g => gdot(g) + GOODS[g].name).join(' ') : '<span class="ok">all in stock</span>'}</td></tr>`;
   }).join('');
-  const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + d[k], 0);
+  const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + (d[k] || 0), 0);
   const sb = S.stats.spoilBy || {};
   const top = Object.entries(S.stats.del).sort((a, b) => b[1] - a[1]).slice(0, 8);
   let h = `<div class="sheet panel ledger"><div class="ih"><div><h2>Ledger</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day</div></div><button class="x" data-act="close">×</button></div>`;
   h += `<div class="lg"><div class="lcard wide"><h4>Last 30 days <span class="key"><i style="background:#58a87a"></i>earned <i style="background:#e0765a"></i>upkeep</span></h4>${chart}</div>`;
-  h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div></div>`;
+  h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div><div class="kv"><span>Tolls (long bridges, tunnels)</span><b>${fmt(sum7('toll') || 0)}</b></div></div>`;
   h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div><div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
   h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
   h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
@@ -434,7 +442,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -465,7 +473,7 @@ function openFreeMenu() {
 }
 function initModal() {
   $('modal').addEventListener('click', e => {
-    if (e.target.id === 'modal') { if (['research', 'ledger'].includes($('modal').dataset.kind)) closeModal(); return; }
+    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
@@ -684,9 +692,11 @@ function initInput() {
     else if (k === '1') toggleCat('gather');
     else if (k === '2') toggleCat('make');
     else if (k === '3') toggleCat('logi');
+    else if (k === 'c' && !e.altKey && !e.metaKey) { copyBuilding(); e.preventDefault(); }
     else if (k === 'r') { if (UIS.mode === 'build') { UIS.dir = (UIS.dir + (e.shiftKey ? 3 : 1)) % 4; HOOK.sound('click'); } }
     else if (k === 'u') openResearch();
     else if (k === 'l') openLedger();
+    else if (k === 't') openStats();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
@@ -694,6 +704,27 @@ function initInput() {
   });
   window.addEventListener('keyup', e => KEYS.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => KEYS.clear());
+}
+// pipette: C (or Ctrl+C) over a building starts placing a copy with the same direction and settings
+function copyBuilding() {
+  const h = UIS.hover, b = h && bAt(h[0], h[1]);
+  if (!b || b.kind === 'town') { HOOK.toast('Point at one of your buildings and press <kbd>C</kbd> to copy it'); return false; }
+  const K = KINDS[b.kind];
+  if (!isUnlocked(b.kind)) { err(`${K.name} needs research: <b>${RBYID[K.req].name}</b>`); return false; }
+  if (S.money < K.cost) { err(`Not enough money for a ${K.name} (${fmt(K.cost)})`); return false; }
+  setMode('build', b.kind); UIS.dir = b.dir;
+  const c = { kind: b.kind, prio: b.prio || 0 };
+  if (b.skip) c.skip = Object.assign({}, b.skip);
+  if (b.kind === 'warehouse' && b.mode) c.mode = Object.assign({}, b.mode);
+  UIS.copy = c;
+  HOOK.sound('click'); refreshDock(); updateHint();
+  return true;
+}
+function applyCopy(b, c) {
+  if (c.kind !== b.kind) return;
+  if (c.skip) b.skip = Object.assign({}, c.skip);
+  if (c.mode) b.mode = Object.assign({}, c.mode);
+  if (c.prio) b.prio = c.prio;
 }
 function clickTile(tx, ty) {
   const m = UIS.mode;
@@ -703,6 +734,7 @@ function clickTile(tx, ty) {
     const c = canPlace(UIS.kind, x, y, UIS.dir);
     if (!c.ok) { err(c.reason); return; }
     const b = placeBuilding(UIS.kind, x, y, UIS.dir);
+    if (b && UIS.copy) applyCopy(b, UIS.copy);
     if (b && isPort(b.kind)) { setMode('select'); select(b.id); }
     refreshDock();
     return;
@@ -744,7 +776,7 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'road' && UIS.plan == null) {
     if (inb(tx, ty)) {
       const i = idx(tx, ty), t = W.ter[i];
-      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} ${opensTxt(W.reg[i])}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
+      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} ${opensTxt(W.reg[i])}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile<br><span class="m">Bridges of ${TOLL_BRIDGE_MIN}+ tiles charge trucks a ${fmt(TOLL.bridge)} toll</span>` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile<br><span class="m">Trucks pay a ${fmt(TOLL.tunnel)} toll per trip</span>` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
       else hideTip();
     }
     return;
@@ -773,7 +805,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
@@ -800,6 +832,7 @@ function initUI() {
     else if (id === 'mFree') { $('menu').classList.add('hidden'); openFreeMenu(); }
     else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }
     else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
+    else if (id === 'mStats') { $('menu').classList.add('hidden'); openStats(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); });

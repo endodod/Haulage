@@ -47,6 +47,23 @@ function win(g, x, y) { g.fillStyle = '#9fd0e4'; rr(g, x, y, 5, 4, 1.5); g.fill(
 function circ(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 
 // ---------------- buildings ----------------
+// gatherers without a drawing of their own: a shed, a yard and a pile of what they make
+function drawGatherer(g, b, x0, y0, K, roof, wall, working, t) {
+  const c = GOODS[K.out].c;
+  if (b.kind === 'well') {
+    circ(g, x0 + 42, y0 + 40, 11, '#9a8f84'); circ(g, x0 + 42, y0 + 40, 8, '#4f8fc0'); circ(g, x0 + 40, y0 + 38, 3, '#9fd0f2');
+    g.fillStyle = '#7d6a58'; g.fillRect(x0 + 31, y0 + 26, 2, 14); g.fillRect(x0 + 51, y0 + 26, 2, 14);
+    g.fillStyle = roof; rr(g, x0 + 28, y0 + 22, 28, 6, 2); g.fill();
+    const bob = working ? Math.sin(t * 2) * 3 : 0; g.fillStyle = '#5b5f66'; g.fillRect(x0 + 41.5, y0 + 28, 1, 6 + bob); rr(g, x0 + 39, y0 + 33 + bob, 6, 5, 1.5); g.fill();
+    block(g, x0 + 7, y0 + 7, 20, 18, 7, roof, wall);
+    return;
+  }
+  block(g, x0 + 7, y0 + 7, 24, 20, 8, roof, wall);
+  door(g, x0 + 15, y0 + 20, 7, 7);
+  g.strokeStyle = '#b48f66'; g.lineWidth = 1.6; rr(g, x0 + 34, y0 + 10, 22, 44, 6); g.stroke();
+  for (let k = 0; k < 6; k++) { const px = x0 + 40 + (k % 2) * 10, py = y0 + 18 + ((k / 2) | 0) * 12; circ(g, px, py, 4, shade(c, (k % 3) * .1)); }
+  for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3.4, k % 2 ? shade(c, .15) : c);
+}
 function drawBuilding(g, b, t, ghost) {
   const x0 = b.x * TS, y0 = b.y * TS, W0 = b.w * TS, H0 = b.h * TS;
   const K = KINDS[b.kind], roof = b.kind === 'depot' ? (b.color || K.roof) : b.kind === 'town' ? TOWNS[b.town].pal[0] : K.roof;
@@ -208,7 +225,8 @@ function drawBuilding(g, b, t, ghost) {
       break;
     }
     case 'bakery': case 'kitchen': case 'weaver': case 'workshop': case 'winery': case 'smelter': case 'toolsmith': case 'glassworks': case 'creamery':
-    case 'pottery': case 'papermill': case 'curing': case 'lampworks': {
+    case 'pottery': case 'papermill': case 'curing': case 'lampworks': default: {
+      if (isGather(b.kind)) { drawGatherer(g, b, x0, y0, K, roof, wall, working, t); break; }
       block(g, x0 + 7, y0 + 9, 50, 36, 13, roof, wall);
       // chimney
       g.fillStyle = '#c9b9a5'; rr(g, x0 + 44, y0 + 4, 7, 12, 2); g.fill(); g.fillStyle = '#a9998a'; rr(g, x0 + 43, y0 + 3, 9, 3, 1.5); g.fill();
@@ -961,6 +979,7 @@ function render(t, rdt) {
     if (tr.state === 'home') continue;
     const dep = BY.get(tr.depot);
     drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha);
+    if (tr.broke > S.t && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
   }
   for (const L of S.links) if (L.type === 'rail') drawTrain(ctx, L, t);
   drawFX(ctx);

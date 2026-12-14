@@ -22,13 +22,13 @@ function boot() {
     updateFX(rdt); emitSmoke(sdt);
     render(now / 1000, rdt);
     uiT -= rdt; if (uiT <= 0) { uiT = .2; renderTop(); renderGoal(); renderContracts(); renderInspector(); renderResearch(); refreshDock(); }
-    ledT -= rdt; if (ledT <= 0) { ledT = 1; renderLedger(); }
+    ledT -= rdt; if (ledT <= 0) { ledT = 1; renderLedger(); renderStats(); }
     miniT -= rdt; if (miniT <= 0) { miniT = .25; drawMini(); }
     saveT -= rdt; if (saveT <= 0) { saveT = 15; saveGame(); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
-  window.__game = { get S() { return S; }, BY, KINDS, placeBuilding, canPlace, planRoad, buildRoad, tick, townById, upgradeBuilding, planRail, planAir, planSea, planCable, planLink, buildLink, doResearch, cam, UIS, setSpeed, comp, ensureNets, W, CHAPTERS, checkGoals, completeChapter, acceptOffer, makeOffer, retryChapter, saveGame, loadGame, repChange, dayTick, upkeepPerDay, tileOpen, regionOpen, chapterDaysLeft, linkDemand, buildingStatus, removeBuilding, startLandmark, landmarkState, enterFreePlay, newGame, makeEvent, findJob, linkFar, frostReserve, chapterStars, openLedger, spoilTick, refitReefer, planAirship, get SPEED() { return SPEED; } };
+  window.__game = { get S() { return S; }, BY, KINDS, placeBuilding, canPlace, planRoad, buildRoad, tick, townById, upgradeBuilding, planRail, planAir, planSea, planCable, planLink, buildLink, doResearch, cam, UIS, setSpeed, comp, ensureNets, W, CHAPTERS, checkGoals, completeChapter, acceptOffer, makeOffer, retryChapter, saveGame, loadGame, repChange, dayTick, upkeepPerDay, tileOpen, regionOpen, chapterDaysLeft, linkDemand, buildingStatus, removeBuilding, startLandmark, landmarkState, enterFreePlay, newGame, makeEvent, findJob, linkFar, frostReserve, chapterStars, openLedger, openStats, fleetNow, spoilTick, refitReefer, planAirship, get SPEED() { return SPEED; } };
 }
 requestAnimationFrame(() => setTimeout(boot, 20));
