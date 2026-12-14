@@ -343,6 +343,30 @@ const fs = require('fs');
   await pg.evaluate(() => { H.G.UIS.mode = 'select'; H.G.UIS.plan = null; });
   check('route hover, glide, traffic/region views, icons, road preview draw without errors', r.heat > 0 && r.glided && r.border && rp.ok === false && ov1 === 'traffic' && ov2 === 'regions' && ov3 === null && !errs.length, { ...r, ov1, ov2, ov3, rp });
 
+  // ---- 45.G1-G5 goods icons, money tick-up, tool cursors, themes
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, road, T } = H, S = G.S;
+    const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = '';
+    const bak = nearT('bakery', 'millbrook', 4, -3); road(bak, T('millbrook')); bak.inp = { wheat: 2 };
+    const icons = Object.keys(GOODS).filter(g => goodIcon(g, 32).getContext('2d').getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 === 3 && v > 0)).length;
+    const css = !!document.getElementById('goodIcons');
+    G.UIS.mode = 'road'; const cur = toolCursor('road'); G.UIS.mode = 'select';
+    const m0 = Math.round(MONEY.shown); S.money += 5000; renderTop(); const m1 = MONEY.shown;
+    select(bak.id); renderInspector();
+    return { icons, total: Object.keys(GOODS).length, css, cur: !!cur, m0, ticking: m1 < S.money - 1, dots: document.querySelectorAll('#insp .gd[data-g]').length };
+  });
+  await pg.waitForTimeout(1200);
+  const mon = await pg.evaluate(() => ({ shown: Math.round(MONEY.shown), money: Math.round(H.G.S.money), flash: document.getElementById('money').className }));
+  await pg.screenshot({ path: 'v_icons_panel.png', clip: { x: 1090, y: 70, width: 350, height: 560 } });
+  await pg.click('#btnMenu'); await pg.waitForTimeout(250); await pg.click('#mTheme'); await pg.waitForTimeout(300);
+  const th = await pg.evaluate(() => ({ dark: document.body.classList.contains('dark'), saved: localStorage.getItem('lh_theme') }));
+  await pg.screenshot({ path: 'v_dark.png' });
+  await pg.click('#mTheme'); await pg.waitForTimeout(100); await pg.click('#mTheme'); await pg.waitForTimeout(100);
+  const th2 = await pg.evaluate(() => document.body.className);
+  await pg.keyboard.press('Escape');
+  check('goods icons in panels and badges, money tick-up, tool cursors, dark/contrast themes', r.icons === r.total && r.css && r.cur && r.ticking && r.dots > 0 && mon.shown === mon.money && th.dark && th.saved === 'dark' && !/dark|contrast/.test(th2) && !errs.length, { ...r, mon, th, th2 });
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

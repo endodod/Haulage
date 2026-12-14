@@ -1,8 +1,8 @@
 'use strict';
 // ======================= UI & input =======================
 const $ = id => document.getElementById(id);
-const gchip = g => `<span class="chip"><i class="gd" style="--c:${GOODS[g].c}"></i>${GOODS[g].name}</span>`;
-const gdot = g => `<i class="gd" style="--c:${GOODS[g].c}"></i>`;
+const gchip = g => `<span class="chip"><i class="gd" data-g="${g}" style="--c:${GOODS[g].c}"></i>${GOODS[g].name}</span>`;
+const gdot = g => `<i class="gd" data-g="${g}" style="--c:${GOODS[g].c}"></i>`;
 let SPEED = 1, lastSpeed = 1, soundOn = true;
 const THUMB = {};
 
@@ -97,8 +97,8 @@ function buildDock() {
     const c = e.target.closest('.card'); if (!c) return hideTip();
     const K = KINDS[c.dataset.k];
     let extra = '';
-    if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + GOODS[g].name).join(' + ')} → ${GOODS[K.out].name}</div>`;
-    else if (K.out) extra = `<div class="m">Makes ${GOODS[K.out].name} · bigger patches yield more</div>`;
+    if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gdot(g) + GOODS[g].name).join(' + ')} → ${gdot(K.out)}${GOODS[K.out].name}</div>`;
+    else if (K.out) extra = `<div class="m">Makes ${gdot(K.out)}${GOODS[K.out].name} · bigger patches yield more</div>`;
     showTip(`<b>${K.name}</b> · ${fmt(K.cost)}<br>${K.desc}${extra}`, e.clientX, e.clientY - 120);
   });
   $('fly').addEventListener('pointerleave', hideTip);
@@ -599,7 +599,7 @@ function drawMini() {
 
 // ---------- top bar ----------
 function renderTop() {
-  $('money').textContent = fmt(S.money);
+  if (typeof moneyTo === 'function') moneyTo(S.money); else $('money').textContent = fmt(S.money);
   $('money').classList.toggle('neg', S.money < 0);
   const inc = Math.round(incomePerMin());
   const ie = $('income'); ie.textContent = `+${fmt(inc)} / min`; ie.classList.toggle('pos', inc > 0);
@@ -914,7 +914,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };

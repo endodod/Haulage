@@ -376,11 +376,12 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45G. UI look**
 
-- 45.G1 `[ ]` **Goods icons.** Goods are coloured dots/text; draw small icons (log, wheat, fish, crate…) once to canvases and use them in panels, badges and trucks' cargo. Where: new icon atlas in `render.js`, used in `ui.js`. Size M.
-- 45.G2 `[ ]` **Panel transitions.** Slide/fade for panels, modals and toasts, button press feedback. Where: CSS in `index.html`. Size S.
-- 45.G3 `[ ]` **Money counter tick-up** and coloured flash on big income/expenses. Where: top bar in `ui.js`. Size S.
-- 45.G4 `[ ]` **Tool cursor previews.** Cursor shows the tool icon; hover tooltip shows building cost and inputs/outputs with icons. Where: `ui.js`, `index.html`. Size S.
-- 45.G5 `[ ]` **Dark mode / high-contrast option** using the existing CSS variables. Where: `index.html` `:root` vars, settings toggle in `ui.js`. Size S.
+- ~~45.G1 **Goods icons.** Goods are coloured dots/text; draw small icons (log, wheat, fish, crate…) once to canvases and use them in panels, badges and trucks' cargo. Where: new icon atlas in `render.js`, used in `ui.js`. Size M.~~ `[x]` Done: 50 goods icons (sack, log, fish, bottle, ingot, loaf, gem…) drawn once in polish.js; used for every good dot in panels and tooltips and in the building badges.
+- ~~45.G2 **Panel transitions.** Slide/fade for panels, modals and toasts, button press feedback. Where: CSS in `index.html`. Size S.~~ `[x]` Done: menu, build flyout, contracts and problems slide/fade in, modal cards pop in, buttons press down (CSS in index.html).
+- ~~45.G3 **Money counter tick-up** and coloured flash on big income/expenses. Where: top bar in `ui.js`. Size S.~~ `[x]` Done: the money counter rolls to its new value and flashes green or red on a big change (3% or $150+).
+- ~~45.G4 **Tool cursor previews.** Cursor shows the tool icon; hover tooltip shows building cost and inputs/outputs with icons. Where: `ui.js`, `index.html`. Size S.~~ `[x]` Done: road, remove, link, belt and build tools show their own cursor (build shows the roof colour and the good); the build tooltip shows input/output icons.
+- ~~45.G5 **Dark mode / high-contrast option** using the existing CSS variables. Where: `index.html` `:root` vars, settings toggle in `ui.js`. Size S.~~ `[x]` Done: Menu → Theme cycles Light / Dark / High contrast for all panels (saved in the browser); the map keeps its colours.
+- 45.G6 `[ ]` **Research screen visual upgrade** (user request 2026-12-14). Make the research screen look like a proper tech tree: chapters as columns or rows, cards with an icon of what each unlocks (building thumbnail or goods icon), lines from a research to what it leads to, clear states (done, ready, locked, too expensive) with colour and a small check/lock badge, a short unlock animation when researched. Where: `openResearch`/`renderResearch` in `ui.js`, CSS in `index.html`; icons from `THUMB` and `goodIcon`. Size M.
 
 **45H. Performance (keeps the new effects smooth)**
 

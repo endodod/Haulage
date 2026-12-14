@@ -1011,7 +1011,7 @@ function drawBadge(b, st, t) {
     ctx.fillStyle = '#f0a13a'; rr(ctx, -6, -3, 12, 9, 2); ctx.fill();
     ctx.fillStyle = '#f0a13a'; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(5, -4); ctx.lineTo(-5, -4); ctx.fill();
   } else if (st.icon === 'want') {
-    st.g.forEach((gname, k) => { const x = -w / 2 + 11 + k * 11; circ(ctx, x, 0, 4.5, GOODS[gname].c); if (gname === 'wool') { ctx.strokeStyle = '#c9bfae'; ctx.lineWidth = 1; ctx.stroke(); } });
+    st.g.forEach((gname, k) => { const x = -w / 2 + 11 + k * 11; ctx.drawImage(goodIcon(gname, 32), x - 5.5, -5.5, 11, 11); });
   } else if (st.icon === 'busy') {
     drawTruckShape(ctx, -3, 0, 0, '#5b8fd1', null, 1);
     ctx.fillStyle = '#e9a23b'; ctx.font = '900 11px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', 9, 0); ctx.textBaseline = 'alphabetic';
