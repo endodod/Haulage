@@ -28,7 +28,7 @@ const truckSpeed = () => TS * 1.8 * (S.research.paving ? 1.4 : 1) * (isWinter() 
 const sum = o => { let s = 0; for (const k in o) s += o[k]; return s; };
 const add = (o, k, n) => { o[k] = (o[k] || 0) + n; if (Math.abs(o[k]) < 1e-6) delete o[k]; };
 const NO_WANTS = [];
-const townWants = b => b.site ? NO_WANTS : TOWNS[b.town].wants[b.lvl - 1]; // a village site wants nothing yet (econ.js)
+const townWants = b => b.site ? NO_WANTS : townWantsAt(TOWNS[b.town], b.lvl); // a village site wants nothing yet (econ.js)
 const lmDef = b => LANDMARKS[TOWNS[b.town].id];
 const lmBuilding = b => b.lm && b.lm.st === 1;
 const lmDone = b => !!(b.lm && b.lm.st === 2);
@@ -94,7 +94,7 @@ function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
 const HOUSES_AT = [9, 16, 24, 32, 40];
 function growHouses(b) {
   if (b.site) return;
-  const want = HOUSES_AT[b.lvl - 1];
+  const want = housesAt(b.lvl);
   let n = 0;
   for (const p of b.plots) {
     if (n >= want) break;
@@ -766,9 +766,9 @@ function deliver(b, g, n, tr) {
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
-    while (b.lvl < T.wants.length && b.pts >= LVL_PTS[b.lvl - 1]) {
+    while (b.lvl < townMaxLvl(b) && b.pts >= lvlPts(b.lvl)) {
       b.lvl++; growHouses(b);
-      const nw = T.wants[b.lvl - 1].filter(x => !T.wants[b.lvl - 2].includes(x)).map(x => GOODS[x].name);
+      const nw = townWantsAt(T, b.lvl).filter(x => !townWantsAt(T, b.lvl - 1).includes(x)).map(x => GOODS[x].name);
       HOOK.toast(`<b>${T.name}</b> grew to level ${b.lvl}!` + (nw.length ? ` Now also wants ${nw.join(', ')}.` : ''), 'big');
       HOOK.sound('level');
     }

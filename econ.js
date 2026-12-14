@@ -266,7 +266,7 @@ function villagePlots(b) {
 // a new village site: a TOWNS entry made at runtime (kept in S.villages) and a town building marked `site`
 function spawnVillageSite(key) {
   const used = new Set(S.villages.map(v => v.key));
-  const list = VILLAGE_SITES.filter(V => !used.has(V.key) && (!key || V.key === key));
+  const list = villageSites().filter(V => !used.has(V.key) && (!key || V.key === key));
   for (const V of list) {
     const p = siteSpot(V); if (!p) continue;
     const T = { id: 'v-' + V.key, key: V.key, name: V.name, x: p[0], y: p[1], reg: W.reg[idx(p[0], p[1])], pal: V.pal, wants: VILLAGE_WANTS, village: 1 };
@@ -299,7 +299,7 @@ function foundVillage(b) {
 function villageTick() {
   if (!villagesOn() || S.over) return;
   const open = S.bld.filter(b => b.kind === 'town' && b.site).length;
-  if (open || S.villages.length >= VILLAGE_SITES.length) return;
+  if (open || S.villages.length >= villageSites().length) return;
   if (S.day >= (S.nextSite || 0)) { if (spawnVillageSite()) S.nextSite = S.day + 6; else S.nextSite = S.day + 2; }
 }
 function drawSite(g, b, t) {

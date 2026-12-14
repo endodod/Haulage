@@ -228,6 +228,26 @@ const fs = require('fs');
   });
   check('train fuel: off before chapter 5; then an empty train waits for coal, stations ask for it, coal gets it going, saved', r.offRuns && !r.offNeed && r.stuck && r.wantsCoal && r.aFuel === 3 && r.moved && r.bFuel > 0 && r.savedFuel === r.bFuel && r.note === 1, r);
 
+  // ---- 39. endless free play
+  r = await pg.evaluate(() => {
+    const G = window.__game; G.newGame('free'); const S = G.S; S.nextEvent = 1e12;
+    const mb = G.townById('millbrook'), T = TOWNS[mb.town], top = T.wants.length;
+    mb.lvl = top; mb.pts = 1e6; growHouses(mb);
+    deliver(mb, 'bread', 1, null);
+    const lvl = mb.lvl, extra = townWants(mb).filter(g => !T.wants[top - 1].includes(g));
+    // a campaign town in chapter 9 stops at its top level
+    G.newGame(); const c = G.townById('millbrook'); G.S.chapter = 9; G.S.nextEvent = 1e12; c.lvl = top; c.pts = 1e6; deliver(c, 'bread', 1, null);
+    const campLvl = c.lvl, campMax = townMaxLvl(c);
+    // free play: village sites keep coming after the first nine
+    G.newGame('free'); G.S.nextEvent = 1e12;
+    const keys = [];
+    for (let k = 0; k < 14; k++) { const b = spawnVillageSite(); if (!b) break; keys.push(TOWNS[b.town].key); foundVillage(b); }
+    const v0 = G.townById('v-' + keys[0]);
+    G.saveGame(); G.loadGame();
+    return { top, lvl, extra, campLvl, campMax, sites: keys.length, endlessSite: keys.some(k => ENDLESS_SITES.some(e => e.key === k)), saved: G.S.villages.length, pts: [lvlPts(4), lvlPts(5), lvlPts(6)] };
+  });
+  check('endless free play: towns grow past their top level with new wants; more village sites; campaign towns stop at the top', r.lvl > r.top && r.extra.length === r.lvl - r.top && r.campLvl === r.top && r.campMax === r.top && r.sites > 9 && r.endlessSite && r.saved === r.sites && r.pts[2] > r.pts[1], r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();
