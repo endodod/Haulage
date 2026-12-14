@@ -16,6 +16,15 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ## High priority
 
+## 65. EMERGENCY bug: trucks get stuck on a road corner `[ ]` (user report 2026-12-14)
+Three trucks jammed at a bend in a road and stopped moving (screenshot: `docs/bug-trucks-stuck-corner.png`; trucks bunched on the inside of a 90° corner next to two farms and a workshop). Find why trucks at a corner stop for good (truck-to-truck blocking/spacing, a deadlock where each waits for the one ahead, or congestion/road-wear/heavy-bridge slowdowns multiplying to zero), fix it, and add a playtest that drives several trucks through a tight corner and checks they all get through.
+
+## 66. Per-resource tab in the statistics screen `[ ]` PRIORITY (user request 2026-12-14)
+A new tab in the statistics screen (`T`, `stats.js`): pick a resource and see its numbers over time: made, used by workshops, delivered to towns, stockpiled, spoiled or lost, and income from it, plus which buildings make and use it.
+
+## 67. Per-second rates in each building's panel `[ ]` PRIORITY (user request 2026-12-14)
+Every gatherer and workshop panel shows its rates per second (and per day): output per second, and for workshops each input needed per second, at its current level, specialisation, research, staffing and season. So the player can work out how many farms feed one bakery and set up efficient production lines.
+
 ## ~~53. Sound upgrade and music theme~~ `[x]` (user request) done on `claude/project-thread-x3r6po`, in `audio.js` (all Web Audio, no files). Test `tools/playtest/sound.js`.
 - **Effects**: 20 sounds with soft envelopes, bell tones and a shared reverb, replacing the old one-oscillator blips. New ones: train chug and whistle, ship horn, plane whoosh, construction, research done, contract won and lost, events, hazards, thunder. Line departures are capped at one per kind every 1.5 s.
 - **Music**: a slow generative theme (pad chords, bass, a plucked melody) that picks a new chord progression every 8 bars, so it never repeats exactly. Key follows the season (minor in winter), and it gets slower, darker and sparser at night. It ducks under level-ups, goals, research and failures.
