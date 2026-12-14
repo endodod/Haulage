@@ -128,9 +128,10 @@ function refreshDock() {
 function setMode(m, kind, keepCat) {
   UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.copy = null; UIS.dozeTiles = null; UIS.linkPlan = null;
   if (m !== 'link') { UIS.linkFrom = null; UIS.linkType = null; }
+  if (m !== 'belt') { UIS.beltFrom = null; UIS.beltPlan = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
-  if (m !== 'select' && m !== 'link') select(null);
+  if (m !== 'select' && m !== 'link' && m !== 'belt') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
@@ -140,6 +141,7 @@ function updateHint() {
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
+  else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to link it</span><span>Right-click to cancel</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
 }
@@ -266,6 +268,13 @@ function renderInspector(force) {
   }
   h += econBuildingHTML(b); // workers, Kingsport market (econ.js)
   h += chainsHTML(b); // by-products, mail, waste, ice (chains.js)
+  // conveyor belts
+  if (b.kind !== 'town' && (beltSrcOk(b) || beltsOf(b).length) && (S.research.conveyors || beltsOf(b).length)) {
+    const bl = beltsOf(b), nm = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name) : '?';
+    h += `<div class="sec"><h4>Conveyor belts</h4>${bl.map(l => { const out = l.a === b.id, o = BY.get(out ? l.b : l.a); return `<div class="row"><span style="flex:1">${out ? '→' : '←'} ${nm(o)}${l.g ? ' · ' + gdot(l.g) + GOODS[l.g].name : ''}${beltRunning(l) ? '' : ' <span class="muted">(idle)</span>'}</span><button class="btn ghost" style="flex:none;width:auto;padding:3px 9px;font-size:11.5px" data-act="unbelt" data-id="${l.id}">Remove</button></div>`; }).join('')}`;
+    if (beltSrcOk(b) && S.research.conveyors) h += `${bl.length ? '' : `<p class="muted" style="margin:0 0 6px">Moves ${Math.round(DAY / BELT_TIME)} goods a day to a building up to ${BELT_MAX} tiles away, no trucks needed.</p>`}<button class="btn" data-act="belt">Build conveyor belt</button>`;
+    h += `</div>`;
+  }
   // priority (for anything trucks deliver to)
   if (isMake(b.kind) || b.kind === 'town' || b.kind === 'warehouse' || (isPort(b.kind) && b.link)) {
     if (b.kind !== 'town' || townOpen(b)) h += `<div class="sec"><h4>Delivery priority</h4><div class="seg3">${['Low', 'Normal', 'High'].map((t, k) => `<button data-act="prio" data-p="${k - 1}" class="${(b.prio || 0) === k - 1 ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
@@ -312,6 +321,8 @@ function initInspector() {
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
+    else if (act === 'belt') { setMode('belt'); UIS.beltFrom = b.id; UIS.sel = b.id; updateHint(); }
+    else if (act === 'unbelt') { const l = S.belts.find(x => x.id === +a.dataset.id); if (l) { const r = removeBelt(l, true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
     else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
     renderInspector(true);
@@ -692,6 +703,7 @@ function initInput() {
       if (photoOn) togglePhoto();
       else if (!$('modal').classList.contains('hidden')) closeModal();
       else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
+      else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
       else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
       else if (UIS.mode !== 'select') setMode('select');
       else if (openCat) { openCat = null; refreshDock(); }
@@ -752,6 +764,17 @@ function clickTile(tx, ty) {
     refreshDock();
     return;
   }
+  if (m === 'doze' && inb(tx, ty) && S.occ[idx(tx, ty)] === BELT_OCC) { const r = removeBelt(beltAt(idx(tx, ty)), true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); return; }
+  if (m === 'belt') {
+    const a = BY.get(UIS.beltFrom), b = bAt(tx, ty);
+    if (!a) return setMode('select');
+    const plan = planBelt(a, b);
+    if (!plan.ok) { err(plan.reason); return; }
+    buildBelt(a, b, plan);
+    HOOK.toast(`Conveyor belt built · ${fmt(plan.cost)}`, 'big');
+    const id = a.id; setMode('select'); select(id);
+    return;
+  }
   if (m === 'doze') {
     const b = bAt(tx, ty) || (inb(tx, ty) && entOf[idx(tx, ty)] ? BY.get(entOf[idx(tx, ty)]) : null);
     if (b && b.kind !== 'town') { const nm = KINDS[b.kind].name, r = removeBuilding(b); HOOK.toast(`Removed ${nm} · +${fmt(r)}`); if (UIS.sel === b.id) select(null); }
@@ -777,6 +800,15 @@ function clickTile(tx, ty) {
   else select(null);
 }
 function hoverTip(e, tx, ty) {
+  if (UIS.mode === 'belt') {
+    const a = BY.get(UIS.beltFrom), b = bAt(tx, ty);
+    if (a && b && b !== a) {
+      if (!UIS.beltPlan || UIS.beltPlan._b !== b.id) { UIS.beltPlan = planBelt(a, b); UIS.beltPlan._b = b.id; }
+      const p = UIS.beltPlan;
+      showTip(`<b>Conveyor belt</b> · ${fmt(p.cost)} · upkeep ${fmt(UPKEEP.belt)}/day${p.ok ? '' : `<br><span class="m">${p.reason}</span>`}`, e.clientX, e.clientY);
+    } else { UIS.beltPlan = null; hideTip(); }
+    return;
+  }
   if (UIS.mode === 'link') {
     const b = bAt(tx, ty), a = BY.get(UIS.linkFrom), lt = UIS.linkType;
     if (a && b && b !== a && isPort(b.kind) && KINDS[b.kind].link === lt && !b.link) {

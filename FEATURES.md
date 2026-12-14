@@ -88,9 +88,12 @@ Like `planAir` but with a range cap (about 40 tiles), medium cost, 2 × 2 pads. 
 
 Done: Airship Mast (2 × 2), research *Airships* in chapter 8, range 40. Cable cars can't cross gorge tiles (`W.gorge`), so chapter 8 needs airships.
 
-## 7. Conveyor belts `[ ]`
+## ~~7. Conveyor belts~~ `[x]` done on `claude/project-thread-esbt24`
 
 Building-to-building link with no vehicle: up to 6 tiles, straight or L-shaped, fixed goods per minute. Quarry Hills chapter. Depends on: 3.
+
+
+Done: research *Conveyor Belts* (chapter 6). A producer's or warehouse's panel has "Build conveyor belt"; click the building it should feed (workshop, warehouse, town or linked station), up to 6 tiles, straight or L-shaped, on free ground. One good every 2.5 s, $80 + $25/tile, upkeep $3/day. Code in `network.js` (`S.belts`, saved); remove from the panel or with the Remove tool. Playtest: `tools/playtest/transport.js`.
 
 ## 8. Multi-stop lines `[ ]`
 

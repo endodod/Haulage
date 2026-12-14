@@ -138,7 +138,7 @@ const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7], wcap: [30, 
 const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
-const UPKEEP = { survey: 2, gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };
+const UPKEEP = { belt: 3, survey: 2, gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };
 const upkeepOf = k => KINDS[k].cat === 'gather' ? UPKEEP.gather : KINDS[k].cat === 'make' ? UPKEEP.make : UPKEEP[k] || 0;
 
 // ---------- research (grouped by chapter) ----------
@@ -166,6 +166,7 @@ const RESEARCH = [
   { id: 'plough', ch: 5, name: 'Snow Ploughs', cost: 2800, desc: 'Winter no longer slows trucks down.' },
   { id: 'lamps', ch: 5, name: 'Lamp Making', cost: 2400, desc: 'Unlocks the Lampworks. Long upland nights need lanterns.' },
   { id: 'greenhouse', ch: 5, name: 'Greenhouses', cost: 3200, desc: 'Farms, vineyards and sheep work at full speed in winter.' },
+  { id: 'conveyors', ch: 6, name: 'Conveyor Belts', cost: 1800, desc: 'Join a producer to a workshop, warehouse, town or station up to 6 tiles away. Belts move goods with no trucks at all.' },
   { id: 'reefer', ch: 7, name: 'Refrigerated Trucks', cost: 2600, desc: 'Depots can be refitted with cold trucks. Fish and milk never spoil on their way.' },
   { id: 'airships', ch: 8, name: 'Airships', cost: 3400, desc: 'Unlocks Airship Masts. Airships cross gorges, cliffs and sea, up to 40 tiles.' },
   { id: 'aviation', ch: 9, name: 'Aviation', cost: 4000, desc: 'Unlocks Airfields and flight routes.' },
