@@ -431,6 +431,27 @@ As the networks grow, give the player tools to manage them: depot assignments (a
 
 ---
 
+## New mechanics for "harder over time" (points 54–59, 2026-12-14)
+These are mechanics, not number tuning: they keep earlier work relevant while the player expands, and they switch on chapter by chapter. Numbers in them are starting values for point 12. Order = priority. Owner: `claude/project-thread-x3r6po`.
+
+## 54. Neglected towns decline `[ ]`
+From chapter 3, a town that has had none of its wants in stock for 3 days in a row starts losing growth progress, and after 3 more days it drops a level (never below level 1, never below the level a finished chapter goal asked for while that chapter runs). The town panel and the problems list warn a day before. So old regions need their supply kept up while you build new ones. Free play uses it too.
+
+## 55. Chapter conditions `[ ]`
+From chapter 4, each chapter draws one ongoing condition that lasts the whole chapter, shown on the goals card and the chapter screen. Examples: Fuel shortage (trains burn 50% more coal), Labour shortage (buildings need 1 more worker), Bridge repairs (one long bridge closed), Tight credit (no new loans), Wet year (rivers flood twice as often), Busy roads (congestion starts earlier). The chapter screen offers a one-time choice of two.
+
+## 56. Changing tastes in big towns `[ ]`
+A town at level 3+ adds one rotating "in fashion" luxury want (from goods unlocked so far: cider, honey, candles, jewellery, books, clocks, fine cloth…) that changes each season. Supplying it gives a growth and price bonus, missing it costs a little happiness. The player has to keep re-routing chains instead of building once.
+
+## 57. Heavy loads and weak bridges `[ ]`
+Heavy goods (ore, iron, stone, coal, bricks) can't cross wooden road bridges longer than 2 tiles. Research "Stone bridges" (chapter 4) or rebuild a bridge as a stone bridge ($ per tile) to lift it. The route planner and road ghost show which bridges are wooden. Trucks with heavy goods route around them.
+
+## 58. Road wear and repairs `[ ]`
+Busy road tiles wear down with truck traffic. Worn tiles slow trucks down (like winter). A Road Crew building ($, Logistics, chapter 3) repairs worn tiles within 10 tiles over time. Without one, roads in old regions slowly get worse. A wear view joins the traffic view (M).
+
+## 59. Bandits on remote roads `[ ]`
+From chapter 7, trucks on roads more than 20 tiles from any town or Watch Post can be robbed now and then (cargo lost, shown as an event). A Watch Post ($, Logistics) protects roads within 12 tiles. Rail, water and air are safe.
+
 ## Workstreams for parallel agents
 
 Grouped so that each workstream mostly touches different code. `data.js` and `sim.js` are shared by almost everything, so each workstream merges into the base branch one after another, rebasing first. Inside a workstream, do the points in the order listed.
