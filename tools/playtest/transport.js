@@ -367,6 +367,19 @@ const fs = require('fs');
   await pg.keyboard.press('Escape');
   check('goods icons in panels and badges, money tick-up, tool cursors, dark/contrast themes', r.icons === r.total && r.css && r.cur && r.ticking && r.dots > 0 && mon.shown === mon.money && th.dark && th.saved === 'dark' && !/dark|contrast/.test(th2) && !errs.length, { ...r, mon, th, th2 });
 
+  // ---- 45.G6 research tech tree
+  await fresh();
+  await pg.evaluate(() => { const S = H.G.S; S.chapter = 4; S.research = { trucks2: 1, rail: 1 }; S.money = 2600; const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = ''; openResearch(); });
+  await pg.waitForTimeout(400);
+  const rt = await pg.evaluate(() => ({ cols: document.querySelectorAll('#modal .rtree .era').length, cards: document.querySelectorAll('#modal .rc').length, lines: document.querySelectorAll('#modal .rlines path').length, icons: document.querySelectorAll('#modal .rc .rico img, #modal .rc .rico .gd').length, ready: document.querySelectorAll('#modal .rc.ready').length }));
+  await pg.screenshot({ path: 'v_research.png' });
+  const rid = await pg.evaluate(() => { const b = document.querySelector('#modal .rc.ready [data-r]'); return b && b.dataset.r; });
+  if (rid) await pg.click(`#modal [data-r="${rid}"]`);
+  await pg.waitForTimeout(150);
+  const rj = await pg.evaluate(rid => ({ done: !!H.G.S.research[rid], just: !!document.querySelector('#modal .rc.just') }), rid);
+  await pg.evaluate(() => closeModal && closeModal());
+  check('research tree: chapter columns, icons, lines between researches, unlock pop', rt.cols >= 9 && rt.cards === await pg.evaluate(() => RESEARCH.length) && rt.lines >= 3 && rt.icons > 20 && rt.ready > 0 && rj.done && rj.just && !errs.length, { ...rt, rid, ...rj });
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();
