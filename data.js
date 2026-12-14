@@ -27,7 +27,7 @@ const GOODS = {
   ore: { name: 'Iron Ore', c: '#8a7f86' },
   coal: { name: 'Coal', c: '#3b3838' },
   sand: { name: 'Sand', c: '#f0d9a6', light: 1 },
-  milk: { name: 'Milk', c: '#ffffff', light: 1, perish: 1 },
+  milk: { name: 'Milk', c: '#ffffff', light: 1, perish: 1, liquid: 1 },
   bread: { name: 'Bread', c: '#e8913f' },
   bricks: { name: 'Bricks', c: '#c8473a' },
   planks: { name: 'Planks', c: '#c99a63' },
@@ -38,15 +38,16 @@ const GOODS = {
   pie: { name: 'Fish Pie', c: '#3cb39a' },
   furniture: { name: 'Furniture', c: '#5e4232' },
   tools: { name: 'Tools', c: '#3f5f86' },
-  wine: { name: 'Wine', c: '#8a2251' },
+  wine: { name: 'Wine', c: '#8a2251', liquid: 1 },
   salt: { name: 'Salt', c: '#e9eef2', light: 1 },
   saltfish: { name: 'Salted Fish', c: '#6f9db3' },
   pottery: { name: 'Pottery', c: '#b8643f' },
   paper: { name: 'Paper', c: '#f6f0dc', light: 1 },
   lanterns: { name: 'Lanterns', c: '#f2b632' },
+  water: { name: 'Water', c: '#4fa3e0', liquid: 1 },
 };
-const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55 };
-const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3 };
+const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 8 };
+const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3, water: 1 };
 
 // deposits (tile resources)
 const DEP = {
@@ -91,6 +92,7 @@ const KINDS = {
   papermill: { name: 'Paper Mill', cat: 'make', w: 2, h: 2, cost: 600, inp: { logs: 2 }, out: 'paper', time: 6, roof: '#9fb07a', req: 'papermaking', desc: 'Pulps 2 logs into paper.' },
   curing: { name: 'Curing House', cat: 'make', w: 2, h: 2, cost: 550, inp: { fish: 2, salt: 1 }, out: 'saltfish', time: 6, roof: '#5f8fa8', req: 'curing', desc: 'Salts 2 fish into salted fish, which never spoils.' },
   lampworks: { name: 'Lampworks', cat: 'make', w: 2, h: 2, cost: 850, inp: { glass: 1, iron: 1 }, out: 'lanterns', time: 7, roof: '#d99a2b', req: 'lamps', desc: 'Builds lanterns from glass and iron.' },
+  well: { name: 'Water Well', cat: 'gather', w: 2, h: 2, cost: 200, out: 'water', time: 4, roof: '#4f8fc0', up: 3, req: 'waterworks', desc: 'Pumps fresh water. Builds on any dry land. Big towns drink it; pipelines carry it.' },
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
   warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
   station: { name: 'Train Station', cat: 'logi', w: 2, h: 2, cost: 600, roof: '#d9a441', req: 'rail', link: 'rail', desc: 'Link two stations with rails. Rails tunnel through mountains.' },
@@ -140,6 +142,7 @@ const RESEARCH = [
   { id: 'viticulture', ch: 9, name: 'Viticulture', cost: 2500, desc: 'Unlocks the Vineyard and the Winery.' },
   { id: 'jets', ch: 9, name: 'Cargo Planes', cost: 3500, needs: 'aviation', desc: 'Planes carry twice as much.' },
   { id: 'bigships', ch: 9, name: 'Steamships', cost: 3000, needs: 'shipping', desc: 'Ferries sail 60% faster.' },
+  { id: 'waterworks', ch: 10, name: 'Waterworks', cost: 2000, desc: 'Unlocks the Water Well. Kingsport drinks a lot of water.' },
 ];
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
 
@@ -166,7 +169,7 @@ const TOWNS = [
   { id: 'silverdale', name: 'Silverdale', x: 30, y: 20, reg: 8, pal: ['#8f9fc4', '#c4c9d6', '#d98f6a', '#6f8f9e'], cold: 1,
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish']] },
   { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
-    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish']] },
+    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'water'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'water'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish', 'water']] },
 ];
 const LVL_PTS = [40, 140, 360, 700];
 

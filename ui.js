@@ -118,7 +118,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   if (f._h !== html) { f.innerHTML = html; f._h = html; }
@@ -170,7 +170,7 @@ function renderInspector(force) {
     const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
-    h += `<div class="muted">${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
+    h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
     const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);

@@ -100,7 +100,7 @@ Lines with 3+ stops (`stops: [ids]`), per-stop `linkDemand()`, build mode that a
 
 Continuous link for liquid goods (`GOODS.x.liquid = 1`: milk, wine, water), laid like rails. Crown Coast chapter. Depends on: 3, and water from point 10.
 
-## 10. New resources and chains `[ ]`
+## 10. New resources and chains `[~]` workstream B, `claude/project-thread-kiii4e`
 
 One agent per chain is fine; they share `data.js`, so merge one at a time. See `docs/HANDOFF.md`, section 3, for the checklist of places to touch.
 - 10a. Orchards → Cider Press (seasonal orchards). Lakelands.
@@ -108,7 +108,7 @@ One agent per chain is fine; they share `data.js`, so merge one at a time. See `
 - 10c. Stone Quarry → Mason; later landmarks need stonework. Quarry Hills.
 - 10d. Beehives → Candle Maker (honey, wax, candles). Bramble Heath.
 - 10e. Silver Mine → Jeweller (rare, high value). Silver Peaks.
-- 10f. Water (wells or pumps) for pipelines. Crown Coast.
+- ~~10f. Water (wells or pumps) for pipelines. Crown Coast.~~ `[x]` Water Well (research *Waterworks*, ch. 10), `GOODS.water`; milk, wine and water have `liquid: 1`. Kingsport wants water from level 3.
 - 10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.
 - 10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.
 
