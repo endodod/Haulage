@@ -268,6 +268,43 @@ const fs = require('fs');
   });
   check('17: a cut-bare forest grows back while its camp rests', r.dry && r.before === 0 && r.after > 0 && r.working, r);
 
+  // ---- 26. specialisation at level 3
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, gat, nearT } = H, S = G.S;
+    const f1 = gat('farm', 'millbrook'), f2 = gat('farm', 'millbrook'), bk = nearT('bakery', 'millbrook', 6, -6);
+    G.upgradeBuilding(f1); G.upgradeBuilding(f1, 'big'); G.upgradeBuilding(f2); G.upgradeBuilding(f2, 'fine');
+    G.upgradeBuilding(bk); G.upgradeBuilding(bk, 'eff');
+    const sp = [f1.spec, f2.spec, bk.spec, chainsSpeed(f1), chainsSpeed(f2)];
+    // efficient: 3 crafts of 2 wheat use 5
+    bk.inp = { wheat: 20 }; for (let k = 0; k < 3; k++) chainsConsume(bk);
+    // fine goods pay 30% more
+    const tr = { cargo: { g: 'wheat', n: 4 } }; fineLoad(f2, tr);
+    const tr2 = { cargo: { g: 'wheat', n: 4 } }; fineLoad(f1, tr2);
+    // fine wheat into a bakery makes fine bread
+    bk.fineIn = 0; bk.inp = { wheat: 10 }; deliver(bk, 'wheat', 4, tr);
+    chainsConsume(bk);
+    return { sp, wheatLeft: 20 - 5 === 15, used: bk.inp.wheat, fine: tr.cargo.fine, notFine: tr2.cargo.fine || 0, mult: fineMult(tr, 4), fineUse: bk.fineUse };
+  });
+  check('26: level 3 picks a speciality: big gathers 50% faster, fine sells for 30% more, efficient saves inputs', r.sp[0] === 'big' && r.sp[1] === 'fine' && r.sp[2] === 'eff' && Math.abs(r.sp[3] - 1.5) < .01 && r.fine === 4 && r.notFine === 0 && Math.abs(r.mult - 1.3) < .01 && r.fineUse === 1, r);
+  r = await pg.evaluate(() => { const { G } = H, S = G.S, bk = S.bld.find(b => b.kind === 'bakery'); bk.inp = { wheat: 30 }; bk.effN = 0; const w0 = bk.inp.wheat; for (let k = 0; k < 3; k++) chainsConsume(bk); return w0 - bk.inp.wheat; });
+  check('26: an efficient bakery uses 5 wheat for 3 batches instead of 6', r === 5, r);
+  r = await pg.evaluate(() => { const G = H.G; G.saveGame(); G.loadGame(); return G.S.bld.filter(b => b.spec).map(b => b.spec).sort().join(','); });
+  check('26: specialities survive save/load', r === 'big,eff,fine', r);
+  r = await pg.evaluate(() => { const G = H.G, b = H.gat('farm', 'ashford'); G.upgradeBuilding(b); G.upgradeBuilding(b); return b.spec; });
+  check('26: upgrading without a choice picks the first speciality', r === 'big', r);
+
+  // ---- 27. adjacency bonus
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, gat } = H, S = G.S;
+    const f = gat('farm', 'millbrook'); let bk = null;
+    for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [1, 2], [1, -2]]) for (let d = 0; d < 4 && !bk; d++) if (G.canPlace('bakery', f.x + dx, f.y + dy, d).ok) bk = G.placeBuilding('bakery', f.x + dx, f.y + dy, d);
+    const far = H.nearT('bakery', 'millbrook', 8, 8);
+    return { placed: !!bk, near: bk && chainsSpeed(bk), far: chainsSpeed(far) };
+  });
+  check('27: a bakery touching its farm works 15% faster, one far away doesn’t', r.placed && Math.abs(r.near - 1.15) < .01 && r.far === 1, r);
+
   // save/load keeps by-products, mail and waste
   r = await pg.evaluate(() => {
     const G = H.G, ks = H.T('kingsport'); ks.waste = 7; ks.mail = 3;

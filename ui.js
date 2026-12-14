@@ -297,7 +297,9 @@ function renderInspector(force) {
       else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
       const blk = chainsUpBlock(b);
-      h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
+      const sp = b.lvl === 2 && specsFor(b);
+      if (sp) h += `<div class="up"><p><b>Level 3:</b> ${eff} · upkeep +50% · pick a speciality</p>${Object.entries(sp).map(([k, o]) => `<button class="btn" style="margin-top:4px" data-act="up" data-spec="${k}" ${S.money < c || blk ? 'disabled' : ''}>${o.name}: ${o.desc} <small>${fmt(c)}</small></button>`).join('')}</div>`;
+      else h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
     } else h += `<div class="up"><p><b>Max level.</b> This one is as good as it gets.</p></div>`;
     h += `<div class="sec"><button class="btn danger ${armDemolish ? 'armed' : ''}" data-act="demolish">${armDemolish ? 'Click again to demolish' : 'Demolish'} <small>+${fmt(b.spent * .5)}</small></button></div>`;
   }
@@ -317,7 +319,7 @@ function initInspector() {
     const b = BY.get(UIS.sel); if (!b) return;
     const act = a.dataset.act;
     if (act === 'close') select(null);
-    else if (act === 'up') { if (upgradeBuilding(b)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
+    else if (act === 'up') { if (upgradeBuilding(b, a.dataset.spec)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
     else if (act === 'demolish') {
       if (!armDemolish) { armDemolish = 1; setTimeout(() => { armDemolish = 0; }, 2500); }
       else { const r = removeBuilding(b); HOOK.toast(`Demolished · +${fmt(r)}`); select(null); return; }

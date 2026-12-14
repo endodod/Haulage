@@ -202,11 +202,11 @@ function removeBuilding(b) {
   HOOK.sound('remove');
   return refund;
 }
-function upgradeBuilding(b) {
+function upgradeBuilding(b, spec) {
   if (b.kind === 'town' || b.lvl >= 3 || isDeco(b.kind)) return false;
   const c = upCost(b.kind, b.lvl);
   if (S.money < c || chainsUpBlock(b)) return false;
-  spend(c); b.spent += c; b.lvl++; chainsUpgraded(b, b.lvl - 1);
+  spend(c); b.spent += c; b.lvl++; chainsUpgraded(b, b.lvl - 1, spec);
   if (b.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
   HOOK.sound('upgrade');
   return true;
@@ -716,7 +716,7 @@ function doLoad(tr) {
   j.n = n;
   if (n <= 0) { tr.job = null; return afterDrop(tr); }
   if (ch !== null) chainsTake(s, j.g, n); else if (isGather(s.kind) || isMake(s.kind)) s.out -= n; else if (s.kind === 'warehouse') add(s.store, j.g, -n); else add(s.recv, j.g, -n);
-  tr.cargo = { g: j.g, n };
+  tr.cargo = { g: j.g, n }; fineLoad(s, tr); // goods from 'fine' producers sell for more (chains.js)
   HOOK.float(tr.x, tr.y, '', GOODS[j.g].c, 'crate', s);
   const tiles = pathTiles(tr.tile, d);
   if (!tiles) return abortJob(tr);
@@ -738,6 +738,7 @@ function afterDrop(tr) {
   goHome(tr);
 }
 function deliver(b, g, n, tr) {
+  if (isMake(b.kind) && tr && tr.cargo && tr.cargo.fine) b.fineIn = (b.fineIn || 0) + Math.min(n, tr.cargo.fine);
   if (chainsDeliver(b, g, n, tr)) return; // rope, tar, peat, remedies (chains.js)
   if (isMake(b.kind)) add(b.inp, g, n);
   else if (b.kind === 'warehouse') add(b.store, g, n);
@@ -755,7 +756,7 @@ function deliver(b, g, n, tr) {
     }
     const sold = n - toLm;
     if (sold > 0 && wanted) add(b.stock, g, sold);
-    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * (lmDone(b) ? LM_PRICE : 1) * eventPrice(tid, g) * satFactor(b, g));
+    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * (lmDone(b) ? LM_PRICE : 1) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n));
     if (sold > 0) addSat(b, g, sold);
     if (pay > 0) earn(pay);
     b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b); b.served = 1; if (wanted) b.got[g] = 1;
@@ -1192,7 +1193,7 @@ function updateBuilding(b, dt) {
     if (depleted(b)) { b.state = 'depleted'; return; } // deposit used up (chains.js)
     const sm = seasonMult(b);
     b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
-    b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b);
+    b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b) * chainsSpeed(b);
     if (sm) b.wk = (b.wk || 0) + dt;
     if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b); depDig(b); }
   } else if (isMake(b.kind)) {
@@ -1201,16 +1202,16 @@ function updateBuilding(b, dt) {
       if (!ok) { b.state = 'idle'; return; }
       if (hazardStop(b)) { b.state = 'fire'; return; }
       if (b.out >= prodCap(b)) { b.state = 'full'; return; }
-      for (const g in K.inp) add(b.inp, g, -K.inp[g]);
+      chainsConsume(b); // takes the recipe's inputs; 'efficient' workshops save one every 3rd craft (chains.js)
       b.busy = true; b.prog = 0;
     }
     if (hazardStop(b)) { b.state = 'fire'; return; }
     b.state = 'work';
-    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b);
+    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b) * chainsSpeed(b);
     if (b.prog >= 1) {
       if (b.out >= prodCap(b)) { b.prog = 1; b.state = 'full'; return; }
       b.prog = 0; b.busy = false; b.made++;
-      if (!chainsCraft(b)) { b.out++; add(S.stats.made, K.out, 1); } // a weaver with dye makes fine cloth (chains.js)
+      if (!chainsCraft(b)) { b.out++; add(S.stats.made, K.out, 1); if (b.fineUse) { b.fineOut = (b.fineOut || 0) + 1; b.fineUse = 0; } } // a weaver with dye makes fine cloth (chains.js)
       chainsMade(b);
     }
   } else if (b.kind === 'town') {

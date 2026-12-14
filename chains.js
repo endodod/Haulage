@@ -91,9 +91,6 @@ function chainsUpBlock(b) {
   const r = ropeNeed(b);
   return r && (b.rope || 0) < r ? `Needs ${r} rope delivered here (${Math.floor(b.rope || 0)} so far)` : '';
 }
-function chainsUpgraded(b, from) {
-  if (b.kind === 'dock' || b.kind === 'harbour') b.rope = Math.max(0, (b.rope || 0) - ROPE_UP[from - 1]);
-}
 // a ferry or barge leaving with tar in stock: the trip goes faster
 function chainsDepart(L, here) {
   L.tarred = 0;
@@ -203,6 +200,59 @@ function regrowDay() {
   for (const b of S.bld) if (KINDS[b.kind] && KINDS[b.kind].regrow && b.depl) depCheck(b);
 }
 
+// ---------------- 26: specialisation at level 3 ----------------
+// gatherers: big (+50% output) or fine (their goods sell for +30%, also what workshops make from them);
+// workshops: fast (+40% speed) or efficient (every 3rd craft needs one input less)
+const SPECS = {
+  gather: { big: { name: 'Big', desc: '+50% output' }, fine: { name: 'Fine', desc: 'goods sell for 30% more' } },
+  make: { fast: { name: 'Fast', desc: 'works 40% faster' }, eff: { name: 'Efficient', desc: 'every 3rd batch needs one input less' } },
+};
+const FINE = 1.3;
+const specsFor = b => SPECS[KINDS[b.kind] && KINDS[b.kind].cat] || null;
+function chainsUpgraded(b, from, spec) {
+  if (b.kind === 'dock' || b.kind === 'harbour') b.rope = Math.max(0, (b.rope || 0) - ROPE_UP[from - 1]);
+  const sp = specsFor(b);
+  if (b.lvl === 3 && sp) b.spec = sp[spec] ? spec : Object.keys(sp)[0];
+}
+// ---------------- 27: adjacency, a workshop next to its supplier works 15% faster ----------------
+const ADJ = 1.15;
+function adjBonus(b) {
+  if (!isMake(b.kind)) return false;
+  if (b.adjV === bldVersion) return b.adj;
+  const inp = KINDS[b.kind].inp; let ok = false;
+  for (let y = b.y - 1; y <= b.y + b.h && !ok; y++) for (let x = b.x - 1; x <= b.x + b.w && !ok; x++) {
+    if (!inb(x, y) || (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) continue;
+    const o = BY.get(S.occ[idx(x, y)]);
+    if (!o || o === b || !KINDS[o.kind]) continue;
+    const K = KINDS[o.kind];
+    if ((K.out && inp[K.out] && (isGather(o.kind) || isMake(o.kind))) || (K.by && Object.keys(K.by).some(g => inp[g]))) ok = true;
+  }
+  b.adjV = bldVersion; b.adj = ok;
+  return ok;
+}
+function chainsSpeed(b) {
+  let m = 1;
+  if (b.spec === 'big' || b.spec === 'fast') m *= b.spec === 'big' ? 1.5 : 1.4;
+  if (adjBonus(b)) m *= ADJ;
+  return m;
+}
+function chainsConsume(b) {
+  const K = KINDS[b.kind];
+  let save = null;
+  if (b.spec === 'eff') { b.effN = (b.effN || 0) + 1; if (b.effN % 3 === 0) save = Object.keys(K.inp).sort((x, y) => K.inp[y] - K.inp[x])[0]; }
+  let used = 0;
+  for (const g in K.inp) { const n = K.inp[g] - (g === save ? 1 : 0); add(b.inp, g, -n); used += n; }
+  if ((b.fineIn || 0) >= 1) { b.fineIn = Math.max(0, b.fineIn - used); b.fineUse = 1; }
+}
+// a truck loading the main product of a fine gatherer, or fine goods a workshop made
+function fineLoad(s, tr) {
+  const K = KINDS[s.kind], c = tr.cargo;
+  if (!K || c.g !== K.out) return;
+  if (isGather(s.kind) && s.spec === 'fine') c.fine = c.n;
+  else if (isMake(s.kind) && (s.fineOut || 0) >= 1) { c.fine = Math.min(c.n, Math.floor(s.fineOut)); s.fineOut -= c.fine; }
+}
+const fineMult = (tr, n) => tr && tr.cargo && tr.cargo.fine && n > 0 ? 1 + (FINE - 1) * Math.min(1, tr.cargo.fine / n) : 1;
+
 // ---------------- save / load ----------------
 function chainsSave(b) {
   const o = {};
@@ -212,16 +262,26 @@ function chainsSave(b) {
   if (b.rope) o.rope = b.rope;
   if (b.tar) o.tar = b.tar;
   if (b.sick) { o.sick = b.sick; o.sickD = b.sickD; }
+  if (b.spec) o.spec = b.spec;
+  if (b.effN) o.effN = b.effN;
+  if (b.fineIn) o.fineIn = b.fineIn;
+  if (b.fineOut) o.fineOut = b.fineOut;
   return o;
 }
 function chainsLoad(b, d) {
   if (d.by) { b.by = d.by; b.byF = d.byF || {}; }
-  b.mail = d.mail || 0; b.waste = d.waste || 0; b.rope = d.rope || 0; b.tar = d.tar || 0; b.sick = d.sick || 0; b.sickD = d.sickD || 0;
+  b.mail = d.mail || 0; b.waste = d.waste || 0; b.rope = d.rope || 0; b.tar = d.tar || 0; b.sick = d.sick || 0; b.sickD = d.sickD || 0; b.spec = d.spec || null; b.effN = d.effN || 0; b.fineIn = d.fineIn || 0; b.fineOut = d.fineOut || 0;
 }
 
 // ---------------- building panel ----------------
 function chainsHTML(b) {
   let h = '';
+  if (b.spec || adjBonus(b)) {
+    const sp = specsFor(b), bits = [];
+    if (b.spec && sp && sp[b.spec]) bits.push(`<b>${sp[b.spec].name}</b>: ${sp[b.spec].desc}`);
+    if (adjBonus(b)) bits.push('<b>Short haul</b>: a supplier right next door, works 15% faster');
+    h += `<div class="sec"><h4>Bonuses</h4><p class="muted" style="margin:0">${bits.join('<br>')}</p></div>`;
+  }
   const rv = reserveOf(b);
   if (rv) h += `<div class="sec"><h4>${KINDS[b.kind].regrow ? 'Regrowing deposit' : 'Deposit reserve'}</h4><div class="row">${bar(rv[0] / rv[1], rv[0] < rv[1] * .2 ? '' : 'g')}<span class="v">${rv[0]} / ${rv[1]} loads</span></div><p class="muted" style="margin:2px 0 0">${KINDS[b.kind].regrow ? 'Grows back while the building rests (or after it is removed).' : 'When it runs out the building stops: build a new one on a fresh deposit.'}</p></div>`;
   if (b.by) {

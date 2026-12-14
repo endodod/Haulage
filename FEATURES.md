@@ -161,7 +161,7 @@ Done when: each event fires in its region only, shows a toast, has a visible eff
 
 Kingsport's harbour (a harbour within N tiles of Kingsport) buys any good. Prices per good change every week (random walk, 60–160% of `PRICE`, or a base price for raw goods). A small "Market" panel lists this week's prices. Depends on: 3. Done when: goods delivered to that harbour are sold at the weekly price and the panel shows it.
 
-## 17. Deposit depletion and regrowth `[ ]`
+## ~~17. Deposit depletion and regrowth~~ `[x]` 150 loads per deposit tile (a 2 × 2 mine on 3 tiles = 450), forests and shoals 60 per tile and regrow 12 per tile per day while their building rests (works under a third of the day) or is gone. Reserve shown in the building panel; `S.dug` in the save. Numbers to tune in point 12.
 
 Mines, quarries, clay pits and salt works have a reserve per deposit (for example 300 loads); at 0 the building stops ("Depleted"). Forests and shoals regrow when their building is removed or rested. Show the reserve in the building panel. Done when: a mine runs dry in a playtest and a forest refills.
 
@@ -209,11 +209,11 @@ Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, 
 - ~~25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.~~ `[x]` Peat bogs in the Lakelands, Peat Cutter, research *Peat Cutting* (ch. 3). Cold towns ask for peat; 1 peat warms like 0.6 coal.
 - ~~25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.~~ `[x]` Every 2–4 days a ship lands 8–14 spices or tea at the market harbour; trucks take them to towns (Kingsport level 5, Saltmere and Woolhaven level 4).
 
-## 26. Building specialisation at level 3 `[ ]`
+## ~~26. Building specialisation at level 3~~ `[x]` Two buttons at level 2 → 3. Big +50%, Fine +30% sale price (carried on the truck; a workshop fed fine goods makes fine goods), Fast +40%, Efficient. Upgrading without a choice (the bot) picks Big / Fast.
 
 Upgrading to level 3 offers one of two perks per category: gatherers *Big* (+50% output) or *Fine* (output sells for +30%); workshops *Fast* or *Efficient* (one input fewer per 3 crafts). Stored as `b.spec`.
 
-## 27. Adjacency bonus `[ ]`
+## ~~27. Adjacency bonus~~ `[x]` "Short haul" in the Bonuses section of the panel; also counts by-products (beehive wax next to a candle maker).
 
 A workshop whose input building touches it works 15% faster ("short haul"). One check in the production tick (`sim.js` around line 970). Show the bonus in the building panel.
 
