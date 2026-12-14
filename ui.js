@@ -86,6 +86,7 @@ function buildDock() {
     toggleCat(c);
   };
   $('fly').onclick = e => {
+    const ar = e.target.closest('.flyArr'); if (ar) { const f = $('fly'); f.scrollBy({ left: (ar.classList.contains('l') ? -1 : 1) * f.clientWidth * .8, behavior: 'smooth' }); return; }
     const c = e.target.closest('.card'); if (!c) return;
     const k = c.dataset.k;
     if (!isUnlocked(k)) { err(`${KINDS[k].name} needs research: <b>${RBYID[KINDS[k].req].name}</b>`); return; }
@@ -101,6 +102,17 @@ function buildDock() {
     showTip(`<b>${K.name}</b> · ${fmt(K.cost)}<br>${K.desc}${extra}`, e.clientX, e.clientY - 120);
   });
   $('fly').addEventListener('pointerleave', hideTip);
+  // point 47: the menu scrolls sideways; a normal mouse wheel scrolls it too
+  $('fly').addEventListener('scroll', flyArrows);
+  $('fly').addEventListener('wheel', e => {
+    const f = $('fly'); if (f.scrollWidth <= f.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { f.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 30 : 1); e.preventDefault(); }
+  }, { passive: false });
+}
+// arrows at the ends of the building menu, shown only when there is more to scroll to that side
+function flyArrows() {
+  const f = $('fly'), l = f.querySelector('.flyArr.l'), r = f.querySelector('.flyArr.r'); if (!l) return;
+  l.classList.toggle('off', f.scrollLeft < 4); r.classList.toggle('off', f.scrollLeft + f.clientWidth > f.scrollWidth - 4);
 }
 function toggleCat(c) {
   if (openCat === c) { openCat = null; if (UIS.mode === 'build') setMode('select'); }
@@ -115,13 +127,20 @@ function refreshDock() {
   const f = $('fly');
   if (!openCat) { f.classList.add('hidden'); return; }
   f.classList.remove('hidden');
-  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
+  // unlocked buildings first, so what you can build is in view without scrolling
+  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
     const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
-  if (f._h !== html) { f.innerHTML = html; f._h = html; }
+  const full = '<button class="flyArr l" title="Scroll left">‹</button>' + html + '<button class="flyArr r" title="Scroll right">›</button>';
+  if (f._h !== full) {
+    const keep = f._cat === openCat ? f.scrollLeft : 0;
+    f.innerHTML = full; f._h = full; f.scrollLeft = keep; f._cat = openCat;
+    flyArrows();
+    const on = f.querySelector('.card.on'); if (on && (on.offsetLeft < f.scrollLeft || on.offsetLeft + on.offsetWidth > f.scrollLeft + f.clientWidth)) f.scrollLeft = on.offsetLeft - 8;
+  }
 }
 
 // ---------- modes ----------

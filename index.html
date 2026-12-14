@@ -51,7 +51,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .bar.b>i{background:linear-gradient(90deg,#9fc6ea,#5b8fd1)}
 
 /* dock */
-#dockWrap{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px}
+#dockWrap{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;z-index:6}
 #dock{display:flex;align-items:center;gap:4px;padding:6px}
 .tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:78px;height:64px;border-radius:14px;font-weight:800;font-size:12.5px;color:#6c6156;transition:background .15s,transform .12s;position:relative}
 .tool:hover{background:var(--panel2);color:var(--ink)}
@@ -61,7 +61,10 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .tool.on kbd{background:rgba(255,255,255,.15);border-color:transparent;color:#fff}
 .tool svg{width:26px;height:26px;stroke:#6c6156;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dsep{width:1px;height:40px;background:var(--line);margin:0 4px}
-#fly{display:flex;gap:8px;padding:8px;max-width:calc(100vw - 30px);overflow-x:auto}
+#fly{display:flex;gap:8px;padding:8px 8px 4px;max-width:calc(100vw - 30px);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cdbfa8 transparent}
+.flyArr{position:sticky;z-index:2;flex:none;align-self:center;width:34px;height:64px;border-radius:12px;background:var(--panel2,#f3ebdd);box-shadow:0 2px 8px rgba(60,45,30,.18);font-size:26px;font-weight:900;color:#6c6156;display:flex;align-items:center;justify-content:center}
+.flyArr.l{left:0;margin-right:-42px}.flyArr.r{right:0;margin-left:-42px}.flyArr.off{visibility:hidden}.flyArr:hover{background:#fdf0e3}
+#fly::-webkit-scrollbar{height:10px}#fly::-webkit-scrollbar-track{background:transparent}#fly::-webkit-scrollbar-thumb{background:#cdbfa8;border-radius:99px;border:2px solid var(--panel,#fffaf2)}#fly::-webkit-scrollbar-thumb:hover{background:#b9a98f}
 .card{width:116px;flex:none;border-radius:14px;padding:8px 8px 9px;text-align:left;transition:background .15s,transform .12s;position:relative}
 .card:hover{background:var(--panel2);transform:translateY(-2px)}
 .card.on{background:#fdf0e3;box-shadow:inset 0 0 0 2px var(--accent)}
