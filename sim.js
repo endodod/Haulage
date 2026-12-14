@@ -36,6 +36,7 @@ const lmLeft = (b, g) => lmBuilding(b) ? Math.max(0, (lmDef(b).goods[g] || 0) - 
 function townNeedList(b) {
   const out = [], wants = townWants(b);
   for (const g of wants) out.push({ g, n: Math.max(0, townCap(b) - (b.stock[g] || 0)) + lmLeft(b, g), prio: 3 });
+  const lan = lanternNeed(b); if (lan) out.push(lan);
   if (lmBuilding(b)) for (const g in lmDef(b).goods) if (!wants.includes(g)) { const n = lmLeft(b, g); if (n > 0) out.push({ g, n, prio: 2 }); }
   return out;
 }
@@ -76,6 +77,7 @@ function newGame(mode, rival) {
     growHouses(b);
   });
   netsDirty = true; roadVersion++;
+  worldInit();
 }
 function freshStats() { return { del: {}, town: {}, made: {}, tg: {}, spoiled: 0, spoilBy: {}, lost: 0, wintersOk: 0, whMax: 0, contractsDone: 0, contractsFailed: 0, events: 0 }; }
 // all money the company earns goes through here (feeds the income ticker and the ledger)
@@ -130,6 +132,8 @@ function canPlace(kind, x, y, dir) {
     const t = W.ter[i];
     if (t === WATER || t === MTN || t === CLIFF) { res.bad.add(i); res.reason = t === WATER ? 'Can’t build on water' : t === CLIFF ? 'Can’t build on cliffs' : 'Can’t build on mountains'; }
     else if (!tileOpen(i)) { res.bad.add(i); res.reason = 'This region ' + opensTxt(W.reg[i]); }
+    else if (rockAt(i)) { res.bad.add(i); res.reason = 'Rocks in the way: clear them from the event list'; }
+    else if (K.dep && !seenAt(i)) { res.bad.add(i); res.reason = 'Not surveyed yet: build a Survey Office nearby'; }
     else if (S.occ[i] || S.road[i] || S.rail[i]) { res.bad.add(i); res.reason = 'Something is in the way'; }
     else if (W.town[i] >= 0) { res.bad.add(i); res.reason = 'Town land is kept free for houses'; }
   }
@@ -254,7 +258,7 @@ const tileCost = (i) => { const t = W.ter[i]; return t === WATER ? 45 : t === MT
 function planRoad(s, g) {
   const passable = i => {
     if (S.road[i]) return true;
-    if (S.occ[i]) return false;
+    if (S.occ[i] || rockAt(i)) return false;
     const t = W.ter[i];
     if (t === CLIFF || W.nob[i]) return false;
     if (t === MTN && !S.research.tunnels) return false;
@@ -604,7 +608,7 @@ function updateTruck(tr, dt) {
   if (N < 2) return arrive(tr);
   let vmax = truckSpeed();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
-  vmax *= sl;
+  vmax *= sl * truckEnvMult(tr);
   const end = tr.pending ? 1e9 : p.total - tr.s;
   vmax = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, end)) + 3);
   // keep distance to the truck in front
@@ -680,6 +684,7 @@ function deliver(b, g, n, tr) {
   else if (isPort(b.kind)) add(b.sendQ, g, n);
   else if (b.kind === 'town') {
     const tid = TOWNS[b.town].id, wanted = townWants(b).includes(g);
+    if (g === 'lanterns') b.litDay = S.day;
     // landmark goods: keep the town's own shelves at least half full first
     let toLm = 0;
     if (lmLeft(b, g) > 0) {
@@ -908,7 +913,8 @@ function updateLink(L, dt) {
   if (v.state === 'wait') {
     v.timer -= dt; if (v.timer > 0) return;
     if (L.type === 'sea' && eventOn('storm')) { v.timer = 1; return; }
-    let room = linkCap(L) - sum(v.cargo);
+    if (linkHalted(L)) { v.timer = 1; return; }
+    let room = Math.floor(linkCap(L) * linkLoadMult(L, here)) - sum(v.cargo);
     for (const g in here.sendQ) { const n = Math.min(room, Math.floor(here.sendQ[g])); if (n > 0) { add(v.cargo, g, n); add(here.sendQ, g, -n); room -= n; } }
     if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
     else v.timer = 1;
@@ -967,7 +973,7 @@ function linkDemand() {
 // ---------------- production & towns ----------------
 function seasonMult(b) {
   const K = KINDS[b.kind];
-  if (caveIn(b)) return 0;
+  if (caveIn(b) || hazardStop(b)) return 0;
   const h = K.seasonal && b.kind !== 'dairy' && eventOn('harvest') ? 1.5 : 1;
   if (!K.seasonal || !isWinter() || S.research.greenhouse) return h;
   return b.kind === 'dairy' ? 0 : .5 * h;
@@ -977,17 +983,19 @@ function updateBuilding(b, dt) {
   if (isGather(b.kind)) {
     if (b.out >= prodCap(b)) { b.state = 'full'; return; }
     const sm = seasonMult(b);
-    b.state = sm ? 'work' : caveIn(b) ? 'cavein' : 'frozen';
+    b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
     b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm;
     if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); }
   } else if (isMake(b.kind)) {
     if (!b.busy) {
       let ok = true; for (const g in K.inp) if ((b.inp[g] || 0) < K.inp[g]) ok = false;
       if (!ok) { b.state = 'idle'; return; }
+      if (hazardStop(b)) { b.state = 'fire'; return; }
       if (b.out >= prodCap(b)) { b.state = 'full'; return; }
       for (const g in K.inp) add(b.inp, g, -K.inp[g]);
       b.busy = true; b.prog = 0;
     }
+    if (hazardStop(b)) { b.state = 'fire'; return; }
     b.state = 'work';
     b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
     if (b.prog >= 1) {
@@ -1052,6 +1060,7 @@ function buildingStatus(b) {
     const miss = townWants(b).filter(g => !(b.stock[g] > 0));
     return miss.length ? { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(', '), icon: 'want', g: miss } : { t: 'ok', msg: 'Well supplied' };
   }
+  if (b.kind === 'survey') return surveyStatus(b);
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
     if (b.net < 0) return { t: 'bad', msg: 'Connect the entrance to a road', icon: 'link' };
@@ -1065,6 +1074,9 @@ function buildingStatus(b) {
     if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link], icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };
+    const hz = S.links.find(L => L.id === b.link); const he = hz && linkHalted(hz);
+    if (he) return { t: 'bad', msg: `${EVENT_INFO[he.type].name}: the line is shut until it passes`, icon: 'snow' };
+    if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
     const starve = Object.keys(b.req).filter(g => b.req[g] >= 4 && !(b.sendQ[g] >= 1) && S.t - (b.lastSrv[g] != null ? b.lastSrv[g] : b.born) > DAY * .75);
     if (starve.length) return { t: 'warn', msg: 'The other side is waiting for ' + starve.slice(0, 3).map(g => GOODS[g].name).join(', ') + ' — nothing here to send', icon: 'want', g: starve.slice(0, 3) };
     return { t: 'ok', msg: 'Linked and running' };
@@ -1074,6 +1086,7 @@ function buildingStatus(b) {
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Fish/milk spoils in here — research Cold Storage', icon: 'spoil' };
     return { t: 'ok', msg: `${Math.round(sum(b.store))} / ${whCap(b)} stored` };
   }
+  if (b.state === 'fire') return { t: 'bad', msg: 'On fire! Work stops until it burns out', icon: 'fire' };
   if (b.state === 'cavein') return { t: 'bad', msg: 'Cave-in! The crew is digging out — back to work soon', icon: 'cave' };
   if (b.state === 'frozen') return { t: 'warn', msg: 'Frozen for the winter', icon: 'snow' };
   if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Spoiling! Get it to a buyer faster', icon: 'spoil' };
@@ -1117,22 +1130,25 @@ function eventText(e) {
   if (e.type === 'festival') return `${townName(e.town)} holds a festival: it burns through ${GOODS[e.g].name.toLowerCase()} three times as fast and pays 50% more for it`;
   if (e.type === 'storm') return 'A storm keeps every ferry in port';
   if (e.type === 'harvest') return 'Bumper harvest: farms, sheep and vines work 50% faster';
+  if (HZ[e.type]) return hazardText(e);
   const b = BY.get(S.occ[idx(e.x, e.y)]);
   return `Cave-in at the ${b ? KINDS[b.kind].name : 'mine'}: no digging for half a day`;
 }
-function makeEvent() {
-  const cand = [];
+function makeEvent(force) {
+  const cand = hazardCands();
   const towns = S.bld.filter(b => b.kind === 'town' && townOpen(b) && b.served);
   for (const b of towns) for (const g of townWants(b)) if (S.stats.made[g] > 0) cand.push({ type: 'festival', town: TOWNS[b.town].id, g, len: 1 });
   if (S.links.some(L => L.type === 'sea')) cand.push({ type: 'storm', len: .6 }, { type: 'storm', len: .6 });
   if (!isWinter() && S.bld.some(b => KINDS[b.kind] && KINDS[b.kind].seasonal && b.kind !== 'dairy')) cand.push({ type: 'harvest', len: 1 }, { type: 'harvest', len: 1 });
   for (const b of S.bld) if (['mine', 'colliery', 'quarry', 'claypit', 'saltworks'].includes(b.kind)) cand.push({ type: 'cavein', x: b.x, y: b.y, len: .5 });
-  const pick = cand.filter(c => !S.events.some(e => e.type === c.type));
-  if (!pick.length) return;
+  const pick = cand.filter(c => !S.events.some(e => e.type === c.type) && (!force || c.type === force));
+  if (!pick.length) return null;
   const e = pick[(Math.random() * pick.length) | 0];
   e.until = S.t + DAY * e.len; delete e.len;
   S.events.push(e); S.stats.events++;
-  HOOK.toast(`${EVENT_INFO[e.type].icon} <b>${EVENT_INFO[e.type].name}.</b> ${eventText(e)}.`, e.type === 'cavein' || e.type === 'storm' ? 'bad' : 'big');
+  if (HZ[e.type]) hazardStart(e);
+  HOOK.toast(`${EVENT_INFO[e.type].icon} <b>${EVENT_INFO[e.type].name}.</b> ${eventText(e)}.`, e.type === 'cavein' || e.type === 'storm' || HZ[e.type] ? 'bad' : 'big');
+  return e;
 }
 function eventTick() {
   for (let i = S.events.length - 1; i >= 0; i--) if (S.t >= S.events[i].until) S.events.splice(i, 1);
@@ -1434,7 +1450,7 @@ function tick(dt) {
   ensureNets();
   for (const b of S.bld) updateBuilding(b, dt);
   demandT -= dt; if (demandT <= 0) { demandT = 1; linkDemand(); }
-  spoilT -= dt; if (spoilT <= 0) { spoilT = 1; spoilTick(); contractTick(); eventTick(); }
+  spoilT -= dt; if (spoilT <= 0) { spoilT = 1; spoilTick(); contractTick(); eventTick(); worldTick(); }
   dispatchT -= dt;
   if (dispatchT <= 0) {
     dispatchT = .35;
@@ -1486,6 +1502,7 @@ function serialize() {
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0 })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, state: L.veh.state, timer: L.veh.timer } })) };
   for (const k of SCALARS) data[k] = S[k];
+  worldSave(data);
   return data;
 }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); return true; } catch (e) { return false; } }
@@ -1531,6 +1548,7 @@ function deserialize(data) {
     for (const b of S.bld) if (b.kind === 'town') growHouses(b);
     // offers/contracts keep their saved ids; make sure new ones can't collide with them
     for (const o of [...(S.offers || []), ...(S.contracts || [])]) S.nextId = Math.max(S.nextId, o.id + 1);
+    worldLoad(data);
     roadsChanged();
     return true;
   } catch (e) { console.warn('load failed', e); newGame(); return false; }

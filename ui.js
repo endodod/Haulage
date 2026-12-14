@@ -118,7 +118,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   if (f._h !== html) { f.innerHTML = html; f._h = html; }
@@ -239,6 +239,7 @@ function renderInspector(force) {
     if (b.lvl < maxL) { const nw = T.wants[b.lvl].filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
     if (T.cold && townOpen(b)) { const r = frostReserve(b); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
     const fe = S.events.filter(e => e.type === 'festival' && e.town === T.id);
+    h += rivalTownHtml(b);
     if (fe.length) h += `<div class="sec evbox">🎉 <b>Festival!</b> ${GOODS[fe[0].g].name} sells for 50% more here today and goes three times as fast.</div>`;
     const L = LANDMARKS[T.id], ls = landmarkState(b);
     if (L && ls.st !== 'none') {
@@ -331,7 +332,7 @@ function renderGoal() {
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done && G.n > 1 ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
     }).join('') + '</div>';
   }
-  if (S.events.length) h += `<div class="evs">${S.events.map(e => `<span class="ev" title="${eventText(e).replace(/"/g, '')}">${EVENT_INFO[e.type].icon} ${e.type === 'festival' ? 'Festival in ' + townName(e.town) : EVENT_INFO[e.type].name} · ${Math.max(1, Math.round((e.until - S.t) / DAY * 24))} h</span>`).join('')}</div>`;
+  if (S.events.length) h += `<div class="evs">${S.events.map(eventChip).join('')}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
   el.classList.toggle('collapsed', goalCollapsed);
 }
@@ -765,7 +766,7 @@ function hoverTip(e, tx, ty) {
   } else if (inb(tx, ty) && !tileOpen(idx(tx, ty))) {
     const r = W.reg[idx(tx, ty)];
     showTip(`<b>🔒 ${REGIONS[r].name}</b><br><span class="m">${opensTxt(r).replace('opens', 'Opens')}</span>`, e.clientX, e.clientY);
-  } else if (inb(tx, ty) && W.dep[idx(tx, ty)] && !S.road[idx(tx, ty)]) {
+  } else if (inb(tx, ty) && W.dep[idx(tx, ty)] && !S.road[idx(tx, ty)] && seenAt(idx(tx, ty))) {
     const d = W.dep[idx(tx, ty)];
     showTip(`<b>${DEP[d].name}</b><br><span class="m">Build a ${DEP[d].b} here</span>`, e.clientX, e.clientY);
   } else hideTip();
@@ -775,7 +776,7 @@ function initUI() {
   makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
-  $('goal').onclick = () => { goalCollapsed = !goalCollapsed; renderGoal(); };
+  $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
   $('topL').addEventListener('pointermove', e => showTip(topTip(), e.clientX, e.clientY + 10));
   $('topL').addEventListener('pointerleave', hideTip);
   $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');

@@ -91,6 +91,7 @@ const KINDS = {
   papermill: { name: 'Paper Mill', cat: 'make', w: 2, h: 2, cost: 600, inp: { logs: 2 }, out: 'paper', time: 6, roof: '#9fb07a', req: 'papermaking', desc: 'Pulps 2 logs into paper.' },
   curing: { name: 'Curing House', cat: 'make', w: 2, h: 2, cost: 550, inp: { fish: 2, salt: 1 }, out: 'saltfish', time: 6, roof: '#5f8fa8', req: 'curing', desc: 'Salts 2 fish into salted fish, which never spoils.' },
   lampworks: { name: 'Lampworks', cat: 'make', w: 2, h: 2, cost: 850, inp: { glass: 1, iron: 1 }, out: 'lanterns', time: 7, roof: '#d99a2b', req: 'lamps', desc: 'Builds lanterns from glass and iron.' },
+  survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on.' },
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
   warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
   station: { name: 'Train Station', cat: 'logi', w: 2, h: 2, cost: 600, roof: '#d9a441', req: 'rail', link: 'rail', desc: 'Link two stations with rails. Rails tunnel through mountains.' },
@@ -106,7 +107,7 @@ const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7], wcap: [30, 
 const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
-const UPKEEP = { gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };
+const UPKEEP = { survey: 2, gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };
 const upkeepOf = k => KINDS[k].cat === 'gather' ? UPKEEP.gather : KINDS[k].cat === 'make' ? UPKEEP.make : UPKEEP[k] || 0;
 
 // ---------- research (grouped by chapter) ----------

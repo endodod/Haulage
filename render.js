@@ -268,6 +268,7 @@ function drawBuilding(g, b, t, ghost) {
       for (let k = 0; k < Math.min(home, 4); k++) drawTruckShape(g, x0 + 14 + k * 11, y0 + 52, -Math.PI / 2, roof, null, .9, .8);
       break;
     }
+    case 'survey': drawSurvey(g, b, t, x0, y0); break;
     case 'warehouse': {
       block(g, x0 + 5, y0 + 7, 54, 40, 15, roof, '#eef3ef', false);
       g.strokeStyle = shade(roof, .22); g.lineWidth = 1.4;
@@ -691,6 +692,9 @@ function drawBadge(b, st, t) {
     ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(9, -4); ctx.lineTo(9, 4); ctx.fill();
     circ(ctx, -5, -1, 1.2, '#2f3a22');
     ctx.strokeStyle = '#7da34a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-4, -6); ctx.quadraticCurveTo(-2, -9, -5, -12); ctx.stroke();
+  } else if (st.icon === 'fire') {
+    ctx.fillStyle = '#e8743a'; ctx.beginPath(); ctx.moveTo(0, -9); ctx.quadraticCurveTo(8, -1, 5, 5); ctx.quadraticCurveTo(0, 9, -5, 5); ctx.quadraticCurveTo(-8, -1, 0, -9); ctx.fill();
+    ctx.fillStyle = '#f7c64a'; ctx.beginPath(); ctx.moveTo(0, -3); ctx.quadraticCurveTo(4, 2, 2, 5); ctx.quadraticCurveTo(0, 7, -2, 5); ctx.quadraticCurveTo(-4, 2, 0, -3); ctx.fill();
   } else if (st.icon === 'cave') {
     ctx.fillStyle = '#8a7d70'; ctx.beginPath(); ctx.arc(0, 4, 8, Math.PI, 0); ctx.fill();
     ctx.fillStyle = '#3d362f'; ctx.beginPath(); ctx.arc(0, 4, 4.5, Math.PI, 0); ctx.fill();
@@ -865,7 +869,7 @@ function drawGhosts(g, t) {
     if (K.coastal === 2) for (let yy = y - 1; yy <= y + K.h; yy++) for (let xx = x - 1; xx <= x + K.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER) tileRect(g, idx(xx, yy), 'rgba(255,255,255,.3)', 'rgba(255,255,255,.8)');
     if (K.dep) {
       const x0 = x - (K.coastal ? 1 : 0), y0 = y - (K.coastal ? 1 : 0), x1 = x + K.w + (K.coastal ? 1 : 0), y1 = y + K.h + (K.coastal ? 1 : 0);
-      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (inb(xx, yy) && W.dep[idx(xx, yy)] === K.dep) tileRect(g, idx(xx, yy), 'rgba(255,214,90,.35)', 'rgba(220,160,30,.8)');
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (inb(xx, yy) && W.dep[idx(xx, yy)] === K.dep && seenAt(idx(xx, yy))) tileRect(g, idx(xx, yy), 'rgba(255,214,90,.35)', 'rgba(220,160,30,.8)');
     }
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
@@ -936,11 +940,13 @@ function render(t, rdt) {
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
+  drawFog(ctx);
   drawSeaRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'sea' || L.type === 'river') drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
+  drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) drawLandmark(ctx, b, t);
   const snowy = winterAmt() > .5;
@@ -962,6 +968,7 @@ function render(t, rdt) {
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable') drawCable(ctx, L, t);
   for (const L of S.links) if (L.type === 'air') drawPlane(ctx, L, t); else if (L.type === 'airship') drawAirship(ctx, L, t);
+  drawNight(ctx, tx0, ty0, tx1, ty1, t);
   // screen-space overlays
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (cam.z > .45) for (const b of S.bld) {
