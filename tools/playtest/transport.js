@@ -67,6 +67,36 @@ const fs = require('fs');
   });
   check('tolls: trucks pay at tunnels, a 4-tile bridge charges and a 3-tile one does not', r.tunnels > 0 && r.tolls > 0 && r.today === r.tolls && (r.long === null || (r.long > 0 && r.short === 0)), r);
 
+  // ---- 30. vehicle age and breakdowns
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, gat, road, run, T } = H, S = G.S;
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 4), farm = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3);
+    for (const b of [dep, farm, bak]) road(b, mb);
+    run(30);
+    const young = S.stats.breakdowns || 0;
+    for (const t of S.trucks) t.born = S.t - DAY * 80;   // very old trucks
+    run(240);
+    const old = (S.stats.breakdowns || 0) - young, st = G.buildingStatus(dep).t;
+    G.saveGame(); G.loadGame();
+    const d2 = G.S.bld.find(b => b.kind === 'depot'), ageLoaded = Math.max(...G.S.trucks.map(vehAge));
+    const m0 = G.S.money, ok = renewTrucks(d2), cost = m0 - G.S.money, ageNew = Math.max(...G.S.trucks.map(vehAge));
+    return { young, old, ageLoaded: Math.round(ageLoaded), ok, cost, ageNew, st };
+  });
+  check('breakdowns: new trucks never break down, old ones do; age is saved; renewing resets it', r.young === 0 && r.old > 0 && r.ageLoaded >= 80 && r.ok && r.cost === 3 * 60 && r.ageNew === 0, r);
+  r = await pg.evaluate(() => {
+    const { G, nearIn, run } = H, S = G.S;
+    S.chapter = 2; S.research = { rail: 1 };
+    const a = nearIn('station', 120, 58, 1), b = nearIn('station', 140, 58, 2);
+    const L = G.buildLink('rail', a, b, G.planLink('rail', a, b));
+    L.veh.born = S.t - DAY * 80; L.veh.state = 'go'; L.veh.end = 0;
+    let broke = 0; for (let k = 0; k < 400 && !broke; k++) { ageTick(); if (L.veh.broke > S.t) broke = 1; }
+    const s0 = L.veh.s; run(1); const stuck = L.veh.s === s0;
+    const ok = renewLinkVeh(L);
+    return { broke, stuck, ok, age: vehAge(L.veh), broken: L.veh.broke > S.t };
+  });
+  check('breakdowns: an old train breaks down and stops; renewing fixes it', r.broke && r.stuck && r.ok && r.age === 0 && !r.broken, r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

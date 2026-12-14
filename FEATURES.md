@@ -214,17 +214,23 @@ Trucks slow down on road tiles shared with many trucks. Research *Highways* (cha
 
 From chapter 5, trains burn coal: each trip takes 1 coal from the departing station's stock; without coal the train waits. Stations list coal as a wanted good. Toggle per chapter in `CHAPTERS`.
 
-## 30. Vehicle age and breakdowns `[ ]`
+## ~~30. Vehicle age and breakdowns~~ `[x]` done on `claude/project-thread-esbt24`
 
 Trucks and line vehicles age; after about 30 days they break down now and then (stop for a few hours). A depot / station button renews them for a fee.
 
-## 31. Tolls on long bridges and tunnels `[ ]`
+Done: from 30 days on, moving trucks and line vehicles break down (stop for 3 game hours), more often with age. Depot panel: fleet age and "Renew all trucks" ($60 per truck); station panel: vehicle age and renew button. Truck ages are saved per depot. Playtest: `tools/playtest/transport.js`.
+
+## ~~31. Tolls on long bridges and tunnels~~ `[x]` done on `claude/project-thread-esbt24`
 
 Bridges over 3 tiles and tunnels charge a small fee per crossing, shown in the ledger.
 
-## 32. Express goods per depot `[ ]`
+Done: trucks pay $3 at road bridges of 4+ tiles and $5 at road tunnels, once per crossing; the ledger shows tolls for the past 7 days (`S.hist[].toll`, `S.stats.tolls`). Playtest: `tools/playtest/transport.js`.
+
+## ~~32. Express goods per depot~~ `[x]` done on `claude/project-thread-esbt24`
 
 In the depot panel, mark one good as express: that depot's trucks always take its jobs first. Next to the existing goods filter (`b.skip`).
+
+Done: "Express good" row in the depot panel (`b.express`, saved); `findJob` gives that good a large bonus. Playtest: `tools/playtest/transport.js`.
 
 ### World, rival and story
 
