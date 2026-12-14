@@ -402,7 +402,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S. After batch 3 the test browser shows 16–17 ms per frame at zoom 0.5–1 (shore foam ~6 ms there in software rendering); if a real browser struggles, the foam is the first thing to bake or thin out.
 
 
-## 48. Late-chapter goals that need combined chains `[ ]`
+## 48. Late-chapter goals that need combined chains `[~]` claude/project-thread-esbt24 (transport thread)
 
 From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
 
