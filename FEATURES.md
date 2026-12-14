@@ -446,7 +446,7 @@ A town at level 3+ adds one rotating "in fashion" luxury want (from goods unlock
 ## ~~57. Heavy loads and weak bridges~~ `[x]` done in `harder.js` (`weakBridges`, `heavyMult`) + research **Stone Bridges** (ch. 4, $1,800, `data.js`). Simpler than planned: trucks don't re-route, they crawl at 35% speed over road bridges of 3+ water tiles while carrying ore, coal, stone, iron or bricks. Wooden bridges are drawn brown, stone ones grey (`drawRoads`). One-time explainer toast. Test `tools/playtest/harder.js`.
 Heavy goods (ore, iron, stone, coal, bricks) can't cross wooden road bridges longer than 2 tiles. Research "Stone bridges" (chapter 4) or rebuild a bridge as a stone bridge ($ per tile) to lift it. The route planner and road ghost show which bridges are wooden. Trucks with heavy goods route around them.
 
-## 58. Road wear and repairs `[ ]`
+## ~~58. Road wear and repairs~~ `[x]` done in `harder.js` (`wearTick`, `wearMult`, `drawWear`, building **Road Crew** $300 in Logistics). From chapter 3 each moving truck wears its tile (more when loaded); tiles past 60 wear slow trucks down to 55% at 100; a crew repairs every road tile within 10 tiles (+2 per level). Worn tiles show potholes and cracks; one-time explainer toast; `S.wear` saved. No separate wear view yet. Test `tools/playtest/harder.js`.
 Busy road tiles wear down with truck traffic. Worn tiles slow trucks down (like winter). A Road Crew building ($, Logistics, chapter 3) repairs worn tiles within 10 tiles over time. Without one, roads in old regions slowly get worse. A wear view joins the traffic view (M).
 
 ## 59. Bandits on remote roads `[ ]`

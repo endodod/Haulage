@@ -121,3 +121,63 @@ function heavyMult(tr) {
   if (!S.heavyNote) { S.heavyNote = 1; HOOK.toast(`🌉 <b>Heavy loads crawl over wooden bridges.</b> Trucks with ore, coal, stone, iron or bricks slow right down on bridges of ${WEAK_LEN}+ tiles. Research <b>Stone Bridges</b> to fix it, or go round.`, 'big'); }
   return HEAVY_SLOW;
 }
+
+// ---------------- 58. road wear and repairs ----------------
+// From chapter 3, every truck wears the road tile it drives on. Worn tiles (WEAR_SLOW+) slow trucks down.
+// A Road Crew repairs road tiles within its radius a little every second.
+const WEAR_FROM_CH = 3, WEAR_PER = .12, WEAR_SLOW = 60, WEAR_MAX = 100, WEAR_MIN_MULT = .55, CREW_R = 10, CREW_FIX = .25;
+KINDS.roadcrew = { name: 'Road Crew', cat: 'logi', w: 2, h: 2, cost: 300, roof: '#e0a23c', desc: `Repairs worn roads within ${CREW_R} tiles. Busy roads wear down and slow trucks from chapter 3.` };
+UPKEEP.roadcrew = 4;
+const wearOn = () => isFree() || S.chapter >= WEAR_FROM_CH;
+const crewR = b => CREW_R + 2 * (b.lvl - 1);
+let wearT = 0, wornSet = new Set();
+function wearTick(dt) {
+  if (!S.wear) S.wear = {};
+  wearT += dt; if (wearT < 1) return; const step = wearT; wearT = 0;
+  if (wearOn()) for (const tr of S.trucks) {
+    if (tr.state !== 'move' || !tr.v) continue;
+    const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y)) continue;
+    const i = idx(x, y); if (!S.road[i]) continue;
+    S.wear[i] = Math.min(WEAR_MAX, (S.wear[i] || 0) + WEAR_PER * step * (tr.cargo ? 1.5 : 1));
+  }
+  for (const b of S.bld) if (b.kind === 'roadcrew') {
+    const r = crewR(b), cx = b.x + 1, cy = b.y + 1; let fixed = 0;
+    for (const k in S.wear) { const i = +k, x = i % MW, y = (i / MW) | 0; if (Math.abs(x - cx) > r || Math.abs(y - cy) > r) continue; S.wear[k] -= CREW_FIX * step * (1 + .5 * (b.lvl - 1)); fixed++; if (S.wear[k] <= 0) delete S.wear[k]; }
+    b.fixing = fixed;
+  }
+  wornSet = new Set(); for (const k in S.wear) { if (!S.road[+k]) { delete S.wear[k]; continue; } if (S.wear[k] >= WEAR_SLOW * .6) wornSet.add(+k); }
+}
+function wearMult(tr) {
+  if (!S.wear) return 1;
+  const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y)) return 1;
+  const w = S.wear[idx(x, y)] || 0; if (w < WEAR_SLOW) return 1;
+  if (!S.wearNote) { S.wearNote = 1; HOOK.toast('🛠 <b>Your busiest roads are wearing out.</b> Worn roads slow trucks down. Build a <b>Road Crew</b> (Logistics) to keep roads around it repaired.', 'big'); }
+  return 1 - (1 - WEAR_MIN_MULT) * (w - WEAR_SLOW) / (WEAR_MAX - WEAR_SLOW);
+}
+function crewStatus(b) {
+  const r = crewR(b), cx = b.x + 1, cy = b.y + 1;
+  let worn = 0; for (const k in S.wear || {}) { const i = +k; if (Math.abs(i % MW - cx) <= r && Math.abs(((i / MW) | 0) - cy) <= r && S.wear[k] >= WEAR_SLOW) worn++; }
+  return { t: 'ok', msg: worn ? `Repairing ${worn} worn road tile${worn > 1 ? 's' : ''} within ${r} tiles` : `Roads within ${r} tiles are in good shape` };
+}
+// worn road tiles get cracks and potholes on the map
+function drawWear(g) {
+  if (!wornSet.size || cam.z < .3) return;
+  for (const i of wornSet) {
+    const x = (i % MW) * TS, y = ((i / MW) | 0) * TS, w = S.wear[i] || 0, a = Math.min(1, (w - WEAR_SLOW * .6) / (WEAR_MAX - WEAR_SLOW * .6));
+    const tx = i % MW, ty = (i / MW) | 0; if (typeof VIS !== 'undefined' && (tx < VIS.tx0 || tx > VIS.tx1 || ty < VIS.ty0 || ty > VIS.ty1)) continue;
+    g.fillStyle = `rgba(120,96,70,${.25 + .45 * a})`;
+    const h = (i * 2654435761) >>> 0;
+    for (let k = 0; k < 2 + (a * 3 | 0); k++) { const px = x + 8 + ((h >> (k * 4)) & 15), py = y + 8 + ((h >> (k * 4 + 2)) & 15); g.beginPath(); g.ellipse(px, py, 2.2 + a * 1.5, 1.5 + a, 0, 0, 7); g.fill(); }
+    g.strokeStyle = `rgba(110,90,70,${.3 + .4 * a})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 9, y + 12 + (h & 7)); g.lineTo(x + 16, y + 16); g.lineTo(x + 23, y + 13 + ((h >> 3) & 7)); g.stroke();
+  }
+}
+function drawRoadCrew(g, b, t, x0, y0) {
+  g.fillStyle = '#e3dcc6'; rr(g, x0 + 4, y0 + 38, 56, 18, 4); g.fill();
+  block(g, x0 + 8, y0 + 10, 30, 26, 11, KINDS.roadcrew.roof, '#f6efde');
+  door(g, x0 + 18, y0 + 27, 10, 9);
+  // gravel pile, cones and a little roller
+  g.fillStyle = '#a59d90'; g.beginPath(); g.ellipse(x0 + 50, y0 + 30, 9, 6, 0, Math.PI, 0); g.fill();
+  for (const cx of [x0 + 12, x0 + 22, x0 + 32]) { g.fillStyle = '#e8743b'; g.beginPath(); g.moveTo(cx, y0 + 42); g.lineTo(cx - 3, y0 + 50); g.lineTo(cx + 3, y0 + 50); g.fill(); g.fillStyle = '#fff'; g.fillRect(cx - 1.6, y0 + 45, 3.2, 1.4); }
+  const rx = x0 + 46 + (b.fixing ? Math.sin(t * 1.5) * 3 : 0);
+  g.fillStyle = '#e0a23c'; rr(g, rx - 6, y0 + 40, 12, 8, 2); g.fill(); circ(g, rx - 5, y0 + 50, 4, '#6f6a62'); circ(g, rx + 5, y0 + 50, 3, '#6f6a62');
+}

@@ -675,7 +675,7 @@ function updateTruck(tr, dt) {
   if (N < 2) return arrive(tr);
   let vmax = truckSpeed();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
-  vmax *= sl * truckEnvMult(tr) * congestMult(tr) * (typeof heavyMult === 'function' ? heavyMult(tr) : 1);
+  vmax *= sl * truckEnvMult(tr) * congestMult(tr) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
   const end = tr.pending ? 1e9 : p.total - tr.s;
   vmax = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, end)) + 3);
   // keep distance to the truck in front
@@ -1360,6 +1360,7 @@ function buildingStatus(b) {
     return miss.length ? { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(', '), icon: 'want', g: miss } : { t: 'ok', msg: 'Well supplied' };
   }
   if (b.kind === 'survey') return surveyStatus(b);
+  if (b.kind === 'roadcrew') return crewStatus(b);
   if (b.state === 'fire') return { t: 'bad', msg: 'On fire! Work stops until it burns out', icon: 'fire' };
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
@@ -1815,6 +1816,7 @@ function tick(dt) {
   S.t += dt;
   ensureNets();
   for (const b of S.bld) updateBuilding(b, dt);
+  if (typeof wearTick === 'function') wearTick(dt); // point 58 (harder.js)
   demandT -= dt; if (demandT <= 0) { demandT = 1; linkDemand(); }
   spoilT -= dt; if (spoilT <= 0) { spoilT = 1; spoilTick(); ageTick(); contractTick(); eventTick(); worldTick(); }
   dispatchT -= dt;
@@ -1864,7 +1866,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);

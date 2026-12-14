@@ -331,6 +331,7 @@ function drawBuilding(g, b, t, ghost) {
       break;
     }
     case 'survey': drawSurvey(g, b, t, x0, y0); break;
+    case 'roadcrew': drawRoadCrew(g, b, t, x0, y0); break;
     case 'warehouse': {
       block(g, x0 + 5, y0 + 7, 54, 40, 15, roof, '#eef3ef', false);
       g.strokeStyle = shade(roof, .22); g.lineWidth = 1.4;
@@ -1650,6 +1651,7 @@ function render(t, rdt) {
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
+  if (typeof drawWear === 'function') drawWear(ctx); // point 58
   drawBelts(ctx, t);
   watchBuildings(t);
   if (cam.z >= ICON_Z) drawBuildingShadows(ctx, vis);

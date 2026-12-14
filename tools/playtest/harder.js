@@ -101,6 +101,26 @@ const fs = require('fs');
   });
   check('57: heavy loads crawl over a long wooden bridge, other goods don\'t, Stone Bridges fixes it', r.built && r.weak && r.slowOre < .5 && r.bread === 1 && r.after === 1 && !r.weakAfter && r.note === 1 && r.res, r);
 
+  // ---- 58. road wear and repairs
+  r = await pg.evaluate(() => {
+    const { G, gat, nearT, road, run, T } = H; G.newGame(); const S = G.S; S.nextEvent = 1e12; S.money = 1e6; S.chapter = 3; S.deadline = 999;
+    const mb = T('millbrook'), f = gat('farm', 'millbrook'), b = nearT('bakery', 'millbrook', 5, -4), d = nearT('depot', 'millbrook', 4, 4);
+    road(f, d); road(b, d); road(d, mb);
+    run(DAY * 3);
+    const tiles = Object.keys(S.wear || {}).length, maxW = Math.max(0, ...Object.values(S.wear || {}));
+    // force one tile very worn and check trucks slow there
+    const k = +Object.keys(S.wear)[0]; S.wear[k] = 100;
+    const tr = { x: (k % MW + .5) * TS, y: (((k / MW) | 0) + .5) * TS }, slow = wearMult(tr);
+    G.saveGame(); G.loadGame(); const S2 = G.S, saved = S2.wear && S2.wear[k] === 100;
+    // a road crew next to it repairs
+    const crew = H.near('roadcrew', k % MW + 2, ((k / MW) | 0) + 2);
+    const st0 = crew && G.buildingStatus(crew).msg;
+    run(DAY);
+    return { tiles, maxW: Math.round(maxW), slow, saved, crew: !!crew, st0, after: Math.round(S2.wear[k] || 0), note: S2.wearNote };
+  });
+  check('58: trucks wear roads, a very worn tile slows them, wear is saved', r.tiles > 0 && r.maxW > 0 && r.slow < .6 && r.saved && r.note === 1, r);
+  check('58: a Road Crew repairs the roads around it', r.crew && /Repairing/.test(r.st0) && r.after < 100, r);
+
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   await br.close();
   process.exit(fails ? 1 : 0);
