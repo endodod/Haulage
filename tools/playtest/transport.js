@@ -212,10 +212,10 @@ const fs = require('fs');
     A.sendQ = { bread: 30 };
     run(20);
     const offRuns = L.veh.state === 'go' || sum(B.recv) > 0, offNeed = G.S.bld.includes(B) && needs(B).some(k => k.g === 'coal');
-    // chapter 5: fuel on; empty tender, no coal anywhere -> stuck
+    // chapter 5: fuel on; empty tender, no coal anywhere -> the train crawls instead of stalling
     S.chapter = 5; L.veh.tank = 0; L.veh.state = 'wait'; L.veh.timer = 0; A.sendQ = { bread: 30 }; B.sendQ = {};
-    const s0 = L.veh.s; run(10);
-    const stuck = L.veh.state === 'wait' && L.veh.nofuel === 1 && G.buildingStatus(A).msg.includes('coal');
+    const s0 = L.veh.s; let vtop = 0; for (let i = 0; i < 40; i++) { run(.25); vtop = Math.max(vtop, L.veh.v); }
+    const stuck = L.veh.s !== s0 && L.veh.nofuel === 1 && vtop <= linkSpeed(L) * NOFUEL_SPEED + .01 && G.buildingStatus(A).msg.includes('coal');
     const wantsCoal = needs(A).some(k => k.g === 'coal');
     // a coal mine on Woolhaven's side: trucks bring coal to B; give A some directly
     road(H.gat('colliery', 'woolhaven'), wh);
@@ -226,7 +226,7 @@ const fs = require('fs');
     const B2 = G.S.bld.find(b => b.kind === 'station' && b.x === B.x && b.y === B.y);
     return { offRuns, offNeed, stuck, wantsCoal, aFuel, moved: L.veh.s !== s0, bFuel: Math.round(B.fuel || 0), tank: L.veh.tank, savedFuel: Math.round(B2.fuel || 0), note: G.S.fuelNote };
   });
-  check('train fuel: off before chapter 5; then an empty train waits for coal, stations ask for it, coal gets it going, saved', r.offRuns && !r.offNeed && r.stuck && r.wantsCoal && r.aFuel === 3 && r.moved && r.bFuel > 0 && r.savedFuel === r.bFuel && r.note === 1, r);
+  check('train fuel: off before chapter 5; then an empty train crawls at reduced speed, stations ask for it, coal gets it going, saved', r.offRuns && !r.offNeed && r.stuck && r.wantsCoal && r.aFuel === 3 && r.moved && r.bFuel > 0 && r.savedFuel === r.bFuel && r.note === 1, r);
 
   // ---- 39. endless free play
   r = await pg.evaluate(() => {

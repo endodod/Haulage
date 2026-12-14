@@ -405,8 +405,8 @@ Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) ne
 Found while building; fix or tune these as their own points.
 
 - ~~Bug: `tools/playtest/transport.js` multi-stop check failed about 1 run in 3.~~ `[x]` Cause: a random rockfall in the Quarry Hills blocked the road to the far station. The playtest now switches random events off.
-- Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed once in 4 runs (saltfish 0) on main after 25a–25i; likely random events or the new chains taking the fish. Not caused by transport changes; worth switching events off in that test too.
-- Balance (for 12): train fuel can stall rail lines that have no coal on any stop's roads, for example a line inside the Valley, as soon as chapter 5 starts. The campaign bot has to feed coal (or charcoal) to its stations, and the chapter 5 intro could mention it.
+- ~~Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed about 1 run in 4.~~ `[x]` Random events are now off in that test. The "rival snaps up an offer" test in the same file (flaky about half the time) now only checks its own offer, since a new random offer can appear meanwhile.
+- ~~Bug: train fuel stalled rail lines that have no coal on any stop's roads (for example a line inside the Valley) as soon as chapter 5 starts.~~ `[x]` A train with an empty tender no longer stops: it crawls at 40% speed (`NOFUEL_SPEED` in network.js) until it finds coal, and the station still shows the warning. Balance (for 12): check 40% is a strong enough push to bring coal.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
 - Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
