@@ -65,6 +65,9 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `L` | Ledger |
 | `T` | Statistics |
 | `C` / `Ctrl+C` | Copy the building under the cursor |
+| `O` | Supply overlay: how well each town's wants are stocked |
+| `P` | Photo mode: hide the UI, free zoom (`Esc` to leave) |
+| Click a truck or line vehicle | Show its route |
 | `H` | How to play |
 | `Space` | Pause |
 | Right-click / `Esc` | Cancel |
@@ -80,6 +83,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `render.js` | Canvas drawing: buildings, vehicles, overlays, labels |
 | `ui.js` | Dock, inspector, chapter card, contracts, ledger, modals, minimap, input |
 | `stats.js` | Statistics screen |
+| `qol.js` | Supply overlay, route view, problems list, photo mode |
 | `main.js` | Boot and game loop |
 
 ## Playtest scripts

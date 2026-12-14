@@ -149,7 +149,7 @@ const LINK_VEH = { rail: 'Train', airship: 'Airship', river: 'Barge', sea: 'Ferr
 // ---------- inspector ----------
 let inspHover = false, armDemolish = 0;
 function select(id) {
-  UIS.sel = id; armDemolish = 0;
+  UIS.sel = id; UIS.veh = null; armDemolish = 0;
   const el = $('insp');
   if (!id) { el.classList.add('hidden'); el._h = ''; return; }
   el.classList.remove('hidden'); el._h = '';
@@ -158,6 +158,7 @@ function select(id) {
 const bar = (v, cls) => `<div class="bar ${cls || ''}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 function renderInspector(force) {
   const el = $('insp');
+  if (UIS.veh && !UIS.sel) return renderVehInsp();
   const b = UIS.sel && BY.get(UIS.sel);
   if (!b) { if (UIS.sel) select(null); return; }
   if (inspHover && !force) return; // don't rebuild under the pointer while pressing
@@ -442,7 +443,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -559,7 +560,7 @@ function clampCam() {
 }
 const ZMIN = .2, ZMAX = 2.6;
 function zoomAt(sx, sy, factor) {
-  cam.tz = clamp(cam.tz * factor, ZMIN, ZMAX);
+  cam.tz = clamp(cam.tz * factor, photoOn ? .08 : ZMIN, photoOn ? 5 : ZMAX);
   const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.sx = sx; cam.sy = sy;
 }
 function stepCam(dt) {
@@ -664,6 +665,7 @@ function initInput() {
       return;
     }
     if (dg.moved) return;
+    if (UIS.mode === 'select' && !photoOn) { const [wx, wy] = s2w(e.clientX, e.clientY), v = pickVehicle(wx, wy); if (v) { selectVehicle(v); return; } }
     clickTile(tx, ty);
   };
   cv.addEventListener('pointerup', up);
@@ -679,7 +681,8 @@ function initInput() {
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
     if (k === 'escape') {
-      if (!$('modal').classList.contains('hidden')) closeModal();
+      if (photoOn) togglePhoto();
+      else if (!$('modal').classList.contains('hidden')) closeModal();
       else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
       else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
       else if (UIS.mode !== 'select') setMode('select');
@@ -697,6 +700,8 @@ function initInput() {
     else if (k === 'u') openResearch();
     else if (k === 'l') openLedger();
     else if (k === 't') openStats();
+    else if (k === 'o') toggleSupply();
+    else if (k === 'p') togglePhoto();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
@@ -805,7 +810,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };

@@ -195,6 +195,12 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .starrow div b{display:block;font-size:24px;color:#d8ccb6}.starrow div.on b{color:#f0b429}.starrow div.on{color:var(--ink)}
 .ledger{width:min(860px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto}
 .lg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+#btnProb{position:relative}#btnProb .cnt{position:absolute;top:6px;right:5px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font:900 11px Nunito,sans-serif;display:grid;place-items:center;padding:0 4px;font-style:normal}
+#probs{position:fixed;top:74px;right:14px;width:300px;max-height:calc(100vh - 200px);overflow-y:auto;padding:10px;z-index:9}
+#probs h4{margin:2px 4px 8px;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+#probs .pr{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;padding:7px 8px;border-radius:10px;font-size:12.5px;line-height:1.3}
+#probs .pr:hover{background:var(--panel2)}#probs .pi{font-size:16px;width:20px}#probs .pr.s2 b{color:var(--bad)}
+body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.photo #insp,body.photo #mini,body.photo #contracts,body.photo #probs,body.photo #menu,body.photo #tip{display:none!important}
 .srange{margin:4px 0 2px;max-width:560px}
 .lcard{background:var(--panel2);border-radius:14px;padding:10px 12px}.lcard.wide{grid-column:1/-1}
 .lcard h4{margin:0 0 8px;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
@@ -203,7 +209,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;padding:2px 0}
 .lt{width:100%;border-collapse:collapse;font-size:12.5px}.lt th{text-align:left;font-size:11px;color:var(--muted);font-weight:800;padding:2px 4px}.lt td{padding:4px;border-top:1px solid #e7dcc6;font-weight:700}
 .lt .n{text-align:right}.lt tr.lk{opacity:.5}.lt .ok{color:var(--good)}
-@media (max-width:1100px){#goal{top:80px;width:min(440px,calc(100vw - 28px))}#insp{top:150px}}
+@media (max-width:1540px){#goal{top:80px;width:min(440px,calc(100vw - 28px))}#insp{top:150px}}
 @media (max-width:760px){.tool{width:58px}.tool span{font-size:11px}#mini{display:none}.bigbtn span{display:none}}
 </style>
 </head>
@@ -231,6 +237,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
   </div>
   <button class="bigbtn panel" id="btnResearch" title="Research (U)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg><span>Research</span><i class="dot hidden"></i></button>
   <button class="iconbtn panel" id="btnLedger" title="Ledger (L)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+  <button class="iconbtn panel" id="btnProb" title="Problems"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg><i class="cnt hidden">0</i></button>
   <button class="iconbtn panel" id="btnStats" title="Statistics (T)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>
   <button class="iconbtn panel" id="btnMenu" title="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
@@ -255,6 +262,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 <aside id="insp" class="panel hidden"></aside>
 <div id="mini" class="panel"><canvas id="minicv" width="192" height="128"></canvas></div>
 <div id="contracts" class="panel hidden"></div>
+<div id="probs" class="panel hidden"></div>
 <div id="toasts"></div>
 <div id="tip" class="hidden"></div>
 <div id="modal" class="hidden"></div>
@@ -266,6 +274,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 <script src="render.js"></script>
 <script src="ui.js"></script>
 <script src="stats.js"></script>
+<script src="qol.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

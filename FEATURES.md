@@ -264,15 +264,15 @@ After chapter 10 (and in free play), towns level past 4 with growing wants, and 
 
 ### Quality of life
 
-## 40. Supply overlay `[ ]`
+## ~~40. Supply overlay~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 A map mode (hotkey `O`) that colours each town by how well each of its wants is supplied, with a small bar per good.
 
-## 41. Route view `[ ]`
+## ~~41. Route view~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 Selecting a truck, train or line highlights its path on the map.
 
-## 42. Problems list `[ ]`
+## ~~42. Problems list~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 A panel (and a badge) listing idle trucks, full warehouses, starved workshops, stations waiting for goods, depleted mines. Click to jump there.
 
@@ -280,7 +280,7 @@ A panel (and a badge) listing idle trucks, full warehouses, starved workshops, s
 
 Store a small minimap snapshot each day; at chapter end, offer to replay the chapter.
 
-## 44. Photo mode `[ ]`
+## ~~44. Photo mode~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 Hide the UI (hotkey `P`) and allow free zoom for screenshots.
 
