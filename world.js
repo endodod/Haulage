@@ -180,6 +180,9 @@ function makeTerrain() {
         r = lerp(r, 92, k); gg = lerp(gg, 170, k); b = lerp(b, 200, k);
         const rip = Math.sin(px * .5 + Math.sin(py * .22) * 2) * Math.sin(py * .55);
         if (rip > .82) { r += 40; gg += 30; b += 25; }
+        // 45.A5: small fish shadows in the shoal
+        const fx = Math.floor(px / 9), fy = Math.floor(py / 9);
+        if (hash2(fx + 31, fy + 7) < .16) { const dx = px - fx * 9 - 4.5, dy = py - fy * 9 - 4.5; if (dx * dx / 10 + dy * dy / 2.2 < 1) { r -= 28; gg -= 22; b -= 16; } }
       }
       const fo = smooth(.43, .5, L);
       r = lerp(r, 232, fo * .85); gg = lerp(gg, 246, fo * .85); b = lerp(b, 244, fo * .85);
@@ -190,6 +193,8 @@ function makeTerrain() {
       if (U > .01) { r = lerp(r, 214 + gn * 14, U); gg = lerp(gg, 228 + gn * 10, U); b = lerp(b, 206 + gn * 12, U); if (U > .5 && hash2(px >> 1, py >> 1) < .03) { r = 250; gg = 252; b = 252; } }
       const H = S(hillV, uu, vv), hv = smooth(.45, .6, H) * .55;
       r = lerp(r, 176, hv); gg = lerp(gg, 208, hv); b = lerp(b, 134 + U * 50, hv);
+      // 45.A7: hill slopes lit from the north-west, shaded on the far side, so height reads at a glance
+      if (H > .3 && H < .98) { const hs = clamp((S(hillV, uu - .5, vv - .5) - S(hillV, uu + .5, vv + .5)) * 1.2, -1, 1), m = 1 + hs * .035 * smooth(.3, .6, H); r *= m; gg *= m; b *= m; }
       if (Math.abs(H - .52) < .018) { r *= .97; gg *= .975; b *= .965; }
       const M = S(mtnV, uu, vv);
       if (M > .35) {
@@ -210,7 +215,7 @@ function makeTerrain() {
         const k = smooth(.5, .58, F), h = hash2(px >> 1, py >> 1);
         let cr, cg, cb;
         if (dt === 1) { const s = Math.sin((px + py) * .6) > 0; cr = s ? 236 : 245; cg = s ? 199 : 216; cb = s ? 92 : 128; }
-        else if (dt === 2) { cr = 216; cg = 158; cb = 112; if (h < .1) { cr = 192; cg = 128; cb = 88; } }
+        else if (dt === 2) { cr = 216; cg = 158; cb = 112; if (h < .1) { cr = 192; cg = 128; cb = 88; } if (Math.abs(Math.sin(px * .31 + Math.sin(py * .17) * 2.2) * Math.sin(py * .29 + Math.sin(px * .13) * 2)) < .05) { cr = 176; cg = 112; cb = 76; } }
         else if (dt === 3) { cr = 158; cg = 196; cb = 118; }
         else if (dt === 4) { cr = 210; cg = 234; cb = 160; if (h < .025) { cr = 255; cg = 250; cb = 240; } else if (h < .04) { cr = 245; cg = 170; cb = 196; } }
         else if (dt === 6) { const row = (py % 8) < 3, dot = (px % 6) < 3; cr = 192; cg = 208; cb = 130; if (row && dot) { cr = 150; cg = 104; cb = 176; } }
@@ -231,6 +236,12 @@ function makeTerrain() {
       }
       const sand = 1 - smooth(.5, .58, L);
       r = lerp(r, 240, sand); gg = lerp(gg, 226, sand); b = lerp(b, 182, sand);
+      // 45.A6: tufts and the odd flower on open grass
+      if (!(dt && F > .5) && M < .3 && C < .3 && sand < .05 && U < .5 && hv < .3) {
+        const hh = hash2(Math.floor(px / 2) + 913, Math.floor(py / 2) + 71);
+        if (hh < .006) { const fc = hash2(Math.floor(px / 2), Math.floor(py / 2)); if (fc < .4) { r = 255; gg = 252; b = 240; } else if (fc < .7) { r = 250; gg = 214; b = 90; } else { r = 240; gg = 160; b = 190; } }
+        else if (hh < .04) { r *= .9; gg *= .95; b *= .86; }
+      }
     }
     OUT[0] = r; OUT[1] = gg; OUT[2] = b;
     return OUT;
@@ -337,7 +348,28 @@ function makeTerrain() {
     }
   }
   const done = () => lv.every(L => L.chunks.every(c => c));
-  return { low, draw, paint, idle, done, cols, rows, chunks, levels: lv };
+  // 45.A2: a white band just off the painted coast, built a few rows per call (true when finished)
+  const SHORE_RES = 4, shore = { c: null, img: null, row: 0, done: false };
+  function shoreStep(budget) {
+    if (shore.done) return true;
+    if (!shore.c) { shore.c = document.createElement('canvas'); shore.c.width = MW * SHORE_RES; shore.c.height = MH * SHORE_RES; shore.img = shore.c.getContext('2d').createImageData(shore.c.width, shore.c.height); }
+    const until = performance.now() + budget, w = shore.c.width, D = shore.img.data;
+    while (shore.row < shore.c.height) {
+      const py = shore.row++, v = (py + .5) / SHORE_RES;
+      for (let px = 0; px < w; px++) {
+        const tx = (px / SHORE_RES) | 0, ty = (py / SHORE_RES) | 0;
+        // only near water tiles that touch land
+        if (W.ter[idx(tx, ty)] !== WATER && !(inb(tx - 1, ty) && W.ter[idx(tx - 1, ty)] === WATER) && !(inb(tx + 1, ty) && W.ter[idx(tx + 1, ty)] === WATER) && !(inb(tx, ty - 1) && W.ter[idx(tx, ty - 1)] === WATER) && !(inb(tx, ty + 1) && W.ter[idx(tx, ty + 1)] === WATER)) continue;
+        const u = (px + .5) / SHORE_RES, uu = u + (N3(u * .8, v * .8) - .5) * .6, vv = v + (N3(u * .8 + 40, v * .8 + 40) - .5) * .6;
+        const L = S(landV, uu, vv), a = smooth(.3, .4, L) * (1 - smooth(.42, .47, L));
+        if (a > 0) { const o = (py * w + px) * 4; D[o] = D[o + 1] = D[o + 2] = 255; D[o + 3] = a * 255; }
+      }
+      if ((py & 3) === 3 && performance.now() > until) return false;
+    }
+    shore.c.getContext('2d').putImageData(shore.img, 0, 0); shore.img = null; shore.done = true;
+    return true;
+  }
+  return { low, draw, paint, idle, done, cols, rows, chunks, levels: lv, shoreStep, shore, SHORE_RES };
 }
 
 // soft land mask (for winter snow) and region lock overlay

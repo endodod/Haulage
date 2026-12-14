@@ -1007,7 +1007,7 @@ function drawMask(g, m) {
 // to its chunk gets covered or freed, the overlays change, or the season turns to winter.
 const COMP_Z = .6, COMP_MAX_PX = 16e6; // soft cap: images used this frame are never evicted
 const comps = new Map(); // `${k}:${level}` -> { c, sig, src, px }
-let compPx = 0, treesByChunk = null, compOn = false, compSnow = 0, compFrame = 0;
+let compPx = 0, treesByChunk = null, compOn = false, compSnow = 0, compFrame = 0, compSeason = 0;
 function treeBlocked(tr) { return S.occ[tr.i] || S.road[tr.i] || S.rail[tr.i]; }
 function chunkTrees(k) {
   if (!treesByChunk) {
@@ -1024,10 +1024,12 @@ function chunkTrees(k) {
   }
   return out;
 }
+// 45.H4: at any zoom, a full autumn/spring tint and full snow are baked in too, so those seasons
+// cost no screen-sized overlay; the tint is applied per pixel, so it follows the painted coast
 function compositeChunk(k, l, img) {
-  if (!compOn) return img;
-  const key = k + ':' + l, trees = chunkTrees(k);
-  let sig = (lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0)) * 6 + compSnow + (treeAutumn ? 3 : 0);
+  if (!compOn && !compSeason && compSnow !== 2) return img;
+  const key = k + ':' + l + (compOn ? 't' : ''), trees = compOn ? chunkTrees(k) : [];
+  let sig = ((compOn ? lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0) : 0) * 6 + compSnow + (treeAutumn ? 3 : 0)) * 3 + compSeason;
   for (const tr of trees) if (treeBlocked(tr)) sig = (sig * 31 + tr.i) | 0;
   let e = comps.get(key);
   if (e && e.sig === sig && e.src === img) { e.f = compFrame; comps.delete(key); comps.set(key, e); return e.c; } // keep in LRU order
@@ -1038,10 +1040,11 @@ function compositeChunk(k, l, img) {
   c.width = img.width; c.height = img.height;
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0);
+  if (compSeason) tintPixels(g, c.width, c.height, compSeason === 1 ? [236, 168, 72, .24] : [150, 222, 110, .2]);
   g.imageSmoothingEnabled = true;
   // snow goes under the trees, as it does when drawn live
   if (compSnow === 2) { if (!snowMask) snowMask = makeSnowMask(); g.drawImage(snowMask, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res); }
-  for (const m of [lockMask, typeof fogMask !== 'undefined' ? fogMask : null]) if (m) g.drawImage(m, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res);
+  if (compOn) for (const m of [lockMask, typeof fogMask !== 'undefined' ? fogMask : null]) if (m) g.drawImage(m, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res);
   g.setTransform(res / TS, 0, 0, res / TS, -x0 * res, -y0 * res);
   for (const tr of trees) if (!treeBlocked(tr)) drawTree(g, tr, compSnow > 0 || (tr.pine && tr.snowy));
   e = { c, sig, src: img, px: c.width * c.height, f: compFrame }; comps.delete(key); comps.set(key, e); compPx += e.px;
@@ -1070,7 +1073,7 @@ function drawOverlays(g) {
   drawSeasonTint(g);
   if (!compOn) drawMask(g, lockMask);
   const w = winterAmt();
-  if (w > 0 && !(compOn && compSnow === 2)) {
+  if (w > 0 && compSnow !== 2) {
     if (!snowMask) snowMask = makeSnowMask();
     g.globalAlpha = w; drawMask(g, snowMask); g.globalAlpha = 1;
   }
@@ -1080,8 +1083,20 @@ let treeAutumn = false, autumnMask = null, springMask = null;
 function seasonPh() { const sd = DAY * SEASON_DAYS; return (S.t % (sd * 4)) / sd; }
 function autumnAmt() { const ph = seasonPh(); return smooth(1.8, 2.1, ph) * (1 - smooth(2.8, 3, ph)); }
 function springAmt() { const ph = seasonPh(); return smooth(0, .15, ph) * (1 - smooth(.55, .9, ph)); }
+// blend a tint into the grassy pixels of an image (not water, rock, snow or sand)
+function tintPixels(g, w, h, [tr, tg, tb, k]) {
+  const im = g.getImageData(0, 0, w, h), D = im.data;
+  for (let o = 0; o < D.length; o += 4) {
+    const r = D[o], gg = D[o + 1], b = D[o + 2];
+    if (gg - b < 30 || b > r + 20) continue;
+    const kk = k * Math.min(1, (gg - b - 30) / 25);
+    D[o] = r + (tr - r) * kk; D[o + 1] = gg + (tg - gg) * kk; D[o + 2] = b + (tb - b) * kk;
+  }
+  g.putImageData(im, 0, 0);
+}
 function drawSeasonTint(g) {
-  const a = autumnAmt(), s = springAmt();
+  let a = autumnAmt(), s = springAmt();
+  if (a > .99) a = 0; if (s > .99) s = 0; // fully in season: baked into the terrain composites
   // skip tiles next to water: the painted coast is wavy, the 1 px per tile mask isn't
   const wet = i => W.ter[i] === WATER, x = i => i % MW;
   const land = (r, gg, b, al) => i => wet(i) || W.ter[i] === MTN || (x(i) > 0 && wet(i - 1)) || (x(i) < MW - 1 && wet(i + 1)) || (i >= MW && wet(i - MW)) || (i < MW * (MH - 1) && wet(i + MW)) ? [r, gg, b, 0] : [r, gg, b, al];
@@ -1111,7 +1126,20 @@ function drawStorm(t) {
   ctx.strokeStyle = 'rgba(220,235,250,.45)'; ctx.lineWidth = 1.2; ctx.beginPath();
   for (const r of rain) { const x = ((r.x * VW - t * 90 * r.s) % VW + VW) % VW, y = (r.y * VH + t * 420 * r.s) % VH; ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 12); }
   ctx.stroke();
+  // 45.D4: lightning every few seconds, a double flash with a bolt
+  if (!bolt.next || t > bolt.next + 5) bolt.next = t + 2 + Math.random() * 3;
+  if (t >= bolt.next) {
+    bolt.at = t; bolt.next = t + 4 + Math.random() * 6; bolt.pts = [];
+    let x = VW * (.15 + Math.random() * .7), y = 0; while (y < VH * .55) { bolt.pts.push([x, y]); x += (Math.random() - .5) * 60; y += 20 + Math.random() * 35; }
+  }
+  const u = t - bolt.at;
+  if (u >= 0 && u < .45) {
+    const a = u < .08 ? 1 : u < .14 ? .3 : u < .22 ? .8 : 1 - smooth(.22, .45, u);
+    ctx.fillStyle = `rgba(235,240,255,${.35 * a})`; ctx.fillRect(0, 0, VW, VH);
+    if (u < .22) { ctx.strokeStyle = `rgba(255,255,255,${.9 * a})`; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath(); bolt.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+  }
 }
+const bolt = { next: 0, at: -9, pts: [] };
 // ---------------- landmarks ----------------
 function drawLandmark(g, b, t) {
   const L = lmDef(b), id = TOWNS[b.town].id, x0 = (b.x + 2) * TS + 6, y0 = (b.y - 1) * TS + 6, pal = TOWNS[b.town].pal;
@@ -1315,6 +1343,79 @@ function drawCloudShadows(g, t, tx0, ty0, tx1, ty1) {
   }
   g.globalAlpha = 1;
 }
+// ---------------- shore foam (45.A2), building shadows (45.A4), mist (45.D3), leaves (45.D5), vignette (45.D6) ----------------
+function drawShoreFoam(g, t) {
+  if (cam.z < .4 || !TERRAIN.shoreStep) return;
+  if (!TERRAIN.shoreStep(2)) return;
+  const R = TERRAIN.SHORE_RES, sx = Math.max(0, VIS.tx0), sy = Math.max(0, VIS.ty0), ex = Math.min(MW, VIS.tx1), ey = Math.min(MH, VIS.ty1);
+  if (ex <= sx || ey <= sy) return;
+  // two copies breathing out of step, so the foam seems to lap against the shore
+  g.imageSmoothingEnabled = true;
+  for (let k = 0; k < 2; k++) {
+    g.globalAlpha = (.18 + .16 * Math.sin(t * 1.1 + k * Math.PI)) * smooth(.4, .55, cam.z);
+    const o = k ? Math.sin(t * 1.1) * 1.5 : 0;
+    g.drawImage(TERRAIN.shore.c, sx * R, sy * R, (ex - sx) * R, (ey - sy) * R, sx * TS - o, sy * TS - o, (ex - sx) * TS + 2 * o, (ey - sy) * TS + 2 * o);
+  }
+  g.globalAlpha = 1;
+}
+let bldShadow = null;
+function drawBuildingShadows(g, vis) {
+  if (!bldShadow) {
+    bldShadow = document.createElement('canvas'); bldShadow.width = bldShadow.height = 128;
+    const sg = bldShadow.getContext('2d');
+    sg.shadowColor = 'rgba(60,45,25,.42)'; sg.shadowBlur = 16; sg.shadowOffsetX = 1000;
+    sg.fillStyle = '#000'; rr(sg, 24 - 1000, 24, 80, 80, 18); sg.fill();
+  }
+  for (const b of S.bld) {
+    if (b.kind === 'town' || b.kind === 'park' || !vis(b.x, b.y, b.w, b.h)) continue;
+    const x0 = b.x * TS, y0 = b.y * TS, W0 = b.w * TS, H0 = b.h * TS;
+    g.drawImage(bldShadow, x0 - W0 * .25 + 3, y0 - H0 * .25 + 5, W0 * 1.5, H0 * 1.5);
+  }
+}
+// morning mist: soft white banks over water and low land just after dawn
+let mists = null, mistImg = null;
+function mistAmt() { if (typeof dayPhase !== 'function') return 0; const p = dayPhase(); return p < .5 ? 1 - smooth(.03, .2, p) : smooth(.96, 1, p); }
+function drawMist(g, t, tx0, ty0, tx1, ty1) {
+  const m = mistAmt() * (1 - (typeof nightAmt === 'function' ? nightAmt() * .6 : 0)); if (m <= .01) return;
+  if (!mistImg) {
+    mistImg = document.createElement('canvas'); mistImg.width = 256; mistImg.height = 128;
+    const mg = mistImg.getContext('2d');
+    for (const [x, y, r] of [[70, 64, 46], [128, 56, 56], [186, 66, 44], [110, 78, 40], [156, 80, 36]]) { const gr = mg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(250,250,252,.8)'); gr.addColorStop(1, 'rgba(250,250,252,0)'); mg.fillStyle = gr; mg.beginPath(); mg.arc(x, y, r, 0, 7); mg.fill(); }
+    mists = []; const r = rng(311);
+    for (let k = 0; k < 400 && mists.length < 110; k++) { const x = (r() * MW) | 0, y = (r() * MH) | 0; if (W.ter[idx(x, y)] === WATER || W.ter[idx(x, y)] === MTN || r() < .3) continue; mists.push({ x: x * TS, y: y * TS, s: 5 + r() * 6, v: 3 + r() * 4, p: r() * 6 }); }
+  }
+  const X0 = tx0 * TS, Y0 = ty0 * TS, X1 = tx1 * TS, Y1 = ty1 * TS;
+  for (const q of mists) {
+    const w = q.s * TS, h = w / 2, x = q.x + Math.sin(t * .03 + q.p) * 3 * TS, y = q.y + Math.cos(t * .02 + q.p) * TS * .5;
+    if (x + w < X0 || x - w > X1 || y + h < Y0 || y - h > Y1) continue;
+    g.globalAlpha = Math.min(1, .9 * m * (.75 + .25 * Math.sin(t * .3 + q.p))); g.drawImage(mistImg, x - w / 2, y - h / 2, w, h);
+  }
+  g.globalAlpha = 1;
+}
+// falling leaves in autumn, petals in spring (screen space, like the snowfall)
+let leaves = null;
+function drawLeaves(t) {
+  const a = autumnAmt(), s = springAmt(), amt = Math.max(a, s) * smooth(.25, .4, cam.z); if (amt <= .01) return;
+  if (!leaves) { leaves = []; for (let k = 0; k < 40; k++) leaves.push({ x: Math.random(), y: Math.random(), s: .5 + Math.random() * .7, p: Math.random() * 6, c: k % 4 }); }
+  const cols = a > s ? ['#d9893e', '#c9663c', '#e2ad48', '#b8573a'] : ['#f7c6d6', '#fff4f7', '#f2a9c2', '#fde3ec'];
+  ctx.globalAlpha = .85 * amt;
+  for (const l of leaves) {
+    const x = ((l.x * VW + Math.sin(t * .9 + l.p) * 30 + t * 14 * l.s) % VW + VW) % VW, y = (l.y * VH + t * 24 * l.s) % VH;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.7 + l.p) * 1.2 + l.p); ctx.scale(1, .4 + .6 * Math.abs(Math.cos(t * 2 + l.p)));
+    ctx.fillStyle = cols[l.c]; ctx.beginPath(); ctx.ellipse(0, 0, 4 * l.s + 1.5, 2.2 * l.s + 1, 0, 0, 7); ctx.fill(); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+let vign = null;
+function drawVignette() {
+  if (!vign || vign.w !== VW || vign.h !== VH) {
+    const c = document.createElement('canvas'); c.width = Math.max(1, VW >> 1); c.height = Math.max(1, VH >> 1);
+    const vg = c.getContext('2d'), gr = vg.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * .42, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) * .55);
+    gr.addColorStop(0, 'rgba(50,38,25,0)'); gr.addColorStop(1, 'rgba(50,38,25,.2)'); vg.fillStyle = gr; vg.fillRect(0, 0, c.width, c.height);
+    vign = { c, w: VW, h: VH };
+  }
+  ctx.drawImage(vign.c, 0, 0, VW, VH);
+}
 // debug readout (F3): frame rate, time spent in render(), zoom
 const PERF = { on: false, fps: 60, ms: 0 };
 window.addEventListener('keydown', e => { if (e.key === 'F3') { PERF.on = !PERF.on; e.preventDefault(); } });
@@ -1340,13 +1441,14 @@ function render(t, rdt) {
   VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
-  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; }
+  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; compSeason = autumnAmt() > .99 ? 1 : springAmt() > .99 ? 2 : 0; }
   TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
   drawFog(ctx);
   drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1);
+  drawShoreFoam(ctx, t);
   drawSeaRoutes(ctx, t);
   drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
@@ -1354,6 +1456,7 @@ function render(t, rdt) {
   drawRoads(ctx);
   drawBelts(ctx, t);
   watchBuildings(t);
+  drawBuildingShadows(ctx, vis);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
@@ -1372,6 +1475,7 @@ function render(t, rdt) {
   if (UIS.overlay === 'supply') drawSupplyWorld(ctx);
   drawRoutes(ctx, t);
   drawCloudShadows(ctx, t, tx0, ty0, tx1, ty1);
+  drawMist(ctx, t, tx0, ty0, tx1, ty1);
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable' && linkVis(L)) drawCable(ctx, L, t);
@@ -1385,7 +1489,9 @@ function render(t, rdt) {
     if (st.icon) drawBadge(b, st, t);
   }
   drawSnowfall(t);
+  drawLeaves(t);
   drawStorm(t);
+  drawVignette();
   drawTownLabels();
   if (UIS.overlay === 'supply') drawSupplyScreen();
   drawRegionLabels();
