@@ -977,6 +977,25 @@ function drawStorm(t) {
   ctx.stroke();
 }
 // ---------------- landmarks ----------------
+// the second landmark: a tall tower beside the first, scaffolded while it's being built
+function drawLandmark2(g, b, t) {
+  if (!b.lm || b.lm.stage !== 2) return;
+  const L = LANDMARKS2[TOWNS[b.town].id], x0 = (b.x + 2) * TS + 38, y0 = (b.y - 1) * TS - 6, pal = TOWNS[b.town].pal;
+  g.fillStyle = 'rgba(70,55,35,.2)'; g.beginPath(); g.ellipse(x0 + 8, y0 + 56, 11, 4, 0, 0, 7); g.fill();
+  if (b.lm.st !== 2) {
+    const need = Object.values(L.goods).reduce((a, c) => a + c, 0), got = Object.values(b.lm.got).reduce((a, c) => a + c, 0), u = clamp(got / need, 0, 1);
+    g.fillStyle = '#e4d6bd'; rr(g, x0, y0 + 54 - 48 * u, 16, 48 * u + 2, 3); g.fill();
+    g.strokeStyle = '#a07a52'; g.lineWidth = 1.2;
+    for (let k = 0; k <= 1; k++) { g.beginPath(); g.moveTo(x0 + k * 16, y0 + 56); g.lineTo(x0 + k * 16, y0 + 4); g.stroke(); }
+    for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x0 - 2, y0 + 54 - k * 12); g.lineTo(x0 + 18, y0 + 54 - k * 12); g.stroke(); }
+    return;
+  }
+  block(g, x0, y0 + 18, 16, 38, 10, shade(pal[0], -.15), '#fbf3e4');
+  g.fillStyle = '#e9c45a'; g.beginPath(); g.moveTo(x0 - 1, y0 + 20); g.lineTo(x0 + 8, y0 - 2); g.lineTo(x0 + 17, y0 + 20); g.closePath(); g.fill();
+  circ(g, x0 + 8, y0 + 30, 4, '#fff'); g.strokeStyle = '#7a6656'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 8, y0 + 30); g.lineTo(x0 + 8 + Math.cos(t) * 3, y0 + 30 + Math.sin(t) * 3); g.stroke();
+  g.fillStyle = '#7a6656'; g.fillRect(x0 + 7.5, y0 - 12, 1.2, 11);
+  g.fillStyle = pal[1]; g.beginPath(); g.moveTo(x0 + 8.7, y0 - 12); g.lineTo(x0 + 16 + Math.sin(t * 3) * 1.2, y0 - 9.5); g.lineTo(x0 + 8.7, y0 - 7); g.fill();
+}
 function drawLandmark(g, b, t) {
   const L = lmDef(b), id = TOWNS[b.town].id, x0 = (b.x + 2) * TS + 6, y0 = (b.y - 1) * TS + 6, pal = TOWNS[b.town].pal;
   g.fillStyle = 'rgba(70,55,35,.2)'; g.beginPath(); g.ellipse(x0 + 14, y0 + 44, 18, 6, 0, 0, 7); g.fill();
@@ -1220,7 +1239,7 @@ function render(t, rdt) {
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
-  for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) drawLandmark(ctx, b, t);
+  for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
   const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
   if (cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);

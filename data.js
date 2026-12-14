@@ -270,6 +270,35 @@ const LANDMARKS = {
   kingsport: { name: 'Royal Palace', cost: 20000, lvl: 4, goods: { bricks: 50, glass: 40, furniture: 30, tools: 30, stonework: 30 }, desc: 'The grandest building in the realm.' },
 };
 const LM_PRICE = 1.2, LM_GROWTH = 1.25, LM_REP = 10;
+// second landmarks: bigger projects for level 4 towns (Kingsport: level 5), built from the new goods
+const LANDMARKS2 = {
+  millbrook: { name: 'Grain Exchange', cost: 9000, lvl: 4, goods: { bricks: 40, stonework: 20, clocks: 10 }, desc: 'Where the whole valley’s harvest is bought and sold, under a great clock.' },
+  ashford: { name: 'Guild Hall', cost: 9000, lvl: 4, goods: { stonework: 25, furniture: 20, books: 10 }, desc: 'The craft guilds of Ashford finally get a home.' },
+  woolhaven: { name: 'Wool Exchange', cost: 11000, lvl: 4, goods: { finecloth: 20, stonework: 20, clocks: 10 }, desc: 'The finest cloth in the realm changes hands here.' },
+  saltmere: { name: 'Shipyard', cost: 12000, lvl: 4, goods: { planks: 40, rope: 40, tar: 20 }, desc: 'Saltmere builds its own ferries now.' },
+  frostholm: { name: 'Ice Palace', cost: 12000, lvl: 4, goods: { ice: 60, lanterns: 20, stonework: 20 }, desc: 'Glittering all winter, lit from within.' },
+  vinerest: { name: 'Wine Cellars', cost: 12000, lvl: 4, goods: { stonework: 30, candles: 20, rope: 15 }, desc: 'Cool vaults under the vineyards.' },
+  fernwick: { name: 'Cider Hall', cost: 10000, lvl: 4, goods: { cider: 30, stonework: 20, rope: 20 }, desc: 'The Lakelands’ autumn feast has a roof at last.' },
+  stonebridge: { name: 'Cathedral', cost: 15000, lvl: 4, goods: { stonework: 60, glass: 30, candles: 20 }, desc: 'Every mason in the hills worked on it.' },
+  honeyford: { name: 'Royal Apiary', cost: 12000, lvl: 4, goods: { honey: 30, candles: 30, finecloth: 20 }, desc: 'Gardens and hives fit for a queen.' },
+  silverdale: { name: 'Silver Library', cost: 14000, lvl: 4, goods: { books: 30, jewellery: 10, stonework: 20 }, desc: 'Silver-bound books under the clearest skies.' },
+  kingsport: { name: 'Grand Harbour', cost: 25000, lvl: 5, goods: { stonework: 40, rope: 50, clocks: 20, jewellery: 20 }, desc: 'The greatest port in the realm, with a clock tower over the quay.' },
+};
+const LM2_PRICE = 1.1, LM2_REP = 15;
+// mayor letters: one at the chapter start of each town's region, one per landmark built
+const MAYORS = {
+  millbrook: { by: 'Mayor Hilda Brook', ch: 'Our bakers stand idle and our ovens are cold. If your trucks can bring us wheat and bread, Millbrook will remember it.', lm: 'The sails of the Great Windmill turn at last. Children run under them all day. Thank you.', lm2: 'The Grain Exchange rings its clock every hour. Farmers come from three valleys to trade.' },
+  ashford: { by: 'Mayor Tobias Fenn', ch: 'Ashford is small, but we build well. Planks first, please.', lm: 'Market day under a roof! No more soggy cabbages.', lm2: 'The guilds have a hall of their own now. They argue less. Mostly.' },
+  woolhaven: { by: 'Mayor Agnes Moorcroft', ch: 'The ridge has kept us apart from the valley for too long. Woolhaven needs bread, bricks and above all tools. We hear you have trains?', lm: 'Eastmoor finally knows what time it is. We are rarely late any more.', lm2: 'Merchants from Kingsport come to the Wool Exchange for our finest cloth.' },
+  fernwick: { by: 'Mayor Elsbeth Reed', ch: 'The lakes are lovely and they are in the way. Barges, you say? Fernwick would love pots and planks.', lm: 'The water mill turns all year. We grind flour for the whole Lakelands.', lm2: 'Cider Hall was full on its very first night. Come and have a cup.' },
+  saltmere: { by: 'Mayor Captain Ned Salt', ch: 'Nothing crosses the strait without a proper harbour. Saltmere eats fish and bread, and dreams of glass windows.', lm: 'The lighthouse shines over the strait. Not one ferry lost since.', lm2: 'The shipyard launched its first ferry today. She smells of fresh tar.' },
+  frostholm: { by: 'Mayor Ingrid Holt', ch: 'Up here, winter is no joke. Bring coal before the snow, or we will be burning the furniture.', lm: 'Hot water all winter long. The whole town lives in the bathhouse now.', lm2: 'The Ice Palace glitters every night. Even the wolves come to look.' },
+  stonebridge: { by: 'Mayor Bertram Mason', ch: 'Stonebridge builds things. To build things we need bricks, tools and iron. Lots of them.', lm: 'Seven arches over the gully. Our grandchildren will cross them.', lm2: 'The cathedral bells ring over the hills. Every mason wept a little.' },
+  honeyford: { by: 'Mayor Posy Bramble', ch: 'Welcome to the heath! Our summer fair needs cloth and cheese, and our bees need nothing at all.', lm: 'The Flower Hall is full of flowers and fiddlers. Do come to the fair.', lm2: 'The Royal Apiary hums. The queen sent a letter. The bees did not.' },
+  silverdale: { by: 'Mayor Oskar Vane', ch: 'Across the gorge we are cold, high and forgotten. Coal, please, and something to read.', lm: 'Through the new observatory we can see the lights of Kingsport.', lm2: 'The Silver Library holds every book in the realm, and a few from beyond.' },
+  vinerest: { by: 'Mayor Lucia Vine', ch: 'Our island makes the best wine in the realm, if only someone would come and fetch it.', lm: 'The bell tower rings in every harvest. The grapes seem to like it.', lm2: 'The new cellars keep our wine cool for years. It only gets better.' },
+  kingsport: { by: 'Her Majesty’s Steward', ch: 'The capital has heard of your company. Kingsport wants everything, and it wants it now.', lm: 'The Royal Palace is complete. The crown thanks you for your service.', lm2: 'The Grand Harbour is the wonder of the realm. Ships come from beyond the sea.' },
+};
 
 // ---------- regions & chapters ----------
 // Region ids follow the chapter order; `ch` is the chapter a region opens in (0 = never, for

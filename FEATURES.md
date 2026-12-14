@@ -259,19 +259,19 @@ A soft night tint each day (render only), lights in towns. At night trucks drive
 
 Bramble & Sons (free play rival, `S.rival`) builds visible depots near towns and takes a share of a town's demand. Out-deliver them for a week to push them out.
 
-## 35. Challenge scenarios `[ ]`
+## ~~35. Challenge scenarios~~ `[x]` `CHALLENGES` in `extras.js`, buttons on the welcome screen: Endless Winter (`S.winter`), Short Roads (150 road tiles, `S.roadCap`; "no roads at all" would leave trucks nothing to drive on), Feed the Capital, $500 Start. A challenge is a campaign game with `S.chal`; `chapDef()` gives its goals; out of time = game over.
 
 Short one-off games on the same map from the welcome screen: "Winter only", "No roads (rail and barges only)", "Feed Kingsport in 30 days", "$500 start". Data-driven list like `CHAPTERS`.
 
-## 36. Achievements `[ ]`
+## ~~36. Achievements~~ `[x]` 17 achievements in `extras.js`, kept in `localStorage` (`little-haulage-achievements`), toast on unlock, list on the welcome screen.
 
 About 15 achievements (no spoilage in a chapter, every landmark, 100 trucks, …) stored outside the save (`localStorage`), shown on the welcome screen. Most counters already exist in `S.stats`.
 
-## 37. Mayor letters `[ ]`
+## ~~37. Mayor letters~~ `[x]` `MAYORS` in `data.js`: a letter in each chapter intro (and on the welcome screen), and a thank-you toast for each finished landmark.
 
 A short note from a town's mayor at each chapter start and when a landmark is built. Text in `data.js`, shown in the chapter intro.
 
-## 38. Second landmarks `[ ]`
+## ~~38. Second landmarks~~ `[x]` `LANDMARKS2` in `data.js`, one per town at level 4 (Kingsport 5), built from stonework, rope, tar, clocks, books, jewellery and other new goods. +10% prices and +15 reputation; drawn as a tower beside the first landmark. Stored as `b.lm.stage = 2`.
 
 A second, bigger landmark per town at level 4 using the new goods (rope, clocks, books). Depends on: 25.
 
@@ -293,7 +293,7 @@ Selecting a truck, train or line highlights its path on the map.
 
 A panel (and a badge) listing idle trucks, full warehouses, starved workshops, stations waiting for goods, depleted mines. Click to jump there.
 
-## 43. Timelapse `[ ]`
+## ~~43. Timelapse~~ `[x]` A 192 × 128 minimap frame each day (last 60 per chapter); the chapter-end screen has a Replay button. Frames are kept in memory only, so a reload loses them.
 
 Store a small minimap snapshot each day; at chapter end, offer to replay the chapter.
 
@@ -408,6 +408,9 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
 - Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
+- Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).
+- Idea: a per-challenge best time on the welcome screen, next to the achievements.
+- Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned
