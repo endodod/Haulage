@@ -40,6 +40,7 @@ function hazardStart(e) {
   if (e.type === 'rockfall') {
     e.until = FOREVER; S.road[e.i] = 0; roadsChanged(); checkTrucksAfterRoadChange();
   } else if (e.type === 'wildfire') e.spreadAt = S.t + DAY * .25;
+  if (typeof reliefStart === 'function') reliefStart(e); // point 63 (late.js)
 }
 function hazardText(e) {
   if (e.type === 'flood') return 'The Lakelands are flooded: river docks there stop for a day';

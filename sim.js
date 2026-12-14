@@ -165,7 +165,7 @@ function canPlace(kind, x, y, dir) {
   if (K.coastal === 2) {
     let n = 0;
     for (let yy = y - 1; yy <= y + K.h; yy++) for (let xx = x - 1; xx <= x + K.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER && (!K.river || W.river[idx(xx, yy)])) n++;
-    if (!res.reason && n < 3) res.reason = K.river ? 'River docks must be built right on a river or lake bank' : 'Harbours must be built right on the shore';
+    if (!res.reason && n < 3) res.reason = K.river ? 'River docks must be built right on a river or lake bank' : kind === 'lighthouse' ? 'Lighthouses must stand right on the shore' : 'Harbours must be built right on the shore';
   }
   if (K.dep) {
     res.n = inb(x, y) ? depCount(kind, x, y) : 0;
@@ -769,7 +769,7 @@ function deliver(b, g, n, tr) {
     }
     const sold = n - toLm;
     if (sold > 0 && wanted) add(b.stock, g, sold);
-    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * lmPrice(b) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n) * (typeof fashMult === 'function' ? fashMult(b, g) : 1));
+    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * lmPrice(b) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n) * (typeof fashMult === 'function' ? fashMult(b, g) : 1) * (typeof specMult === 'function' ? specMult(b, g) * exhMult(b) : 1));
     if (sold > 0) addSat(b, g, sold);
     if (pay > 0) { earn(pay); finSale(g, pay); }
     b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b) * (typeof fashGrow === 'function' ? fashGrow(b, g) : 1); b.served = 1; if (wanted) b.got[g] = 1;
@@ -777,6 +777,7 @@ function deliver(b, g, n, tr) {
     for (const c of S.contracts) if (c.town === tid && c.g === g && c.got < c.n) c.got = Math.min(c.n, c.got + n);
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
     if (HOOK.deliver) HOOK.deliver(b, g, n);
+    if (typeof exhDeliver === 'function') exhDeliver(b, g, n); // point 61 (late.js)
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
     while (b.lvl < townMaxLvl(b) && b.pts >= lvlPts(b.lvl)) {
@@ -1128,7 +1129,7 @@ function linkCap(L) {
 }
 function linkSpeed(L) {
   const t = L.type;
-  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5) * tarMult(L);
+  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5) * tarMult(L) * (typeof lhSpeed === 'function' ? lhSpeed(L) : 1);
 }
 // load at the stop the vehicle is at: first what stops ahead need, then goods nobody behind wants go to the end of the line
 function loadLink(L, P, here, room) {
@@ -1155,7 +1156,7 @@ function updateLink(L, dt) {
   if (v.at == null) v.at = v.end ? n - 1 : 0;
   if (v.state === 'wait') {
     v.timer -= dt; if (v.timer > 0) return;
-    if (L.type === 'sea' && eventOn('storm')) { v.timer = 1; return; }
+    if (L.type === 'sea' && eventOn('storm') && !(typeof lhNear === 'function' && lhNear(P[v.at]))) { v.timer = 1; return; }
     if (linkHalted(L)) { v.timer = 1; return; }
     if (L.loop) v.end = 0;
     else if (v.at + (v.end ? -1 : 1) < 0 || v.at + (v.end ? -1 : 1) >= n) v.end = 1 - v.end;
@@ -1362,6 +1363,7 @@ function buildingStatus(b) {
   if (b.kind === 'survey') return surveyStatus(b);
   if (b.kind === 'roadcrew') return crewStatus(b);
   if (b.kind === 'watch') return watchStatus(b);
+  if (b.kind === 'lighthouse') return lighthouseStatus(b);
   if (b.state === 'fire') return { t: 'bad', msg: 'On fire! Work stops until it burns out', icon: 'fire' };
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
@@ -1435,7 +1437,7 @@ const eventPrice = (tid, g) => festival(tid, g) ? 1.5 : 1;
 const caveIn = b => S.events.some(e => e.type === 'cavein' && e.x === b.x && e.y === b.y);
 function eventText(e) {
   if (e.type === 'festival') return `${townName(e.town)} holds a festival: it burns through ${GOODS[e.g].name.toLowerCase()} three times as fast and pays 50% more for it`;
-  if (e.type === 'storm') return 'A storm keeps every ferry in port';
+  if (e.type === 'storm') return 'A storm keeps ferries in port, except where a lighthouse guides them';
   if (e.type === 'harvest') return 'Bumper harvest: farms, sheep and vines work 50% faster';
   if (HZ[e.type]) return hazardText(e);
   const b = BY.get(S.occ[idx(e.x, e.y)]);
@@ -1561,12 +1563,12 @@ function contractTick() {
     if (c.got >= c.n) {
       S.contracts.splice(i, 1); earn(c.reward); S.stats.contractsDone++;
       HOOK.toast(`Contract done: <b>${c.n} ${GOODS[c.g].name}</b> for ${townName(c.town)} <span class="rw">+${fmt(c.reward)}</span>`, 'goal'); HOOK.sound('contract');
-      repChange(5, 'Contract fulfilled');
+      repChange(c.relief ? RELIEF_REP : 5, c.relief ? 'Relief delivered' : 'Contract fulfilled');
       if (c.chain) chainDone(c);
     } else if (S.t > c.due) {
       S.contracts.splice(i, 1); S.stats.contractsFailed++; S.chs.failed++;
       HOOK.sound('lost');
-      repChange(-7, `Contract for ${townName(c.town)} failed`);
+      repChange(c.relief ? -RELIEF_FAIL : -7, c.relief ? `Relief for ${townName(c.town)} came too late` : `Contract for ${townName(c.town)} failed`);
     } else if (S.rival && c.rvRate) {
       c.rv = Math.min(c.n, (c.rv || 0) + c.rvRate);
       if (c.rv >= c.n) {
@@ -1754,6 +1756,7 @@ const FREE_GOALS = [
   { t: 'Every town at its top level', h: 'Each town has its own top level — Kingsport goes all the way to 5.', p: () => S.bld.filter(b => b.kind === 'town' && !TOWNS[b.town].village && b.lvl >= TOWNS[b.town].wants.length).length, n: TOWNS.length },
   { t: `Build all ${TOWNS.length} landmarks`, h: 'Open a town that reached level 3 and start its landmark.', p: () => S.bld.filter(b => b.kind === 'town' && lmDone(b)).length, n: TOWNS.length },
   { t: 'Fulfil 25 contracts', h: 'Contracts pay well and build reputation.', p: () => S.stats.contractsDone, n: 25 },
+  { t: 'Hold the Grand Exhibition', h: 'Deliver 5 of each of 12 different goods to Kingsport.', p: () => S.exhDone ? 1 : 0, n: 1 },
 ];
 FREE_GOALS.forEach(G => { G.r = 2000; });
 // the chapter being played, or the challenge scenario (extras.js)
@@ -1876,7 +1879,7 @@ function serialize() {
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
-  worldSave(data); beltSave(data);
+  worldSave(data); beltSave(data); if (typeof lateSave === 'function') lateSave(data);
   return data;
 }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); return true; } catch (e) { return false; } }
@@ -1933,7 +1936,7 @@ function deserialize(data) {
         }
       }
     }
-    beltLoad(data, idmap);
+    beltLoad(data, idmap); if (typeof lateLoad === 'function') lateLoad(data);
     for (const b of S.bld) if (b.kind === 'town') growHouses(b);
     // offers/contracts keep their saved ids; make sure new ones can't collide with them
     for (const o of [...(S.offers || []), ...(S.contracts || [])]) S.nextId = Math.max(S.nextId, o.id + 1);

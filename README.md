@@ -46,6 +46,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), day an
 - **Landmarks.** Every town has one (the Great Windmill, Market Hall, Clock Tower, Great Bridge, Observatory, Royal Palace and more). Once a town is big enough, pay to start building, and your trucks deliver the materials. A finished landmark makes its town pay 20% more and grow 25% faster, and gives +10 reputation. At level 4 (Kingsport 5) each town has a second, bigger landmark built from late goods like stonework, clocks and books.
 - **Events.** Every few days something happens: a festival in a town (one good sells out three times as fast and pays 50% more), a storm that keeps ferries in port, a bumper harvest, or a cave-in at a mine or pit. Each region also has its own hazard: floods in the Lakelands, rockfalls in the Quarry Hills (clear them from the event list), wildfire on the heath, avalanches in the Silver Peaks, blizzards in the uplands and spring tides on the Crown Coast.
 - **More production chains.** Salt flats on the Harbour Coast feed a Salt Works; the Curing House turns fish and salt into salted fish that never spoils. Also Pottery (clay), Paper Mill (logs) and Lampworks (glass + iron → lanterns). Later: orchards and cider, ice houses (ice stops warehouse spoilage), stone and masonry, beehives with honey, wax and candles, silver and jewellery, water wells, mail between towns, waste and recycling, and three-input goods such as clocks, books, fine cloth and remedies. Every town has a level 4, and Kingsport a level 5.
+- **Late-game extras.** Each region has a specialty good (Valley bread, Eastmoor tools, … Crown Coast water) that pays 40% more in other regions while you make it at home (⭐). From chapter 9 Kingsport hosts a Grand Exhibition: 5 each of 12 different goods for $8,000 and higher prices. Lighthouses speed up ferries at nearby harbours and let them sail through storms. After a region hazard, its town asks for a relief load (🚑).
 - **Depletion and survey.** Mines and pits run dry (forests and fishing shoals regrow while you rest them); the panel shows what's left. Only the Valley starts surveyed: build a Survey Office to reveal land before you can build on its deposits.
 - **Free play.** From the menu, or after finishing the campaign: the whole map open, all research available and no deadlines. The goals are to bring every town to its top level, build all ten landmarks and fulfil 25 contracts. After that the game keeps going: towns grow past their top level (up to 12), each new level wanting one more luxury, and more village sites appear. You can play with a rival, **Bramble & Sons**: they grab contract offers you leave sitting, race you to deliver the ones you accept, and build their own depots near your towns. Out-deliver a rival depot for a week and it leaves.
 - **Challenges.** Short games from the welcome screen: Endless Winter, Short Roads, Feed the Capital and $500 Start. Your best time for each is kept.
@@ -114,6 +115,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), day an
 | `network.js` | Conveyor belts, pipelines, congestion and highways, train fuel, breakdowns, tolls, express goods |
 | `logistics.js` | Depot service areas, transfer hubs, fleet panel |
 | `finance.js` | Upkeep surcharge, loan interest tiers, quarterly report |
+| `late.js` | Regional specialties, Grand Exhibition, lighthouses, relief convoys |
 | `endless.js` | Endless free play: towns past their top level, more village sites |
 | `econ.js` | Economy and towns: price saturation, the Kingsport export market, loans, chained town requests, happiness, pollution and tree belts, workers, founding villages |
 | `chains.js` | Production chains: by-products (beehive wax), mail and waste from towns, ice for warehouses, spice and tea shipments at Kingsport |
@@ -145,6 +147,7 @@ node transport.js          # belts, multi-stop lines, pipelines, highways, fuel,
 node world-events.js       # region hazards, survey and fog of war, day and night, rival depots
 node loops-replays.js      # loop lines, timelapse frames, challenge best times
 node late-goals.js         # late-chapter goals: combined chains and multi-region links
+node late-content.js       # specialties, Grand Exhibition, lighthouses, relief convoys
 ```
 
 They need the `playwright` package and a Chromium browser available to it. Screenshots they write are git-ignored.

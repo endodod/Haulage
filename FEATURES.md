@@ -464,16 +464,16 @@ From chapter 7, trucks on roads more than 20 tiles from any town or Watch Post c
 ## Late-game content round 2 (points 60–63, 2026-12-14, transport thread)
 New content and late-game goals that reward linking regions together. Order = priority. Owner: `claude/project-thread-esbt24`.
 
-## 60. Regional specialties `[ ]`
+## ~~60. Regional specialties~~ `[x]` done in `late.js` (`SPECIALTY`, `specMult`, ⭐ in the town's wants and panel). "Made in its home region" means a building of yours there produces it (goods lose their origin in warehouses and on lines). Test `tools/playtest/late-content.js`. Balance (for 12): +40% on top of fashion and saturation.
 Each region has one specialty good it makes best (Valley bread, Eastmoor tools, Lakelands pottery, Harbour Coast salted fish, Frost Uplands cheese, Quarry Hills stonework, Bramble Heath honey, Silver Peaks jewellery, Archipelago wine, Crown Coast water). A specialty made in its home region and sold in a town of another region pays +40% (shown as ⭐ in the goods tooltip and the town panel). Pushes long cross-region routes instead of local loops.
 
-## 61. Grand Exhibition in Kingsport `[ ]`
+## ~~61. Grand Exhibition in Kingsport~~ `[x]` done in `late.js` (`exhDeliver`, panel section in Kingsport, `S.exh` / `S.exhDone` saved, 4th free-play goal). Counts goods Kingsport takes in, so it rides on Kingsport's wants (12 of its ~13 at level 4). Test `late-content.js`.
 From chapter 9 (and in free play), Kingsport hosts a Grand Exhibition: deliver 5 of each of 12 different goods to it (any goods, specialties count double). Progress shown in Kingsport's panel; finishing pays $8,000 and +15 reputation once, and Kingsport keeps a +10% price bonus. A free-play goal too.
 
-## 62. Lighthouses `[ ]`
+## ~~62. Lighthouses~~ `[x]` done in `late.js` (`KINDS.lighthouse` 1 × 1 on the shore, `lhSpeed` in `linkSpeed`, storm check in `updateLink`, `drawLighthouse` with a night beam). Speed bonus is per line: +20% × share of its harbours that are lit. Test `late-content.js`.
 A Lighthouse (Logistics, research Shipping, $700, coast tile, upkeep $4) makes ferries 20% faster on legs that start or end within 20 tiles of it, and storms only hold back ferries whose harbours have no lighthouse in range. The light shows at night.
 
-## 63. Relief convoys after hazards `[ ]`
+## ~~63. Relief convoys after hazards~~ `[x]` done in `late.js` (`reliefStart`, called from `hazardStart` in events.js): a contract with `relief: 1` for the hazard region's town, one at a time per town, 🚑 on the contract card. Reward = 1.5 × goods value + $200. Test `late-content.js`.
 When a region hazard hits (flood, rockfall, wildfire, avalanche, blizzard, tides), the nearest town asks for a relief load: 20 of one of its base wants within 4 days. Delivered in time: +6 reputation and a cash reward; missed: −3 reputation. Shown as a contract with a red cross.
 
 ## Workstreams for parallel agents
