@@ -123,6 +123,12 @@ Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing g
 
 Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, ending money and reputation per chapter in a table; tune until each chapter is beatable. Depends on: 11.
 
+Also balance everything the new features added, in a full campaign:
+- Teach the campaign bot to build and use the new chains (cider, ice, stonework, honey and candles, jewellery, mail, waste and recycling, water, imports, and later 25a–25i), the new transport (barges, belts, pipelines, multi-stop lines) and the economy features (saturation, market, loans).
+- Tune prices, recipe times, research costs and chapters, town wants, waste and mail rates, deposit reserves (point 17) and event frequency, so every chain is worth building and no single good dominates income.
+- Check that each new mechanic shows up in its chapter (for example ice in chapter 5, mail in 7, waste in 10) and doesn't punish the player before they can deal with it.
+- Done when: the bot finishes all 10 chapters on time using the new chains, and the table shows no chapter that is too easy or too hard.
+
 ## 13. Docs, tests and screenshots `[ ]`
 
 Update the README, add one playtest per new transport, update `regions.js` for all barriers, and refresh `docs/screenshots/`. Depends on: everything above.
