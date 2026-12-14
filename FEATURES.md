@@ -9,7 +9,7 @@ The working list for Little Haulage. When the user says "continue working", take
 - Points 1 and 2 are small and independent. Points from 3 on come from the 10-chapter plan in `docs/HANDOFF.md` and follow its order, so later points can depend on earlier ones (noted under "Depends on").
 - Two agents must not edit the same point at once. Points that touch the same files (for example `ui.js` keyboard handling) should be merged one after the other, not in parallel.
 - Run the game with `python3 -m http.server 8765` and open `index.html`. Playtests are in `tools/playtest/`. Every point adds or updates a playtest and keeps all existing ones passing.
-- Base branch for new work: `claude/project-thread-26ss8v` (map engine step done).
+- Base branch for new work: `claude/project-thread-55odtt` (points 3–6 done; this file has points 14–44 and the workstreams).
 
 ---
 
@@ -122,6 +122,175 @@ Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, end
 ## 13. Docs, tests and screenshots `[ ]`
 
 Update the README, add one playtest per new transport, update `regions.js` for all barriers, and refresh `docs/screenshots/`. Depends on: everything above.
+
+## New ideas (points 14–44)
+
+From the brainstorm doc "Little Haulage: new ideas". Same rules as above: one agent per point (or per workstream, see the end of this file), add or update a playtest, keep saves loading (default missing fields).
+
+### Economy and towns
+
+## 14. Dynamic prices and saturation `[ ]`
+
+Each town keeps a per-good saturation value that rises with each delivery and decays over about 3 days. Sale price = `PRICE[g] × (1 − sat)`, floor 40%. Hook: the sale in `sim.js` (around line 692, `const pay = …`). Show the current price factor in the town panel. Done when: flooding one good visibly lowers its price, it recovers over days, saved and loaded.
+
+## 15. Region hazards, one per region `[ ]`
+
+New entries in `EVENT_INFO` and the event picker (`eventTick`, `sim.js` around line 1126), each only when its region is open:
+- Lakelands: spring flood, river docks stop for a day.
+- Quarry Hills: rockfall blocks one road tile until cleared (small cost).
+- Bramble Heath: summer wildfire, a gatherer in the heath stops; spreads to a neighbour unless a firebreak (empty tiles) stops it.
+- Silver Peaks / Frost Uplands: avalanche or blizzard, mountain roads and cable cars stop.
+- Crown Coast: tides, harbours load at half speed.
+Done when: each event fires in its region only, shows a toast, has a visible effect, and a playtest forces each one.
+
+## 16. Export market at Kingsport `[ ]`
+
+Kingsport's harbour (a harbour within N tiles of Kingsport) buys any good. Prices per good change every week (random walk, 60–160% of `PRICE`, or a base price for raw goods). A small "Market" panel lists this week's prices. Depends on: 3. Done when: goods delivered to that harbour are sold at the weekly price and the panel shows it.
+
+## 17. Deposit depletion and regrowth `[ ]`
+
+Mines, quarries, clay pits and salt works have a reserve per deposit (for example 300 loads); at 0 the building stops ("Depleted"). Forests and shoals regrow when their building is removed or rested. Show the reserve in the building panel. Done when: a mine runs dry in a playtest and a forest refills.
+
+## 18. Survey and fog of war `[ ]`
+
+Deposits in a region are hidden until surveyed. A Survey Office (cheap logistics building) or a survey action reveals deposits in a radius over a day. Chapter 1's region starts surveyed. Render: deposits drawn only where `W.seen`. Done when: a newly opened region shows no deposits until surveyed, and saves keep the surveyed area.
+
+## 19. Founding a village `[ ]`
+
+In chapters 8+ and free play, marked village sites appear. Delivering bricks 40, planks 40, tools 10 founds a new level-0 town with its own wants. Needs `TOWNS` entries created at runtime (saved in `S`). Done when: a village can be founded, grows, and survives save/load.
+
+## 20. Loans `[ ]`
+
+Borrow $2k / $5k / $10k from the ledger; daily interest (about 1%), repay any time. Debt shows in the ledger and the statistics screen. Done when: borrow, interest and repay work and are saved.
+
+## 21. Chained town requests `[ ]`
+
+Some contracts become three-step stories ("first 20 bricks, then 10 glass, then help build the lighthouse") with a bigger reward at the end. Builds on the contracts code (`contractTick`, `sim.js` around line 1210). Done when: a chain offers its next step after the previous one is done.
+
+## 22. Town happiness from variety `[ ]`
+
+Town growth points count variety: supplying more different wants gives a bonus, one good alone gives less. Show a happiness face in the town panel. Pairs with 14.
+
+## 23. Workers `[ ]`
+
+Buildings need workers from a town within a radius (for example 40 tiles); towns provide workers by level. Unstaffed buildings work slower. Big change: balance with the campaign bot. Depends on: 22.
+
+## 24. Pollution and parks `[ ]`
+
+Smelters, kilns, glassworks and coal mines lower growth in towns within 12 tiles. A cheap Park / Tree Belt decoration cancels pollution in its radius. Show pollution as an overlay while placing.
+
+### Production and goods
+
+## 25. New goods and chains `[ ]`
+
+Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, merged one at a time.
+- 25a. Charcoal Burner: 2 logs → coal (slow). Lets coal-less regions heat cold towns.
+- 25b. Flax (new lakeside deposit) → Linen → Rope. Rope is needed to upgrade harbours and docks to level 2/3.
+- 25c. Tar Kiln: logs + coal → tar. Ferries and barges use a little tar per trip.
+- 25d. Leather: the Dairy also makes hides (first building with two outputs) → Tannery → Shoes, wanted by towns at level 3.
+- 25e. Heath flowers (Bramble Heath deposit) → Dye Works → dye; Weaver with dye makes fine cloth.
+- 25f. Herbs + honey → Remedies, plus a "sickness" event a town recovers from with remedies. Depends on: 10d.
+- 25g. Clockmaker: iron + glass + tools → clocks (luxury, Kingsport level 5).
+- 25h. Bookbinder: paper + leather → books. Depends on: 25d.
+- 25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.
+- 25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.
+
+## 26. Building specialisation at level 3 `[ ]`
+
+Upgrading to level 3 offers one of two perks per category: gatherers *Big* (+50% output) or *Fine* (output sells for +30%); workshops *Fast* or *Efficient* (one input fewer per 3 crafts). Stored as `b.spec`.
+
+## 27. Adjacency bonus `[ ]`
+
+A workshop whose input building touches it works 15% faster ("short haul"). One check in the production tick (`sim.js` around line 970). Show the bonus in the building panel.
+
+### Transport and network
+
+## 28. Road congestion and highways `[ ]`
+
+Trucks slow down on road tiles shared with many trucks. Research *Highways* (chapter 6) lets you upgrade a road tile to two lanes (no slowdown). Rendered as a wider road.
+
+## 29. Train fuel `[ ]`
+
+From chapter 5, trains burn coal: each trip takes 1 coal from the departing station's stock; without coal the train waits. Stations list coal as a wanted good. Toggle per chapter in `CHAPTERS`.
+
+## 30. Vehicle age and breakdowns `[ ]`
+
+Trucks and line vehicles age; after about 30 days they break down now and then (stop for a few hours). A depot / station button renews them for a fee.
+
+## 31. Tolls on long bridges and tunnels `[ ]`
+
+Bridges over 3 tiles and tunnels charge a small fee per crossing, shown in the ledger.
+
+## 32. Express goods per depot `[ ]`
+
+In the depot panel, mark one good as express: that depot's trucks always take its jobs first. Next to the existing goods filter (`b.skip`).
+
+### World, rival and story
+
+## 33. Day and night `[ ]`
+
+A soft night tint each day (render only), lights in towns. At night trucks drive 20% slower unless the town they leave has had lanterns delivered that day. Towns level 3+ want lanterns.
+
+## 34. Rival on the map `[ ]`
+
+Bramble & Sons (free play rival, `S.rival`) builds visible depots near towns and takes a share of a town's demand. Out-deliver them for a week to push them out.
+
+## 35. Challenge scenarios `[ ]`
+
+Short one-off games on the same map from the welcome screen: "Winter only", "No roads (rail and barges only)", "Feed Kingsport in 30 days", "$500 start". Data-driven list like `CHAPTERS`.
+
+## 36. Achievements `[ ]`
+
+About 15 achievements (no spoilage in a chapter, every landmark, 100 trucks, …) stored outside the save (`localStorage`), shown on the welcome screen. Most counters already exist in `S.stats`.
+
+## 37. Mayor letters `[ ]`
+
+A short note from a town's mayor at each chapter start and when a landmark is built. Text in `data.js`, shown in the chapter intro.
+
+## 38. Second landmarks `[ ]`
+
+A second, bigger landmark per town at level 4 using the new goods (rope, clocks, books). Depends on: 25.
+
+## 39. Endless free play `[ ]`
+
+After chapter 10 (and in free play), towns level past 4 with growing wants, and village sites (point 19) keep appearing. Depends on: 19.
+
+### Quality of life
+
+## 40. Supply overlay `[ ]`
+
+A map mode (hotkey `O`) that colours each town by how well each of its wants is supplied, with a small bar per good.
+
+## 41. Route view `[ ]`
+
+Selecting a truck, train or line highlights its path on the map.
+
+## 42. Problems list `[ ]`
+
+A panel (and a badge) listing idle trucks, full warehouses, starved workshops, stations waiting for goods, depleted mines. Click to jump there.
+
+## 43. Timelapse `[ ]`
+
+Store a small minimap snapshot each day; at chapter end, offer to replay the chapter.
+
+## 44. Photo mode `[ ]`
+
+Hide the UI (hotkey `P`) and allow free zoom for screenshots.
+
+---
+
+## Workstreams for parallel agents
+
+Grouped so that each workstream mostly touches different code. `data.js` and `sim.js` are shared by almost everything, so each workstream merges into the base branch one after another, rebasing first. Inside a workstream, do the points in the order listed.
+
+- **A. Transport and network** (`sim.js` links, trucks and vehicles; `render.js` vehicles and roads): 7, 8, 9, 28, 29, 30, 31, 32.
+- **B. Production and goods** (`data.js` goods and kinds; `sim.js` production tick; building panel): 10a–10h, 25a–25j, 17, 26, 27.
+- **C. Economy and towns** (`sim.js` selling, town growth and contracts; town panel): 14, 16, 20, 21, 22, 24, 23, 19.
+- **D. World, events and rival** (`world.js`, events in `sim.js`, render overlays): 15, 18, 33, 34, 39.
+- **E. UI, content and quality of life** (`ui.js` mostly): 1, 2, 40, 41, 42, 36, 37, 35, 43, 44, 38.
+- **After all five are merged, in order:** 11 (difficulty), 12 (balance bot), 13 (docs, tests, screenshots).
+
+Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) needs 16 (C); 38 (E) needs 25 (B); 39 (D) needs 19 (C); 29 (A) adds coal demand at stations, coordinate with B's charcoal (25a). Do those points late in their workstream.
 
 ---
 
