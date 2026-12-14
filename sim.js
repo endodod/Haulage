@@ -1189,10 +1189,12 @@ function updateBuilding(b, dt) {
   const K = KINDS[b.kind];
   if (isGather(b.kind)) {
     if (b.out >= prodCap(b)) { b.state = 'full'; return; }
+    if (depleted(b)) { b.state = 'depleted'; return; } // deposit used up (chains.js)
     const sm = seasonMult(b);
     b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
     b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b);
-    if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b); }
+    if (sm) b.wk = (b.wk || 0) + dt;
+    if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b); depDig(b); }
   } else if (isMake(b.kind)) {
     if (!b.busy) {
       let ok = true; for (const g in K.inp) if ((b.inp[g] || 0) < K.inp[g]) ok = false;
@@ -1331,6 +1333,7 @@ function buildingStatus(b) {
     return { t: 'ok', msg: `${Math.round(sum(b.store))} / ${whCap(b)} stored` };
   }
   if (b.state === 'cavein') return { t: 'bad', msg: 'Cave-in! The crew is digging out — back to work soon', icon: 'cave' };
+  if (b.state === 'depleted') return KINDS[b.kind].regrow ? { t: 'warn', msg: 'Worked bare: it grows back while the building rests', icon: 'full' } : { t: 'bad', msg: 'Depleted: the deposit is used up. Build on a fresh one.', icon: 'cave' };
   if (b.state === 'frozen' && KINDS[b.kind].season) return { t: 'warn', msg: 'Resting until summer: apples grow in summer and autumn', icon: 'snow' };
   if (b.state === 'frozen') return { t: 'warn', msg: 'Frozen for the winter', icon: 'snow' };
   if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Spoiling! Get it to a buyer faster', icon: 'spoil' };
@@ -1758,7 +1761,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
