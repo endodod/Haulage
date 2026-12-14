@@ -433,7 +433,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -464,7 +464,7 @@ function openFreeMenu() {
 }
 function initModal() {
   $('modal').addEventListener('click', e => {
-    if (e.target.id === 'modal') { if (['research', 'ledger'].includes($('modal').dataset.kind)) closeModal(); return; }
+    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
@@ -686,6 +686,7 @@ function initInput() {
     else if (k === 'r') { if (UIS.mode === 'build') { UIS.dir = (UIS.dir + (e.shiftKey ? 3 : 1)) % 4; HOOK.sound('click'); } }
     else if (k === 'u') openResearch();
     else if (k === 'l') openLedger();
+    else if (k === 't') openStats();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
@@ -772,7 +773,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = () => { goalCollapsed = !goalCollapsed; renderGoal(); };
@@ -799,6 +800,7 @@ function initUI() {
     else if (id === 'mFree') { $('menu').classList.add('hidden'); openFreeMenu(); }
     else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }
     else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
+    else if (id === 'mStats') { $('menu').classList.add('hidden'); openStats(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); });

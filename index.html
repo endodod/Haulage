@@ -194,6 +194,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .starrow div b{display:block;font-size:24px;color:#d8ccb6}.starrow div.on b{color:#f0b429}.starrow div.on{color:var(--ink)}
 .ledger{width:min(860px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto}
 .lg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.srange{margin:4px 0 2px;max-width:560px}
 .lcard{background:var(--panel2);border-radius:14px;padding:10px 12px}.lcard.wide{grid-column:1/-1}
 .lcard h4{margin:0 0 8px;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
 .lcard .key{display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0}.lcard .key i{display:inline-block;width:9px;height:9px;border-radius:3px}
@@ -229,6 +230,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
   </div>
   <button class="bigbtn panel" id="btnResearch" title="Research (U)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg><span>Research</span><i class="dot hidden"></i></button>
   <button class="iconbtn panel" id="btnLedger" title="Ledger (L)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+  <button class="iconbtn panel" id="btnStats" title="Statistics (T)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>
   <button class="iconbtn panel" id="btnMenu" title="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 <div id="menu" class="panel hidden">
@@ -236,6 +238,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
   <button id="mSound">Sound: on</button>
   <button id="mSave">Save now</button>
   <button id="mLedger">Ledger <kbd>L</kbd></button>
+  <button id="mStats">Statistics <kbd>T</kbd></button>
   <button id="mRetry">Restart chapter</button>
   <button id="mToFree" class="hidden">Continue in free play</button>
   <button id="mNew">New campaign</button>
@@ -260,6 +263,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 <script src="sim.js"></script>
 <script src="render.js"></script>
 <script src="ui.js"></script>
+<script src="stats.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

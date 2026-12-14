@@ -52,7 +52,7 @@ function dims(kind) { return kind === 'town' ? [2, 2] : [KINDS[kind].w, KINDS[ki
 // ---------------- new game ----------------
 function newGame(mode, rival) {
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
-    hist: [], today: { inc: 0, del: 0, spoil: 0 },
+    hist: [], today: freshToday(), chapSum: [],
     money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
     links: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
     chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
@@ -77,6 +77,8 @@ function newGame(mode, rival) {
   });
   netsDirty = true; roadVersion++;
 }
+// one day of statistics; per-good and per-town counts feed the statistics screen
+function freshToday() { return { inc: 0, del: 0, spoil: 0, g: {}, tw: {}, sp: {} }; }
 function freshStats() { return { del: {}, town: {}, made: {}, tg: {}, spoiled: 0, spoilBy: {}, lost: 0, wintersOk: 0, whMax: 0, contractsDone: 0, contractsFailed: 0, events: 0 }; }
 // all money the company earns goes through here (feeds the income ticker and the ledger)
 function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
@@ -692,7 +694,7 @@ function deliver(b, g, n, tr) {
     const pay = Math.round(PRICE[g] * sold * priceMult() * (lmDone(b) ? LM_PRICE : 1) * eventPrice(tid, g));
     if (pay > 0) earn(pay);
     b.pts += PTS[g] * n * (lmDone(b) ? LM_GROWTH : 1); b.served = 1; if (wanted) b.got[g] = 1;
-    add(S.stats.del, g, n); add(S.stats.town, tid, n); add(S.stats.tg, tid + ':' + g, n); S.today.del += n;
+    add(S.stats.del, g, n); add(S.stats.town, tid, n); add(S.stats.tg, tid + ':' + g, n); S.today.del += n; add(S.today.g, g, n); add(S.today.tw, tid, n);
     for (const c of S.contracts) if (c.town === tid && c.g === g && c.got < c.n) c.got = Math.min(c.n, c.got + n);
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
@@ -1005,7 +1007,7 @@ function updateBuilding(b, dt) {
     if (T.cold && w && b.served) { b.wTot += dt; if (!(b.stock.coal > 0)) b.wShort += dt; }
   }
 }
-function spoiled(b) { S.stats.spoiled++; S.today.spoil++; if (b) b.spoilT = S.t; const k = !b ? 'trucks' : isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
+function spoiled(b, g) { S.stats.spoiled++; S.today.spoil++; if (g) add(S.today.sp, g, 1); if (b) b.spoilT = S.t; const k = !b ? 'trucks' : isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
 // a depot refitted with refrigerated trucks: their perishable cargo never spoils
 function refitReefer(b) {
   if (!b || b.kind !== 'depot' || b.reefer || !S.research.reefer || S.money < REEFER_COST) return false;
@@ -1016,14 +1018,14 @@ function spoilTick() {
   let whSum = 0;
   const hit = (b, o, g, res) => {
     if (!GOODS[g] || !GOODS[g].perish) return;
-    if ((o[g] || 0) - (res ? (res[g] || 0) : 0) >= 1 && Math.random() < (isPort(b.kind) ? P * .5 : P)) { add(o, g, -1); spoiled(b); }
+    if ((o[g] || 0) - (res ? (res[g] || 0) : 0) >= 1 && Math.random() < (isPort(b.kind) ? P * .5 : P)) { add(o, g, -1); spoiled(b, g); }
   };
   for (const b of S.bld) {
     if (b.kind === 'town') continue;
     if (b.kind === 'warehouse') whSum += sum(b.store);
     if (isGather(b.kind) || isMake(b.kind)) {
       const g = KINDS[b.kind].out;
-      if (GOODS[g].perish && b.out - (b.resOut[g] || 0) >= 1 && Math.random() < P * .5) { b.out--; spoiled(b); }
+      if (GOODS[g].perish && b.out - (b.resOut[g] || 0) >= 1 && Math.random() < P * .5) { b.out--; spoiled(b, g); }
       for (const g2 in b.inp) hit(b, b.inp, g2);
     } else if (b.kind === 'warehouse') { if (!cold) for (const g in b.store) hit(b, b.store, g, b.resOut); }
     else if (isPort(b.kind) && !cold) { for (const g in b.sendQ) hit(b, b.sendQ, g); for (const g in b.recv) hit(b, b.recv, g, b.resOut); }
@@ -1033,7 +1035,7 @@ function spoilTick() {
     const c = tr.cargo;
     if (!c || !GOODS[c.g].perish || c.n < 1) continue;
     const d = BY.get(tr.depot); if (d && d.reefer) continue;
-    if (Math.random() < P * .3) { c.n--; spoiled(null); } // the job keeps its reservation; unloading releases all of it
+    if (Math.random() < P * .3) { c.n--; spoiled(null, c.g); } // the job keeps its reservation; unloading releases all of it
   }
   S.stats.whMax = Math.max(S.stats.whMax, whSum);
 }
@@ -1147,11 +1149,21 @@ function repChange(n, why) {
   if (Math.abs(n) >= 4) HOOK.toast(`Reputation ${n > 0 ? '+' : '−'}${Math.abs(n)}: ${why}`, n > 0 ? 'goal' : 'bad');
   if (S.rep <= 0) { S.over = 1; HOOK.sound('fail'); HOOK.gameOver(why); }
 }
+const HIST_MAX = 400;
+// fleet and network size, recorded once a day for the statistics screen
+function fleetNow() {
+  const f = { tr: S.trucks.length, idle: 0, ln: S.links.length, bld: 0, v: {} };
+  for (const tr of S.trucks) { const d = BY.get(tr.depot); if (tr.state === 'home' && d && d.net >= 0) f.idle++; }
+  for (const b of S.bld) if (b.kind !== 'town') f.bld++;
+  for (const L of S.links) f.v[L.type] = (f.v[L.type] || 0) + 1;
+  return f;
+}
 function dayTick() {
   const u = upkeepPerDay(); S.money -= u; S.spent += u; S.upkeepLast = u;
-  S.hist.push({ d: S.day - 1, inc: Math.round(S.today.inc), upk: u, del: S.today.del, spoil: S.today.spoil, rep: Math.round(S.rep) });
-  if (S.hist.length > 120) S.hist.shift();
-  S.today = { inc: 0, del: 0, spoil: 0 };
+  const T0 = S.today;
+  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, fl: fleetNow() });
+  if (S.hist.length > HIST_MAX) S.hist.shift();
+  S.today = freshToday();
   const bad = [];
   let good = 0, pen = 0;
   for (const b of S.bld) {
@@ -1411,6 +1423,8 @@ function completeChapter() {
   if (!prev || prev.reduce((a, b) => a + b, 0) <= nst) S.stars[S.chapter - 1] = stars;
   const bonus = 1000 * S.chapter + 500 * nst;
   earn(bonus); S.rep = Math.min(100, S.rep + 15);
+  S.chapSum = S.chapSum || [];
+  S.chapSum.push({ ch: S.chapter, days: Math.round((S.t - S.chT0) / DAY * 10) / 10, money: Math.round(S.money), stars: stars, del: totalDel() - (S.chs.del0 || 0), rep: Math.round(S.rep), spoil: S.stats.spoiled - (S.chs.spoil0 || 0) });
   if (S.chapter >= CHAPTERS.length) { S.won = 1; HOOK.sound('level'); HOOK.victory(); saveGame(); return; }
   S.chapter++; S.chT0 = S.t; S.deadline = CHAPTERS[S.chapter - 1].days; S.cdone = [];
   S.chs = { spoil0: S.stats.spoiled, del0: totalDel(), failed: 0, missed: 0 };
@@ -1479,7 +1493,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads,
@@ -1499,6 +1513,7 @@ function deserialize(data) {
     S.stats = Object.assign(freshStats(), data.stats || {});
     if (!S.mode) S.mode = 'campaign';
     if (!S.chs) S.chs = { spoil0: S.stats.spoiled, failed: 0, missed: 0 };
+    S.today = Object.assign(freshToday(), S.today || {}); if (!S.chapSum) S.chapSum = [];
     for (const i of data.roads) S.road[i] = 1;
     const idmap = new Map();
     for (const d of data.bld) {
