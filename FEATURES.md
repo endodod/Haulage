@@ -14,6 +14,14 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ---
 
+## High priority
+
+## ~~46. Mark town-reserved tiles when placing a building~~ `[x]` HIGH PRIORITY, done: while a build or copy tool is active, town land on screen gets red diagonal hatching with a dashed red outline (`drawTownLand` in `render.js`); the ghost's own tiles still turn red where they're blocked.
+
+User request: when placing a building, tiles reserved for a town should be visibly marked (a light red tint), because today the only hint is the error text after trying. While a building or copy tool is active, tint the town-reserved tiles near the cursor red, and make the ghost's own blocked tiles red where they hit them. Where: `drawGhosts` in `render.js`; the reservation rule is in `canPlace` (`sim.js`). Done when town land is visible as soon as a build tool is picked.
+
+## ~~47. Building menu scrolls when it doesn't fit~~ `[x]` HIGH PRIORITY (user request), done: the building menu now has ‹ › arrow buttons at its ends whenever there is more to scroll to (overlay scrollbars on Mac and touch screens were invisible), a normal mouse wheel scrolls it sideways, buildings you can already build come first, it keeps its scroll position while it refreshes, and it sits above the minimap. `ui.js` (`refreshDock`, `flyArrows`) and the `#fly` CSS in `index.html`.
+
 ## ~~1. Statistics screen~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 **Goal.** A full statistics screen that shows how the company is doing over time, beyond the small 30-day ledger.
@@ -315,12 +323,12 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 **45A. Terrain and water**
 
 - 45.A1 `[x]` **Animated water.** Water is baked into the terrain chunks, so it never moves. Draw a cheap moving layer on top of visible water: drifting light glints and a slow shimmer, clipped to a water mask. Where: new `drawWater(g,t)` in `render.js`, called after `TERRAIN.draw`; water mask via `landMask` in `world.js`. Size M. _Done: `drawWaterGlints` in `render.js`, sparkles on open water above zoom 0.3._
-- 45.A2 `[ ]` **Shore foam that breathes.** A thin white line along coasts that pulses in and out. Precompute the coast tile edges once. Where: `world.js` (coast edge list), `render.js` draw pass. Size M.
+- 45.A2 `[x]` **Shore foam that breathes.** A thin white line along coasts that pulses in and out. Precompute the coast tile edges once. Where: `world.js` (coast edge list), `render.js` draw pass. Size M. _Done: a foam band just off the painted coast, built once in idle time (`shoreStep` in `world.js`), pulses in and out above zoom 0.4; only coast blocks are drawn._ _Later made cheaper: the foam is now two traced vector contours per coast block instead of an image, about 2 ms a frame._
 - 45.A3 `[x]` **Seasonal ground tint.** Only winter changes the land today. Add a warm golden autumn tint and a fresh spring green, faded in like the snow mask. Where: `drawOverlays` + `winterAmt`-style `seasonAmt()` in `render.js`. Size S. _Done: autumn tints land golden and turns broadleaf trees orange; early spring is a fresh green. Tiles next to water stay untinted because the 1 px-per-tile mask can't follow the wavy painted coast._
-- 45.A4 `[ ]` **Ambient occlusion under buildings.** A soft dark blur around each building footprint so they sit in the ground instead of floating. Where: `drawBuilding` start, or a shadow pass before buildings in `render()`. Size S.
-- 45.A5 `[ ]` **Resource patch detail.** Patches (ore, clay, fish, salt) are colour blobs. Add small scattered rocks, clay cracks, salt crystals, fish shadows. Where: `shadePx` / chunk paint in `world.js` (baked, so no frame cost). Size M.
-- 45.A6 `[ ]` **Grass and flower specks.** Tiny scattered tufts and flowers on open grass, baked into chunks. Where: `shadePx` in `world.js`. Size S.
-- 45.A7 `[ ]` **Cliff and hill edges with depth.** Darker underside and a lit top rim on hills and the upland cliffs, so height reads at a glance. Where: `shadePx` (hill/mountain branch) in `world.js`. Size M.
+- 45.A4 `[x]` **Ambient occlusion under buildings.** A soft dark blur around each building footprint so they sit in the ground instead of floating. Where: `drawBuilding` start, or a shadow pass before buildings in `render()`. Size S. _Done: one pre-blurred shadow sprite drawn under each building (`drawBuildingShadows`)._
+- 45.A5 `[x]` **Resource patch detail.** Patches (ore, clay, fish, salt) are colour blobs. Add small scattered rocks, clay cracks, salt crystals, fish shadows. Where: `shadePx` / chunk paint in `world.js` (baked, so no frame cost). Size M. _Done: cracks in clay pits and fish shadows in shoals, baked into the terrain; other patches already had detail._
+- 45.A6 `[x]` **Grass and flower specks.** Tiny scattered tufts and flowers on open grass, baked into chunks. Where: `shadePx` in `world.js`. Size S. _Done: tufts and white/yellow/pink flowers on open grass, baked into the terrain._
+- 45.A7 `[x]` **Cliff and hill edges with depth.** Darker underside and a lit top rim on hills and the upland cliffs, so height reads at a glance. Where: `shadePx` (hill/mountain branch) in `world.js`. Size M. _Done: hill slopes lit from the north-west and shaded on the far side (kept subtle; stronger made the tile-shaped hill edges look like terraces)._
 
 **45B. Buildings and towns**
 
@@ -343,37 +351,38 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45D. Lighting, weather and atmosphere**
 
-- 45.D1 `[ ]` **Day/night tint and warm window lights.** The render side of FEATURES #33: multiply-blended colour over the world, lit windows and street lamps in towns. Where: end of world pass in `render()`; `win()` gets a lit colour. Size M.
+- 45.D1 `[x]` **Day/night tint and warm window lights.** The render side of FEATURES #33: multiply-blended colour over the world, lit windows and street lamps in towns. Where: end of world pass in `render()`; `win()` gets a lit colour. Size M. _Done: point 33 already had the tint, town glows and headlights; now the night is a multiplied blue (colours stay rich), glows are soft sprites, working buildings have lit windows and town roads get street lamps (`drawNight` in `events.js`)._
 - 45.D2 `[x]` **Drifting cloud shadows.** Large soft blobs sliding slowly across the map. Very cheap, big mood gain. Where: screen-space pass in `render()`. Size S. _Done: `drawCloudShadows` in `render.js`, 22 soft shadows drifting east._
-- 45.D3 `[ ]` **Fog in the uplands / morning mist** over water and valleys, light alpha noise. Where: screen-space pass, uses region at camera. Size S.
-- 45.D4 `[ ]` **Better storm.** Lightning flash every few seconds, wind-bent rain, darker sea. Where: `drawStorm`. Size S.
-- 45.D5 `[ ]` **Autumn leaves and spring petals** falling, like the snowfall. Where: new `drawLeaves` beside `drawSnowfall`. Size S.
-- 45.D6 `[ ]` **Vignette and slight colour grade** at the screen edges. Where: end of `render()`. Size S.
+- 45.D3 `[x]` **Fog in the uplands / morning mist** over water and valleys, light alpha noise. Where: screen-space pass, uses region at camera. Size S. _Done: soft white mist banks over the land just after dawn (`drawMist`)._
+- 45.D4 `[x]` **Better storm.** Lightning flash every few seconds, wind-bent rain, darker sea. Where: `drawStorm`. Size S. _Done: a double flash with a jagged bolt every 4–10 s during storms._
+- 45.D5 `[x]` **Autumn leaves and spring petals** falling, like the snowfall. Where: new `drawLeaves` beside `drawSnowfall`. Size S. _Done: falling leaves in autumn, pink and white petals in spring (`drawLeaves`)._
+- 45.D6 `[x]` **Vignette and slight colour grade** at the screen edges. Where: end of `render()`. Size S. _Done: a CSS radial-gradient overlay above the map canvas and below the UI, so it costs no canvas drawing._
 
 **45E. Effects and feedback**
 
 - 45.E1 `[x]` **Build/demolish juice.** Building drops in with a squash-and-stretch, dust ring on placement, debris puff on demolish. Where: `HOOK.float` / `addFX` types, `drawBuilding` scale. Size S. _Done: new buildings drop in with a squash-and-settle and a dust ring; demolished ones burst into debris and dust (`watchBuildings` in `render.js`, render-side, so loads and retries make no effects)._
 - 45.E2 `[x]` **Delivery sparkle.** When a town gets a delivery, a small burst of the good's colour above the town. Where: `addFX` new type, triggered from `sim.js` delivery hook. Size S. _Done: `HOOK.deliver` (one line in `sim.js` town selling) sprays sparkles in the good's colour above the town._
 - 45.E3 `[x]` **Level-up celebration.** Town level up: confetti burst and a ring pulse. Where: `addFX`, `drawFX`. Size S. _Done: town level-up gives confetti and two golden ring pulses._
-- 45.E4 `[ ]` **Road placement preview** animates along the drag path, red where blocked. Where: `drawGhosts`. Size S.
-- 45.E5 `[ ]` **Selection outline.** Selected building gets a soft animated glow outline instead of a plain box. Where: `drawGhosts` / selection draw. Size S.
-- 45.E6 `[ ]` **Route highlight.** Hovering a depot or link draws the routes its trucks drive, with moving dashes. Where: new pass in `render()`, data from `S.trucks` / links. Size M.
+- ~~45.E4 **Road placement preview** animates along the drag path, red where blocked. Where: `drawGhosts`. Size S.~~ `[x]` Done: white dashes march along the planned road; a blocked plan draws a red dashed line to the cursor and marks the target tile.
+- ~~45.E5 **Selection outline.** Selected building gets a soft animated glow outline instead of a plain box. Where: `drawGhosts` / selection draw. Size S.~~ `[x]` Done: the selected building gets a pulsing golden glow (`drawGhosts`).
+- ~~45.E6 **Route highlight.** Hovering a depot or link draws the routes its trucks drive, with moving dashes. Where: new pass in `render()`, data from `S.trucks` / links. Size M.~~ `[x]` Done: hovering a depot or a linked station (no tool in hand) shows its routes like selecting it does; route lines now carry moving white dashes for the direction of travel (`hoverRouteBld`, `strokePts` in qol.js).
 
 **45F. Camera and map views**
 
-- 45.F1 `[ ]` **Minimap** in a corner with camera box, click to jump. The 1-px-per-tile `low` canvas already exists. Where: `ui.js` + small canvas in `index.html`; uses `TERRAIN.low`. Size M.
-- 45.F2 `[ ]` **Zoomed-out map mode.** Below a zoom level, switch to clean flat icons for buildings and town names (looks tidier than tiny sprites). Where: `render()` branch on `cam.z`. Size M.
-- 45.F3 `[ ]` **Overlay views**: supply (towns coloured by shortage), traffic heat on roads, region borders. Toggle with a key. Where: new `drawDataOverlay` in `render.js`, key in `ui.js`. Size M.
-- 45.F4 `[ ]` **Smooth camera glide** when jumping to a building or region (eased pan + zoom). Where: `cam` handling in `render.js` / `ui.js`. Size S.
-- 45.F5 `[ ]` **Locked region look.** Locked regions are a flat grey tint; make them a soft fog/parchment with a dashed border and the chapter number. Where: `drawOverlays`, `drawRegionLabels`. Size S.
+- ~~45.F1 **Minimap** in a corner with camera box, click to jump. The 1-px-per-tile `low` canvas already exists. Where: `ui.js` + small canvas in `index.html`; uses `TERRAIN.low`. Size M.~~ `[x]` Done earlier: the minimap (bottom left) has the camera box and click/drag to jump; a click now glides there.
+- ~~45.F2 **Zoomed-out map mode.** Below a zoom level, switch to clean flat icons for buildings and town names (looks tidier than tiny sprites). Where: `render()` branch on `cam.z`. Size M.~~ `[x]` Done: below zoom 0.34 buildings are flat rounded tiles in their roof colour with a dot of what they make; stalled ones are greyed (`drawBuildingIcons`).
+- ~~45.F3 **Overlay views**: supply (towns coloured by shortage), traffic heat on roads, region borders. Toggle with a key. Where: new `drawDataOverlay` in `render.js`, key in `ui.js`. Size M.~~ `[x]` Done: the supply view (O) already existed; M now cycles a road traffic heat view (busy roads glow red, fades over minutes, `TRAFFIC` in network.js) and a region border view.
+- ~~45.F4 **Smooth camera glide** when jumping to a building or region (eased pan + zoom). Where: `cam` handling in `render.js` / `ui.js`. Size S.~~ `[x]` Done: `glideTo` eases the camera to a target; used by focus buttons, problem list, minimap click and the chapter-start pan. Any direct pan cancels it.
+- ~~45.F5 **Locked region look.** Locked regions are a flat grey tint; make them a soft fog/parchment with a dashed border and the chapter number. Where: `drawOverlays`, `drawRegionLabels`. Size S.~~ `[x]` Done: locked land is a mottled parchment fog with a dashed border where it meets open land; labels already show the chapter.
 
 **45G. UI look**
 
-- 45.G1 `[ ]` **Goods icons.** Goods are coloured dots/text; draw small icons (log, wheat, fish, crate…) once to canvases and use them in panels, badges and trucks' cargo. Where: new icon atlas in `render.js`, used in `ui.js`. Size M.
-- 45.G2 `[ ]` **Panel transitions.** Slide/fade for panels, modals and toasts, button press feedback. Where: CSS in `index.html`. Size S.
-- 45.G3 `[ ]` **Money counter tick-up** and coloured flash on big income/expenses. Where: top bar in `ui.js`. Size S.
-- 45.G4 `[ ]` **Tool cursor previews.** Cursor shows the tool icon; hover tooltip shows building cost and inputs/outputs with icons. Where: `ui.js`, `index.html`. Size S.
-- 45.G5 `[ ]` **Dark mode / high-contrast option** using the existing CSS variables. Where: `index.html` `:root` vars, settings toggle in `ui.js`. Size S.
+- ~~45.G1 **Goods icons.** Goods are coloured dots/text; draw small icons (log, wheat, fish, crate…) once to canvases and use them in panels, badges and trucks' cargo. Where: new icon atlas in `render.js`, used in `ui.js`. Size M.~~ `[x]` Done: 50 goods icons (sack, log, fish, bottle, ingot, loaf, gem…) drawn once in polish.js; used for every good dot in panels and tooltips and in the building badges.
+- ~~45.G2 **Panel transitions.** Slide/fade for panels, modals and toasts, button press feedback. Where: CSS in `index.html`. Size S.~~ `[x]` Done: menu, build flyout, contracts and problems slide/fade in, modal cards pop in, buttons press down (CSS in index.html).
+- ~~45.G3 **Money counter tick-up** and coloured flash on big income/expenses. Where: top bar in `ui.js`. Size S.~~ `[x]` Done: the money counter rolls to its new value and flashes green or red on a big change (3% or $150+).
+- ~~45.G4 **Tool cursor previews.** Cursor shows the tool icon; hover tooltip shows building cost and inputs/outputs with icons. Where: `ui.js`, `index.html`. Size S.~~ `[x]` Done: road, remove, link, belt and build tools show their own cursor (build shows the roof colour and the good); the build tooltip shows input/output icons.
+- ~~45.G5 **Dark mode / high-contrast option** using the existing CSS variables. Where: `index.html` `:root` vars, settings toggle in `ui.js`. Size S.~~ `[x]` Done: Menu → Theme cycles Light / Dark / High contrast for all panels (saved in the browser); the map keeps its colours.
+- 45.G6 `[ ]` **Research screen visual upgrade** (user request 2026-12-14). Make the research screen look like a proper tech tree: chapters as columns or rows, cards with an icon of what each unlocks (building thumbnail or goods icon), lines from a research to what it leads to, clear states (done, ready, locked, too expensive) with colour and a small check/lock badge, a short unlock animation when researched. Where: `openResearch`/`renderResearch` in `ui.js`, CSS in `index.html`; icons from `THUMB` and `goodIcon`. Size M.
 
 **45H. Performance (keeps the new effects smooth)**
 
@@ -381,8 +390,8 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H1 `[x]` **Cache static layers.** Trees and houses are redrawn every frame; bake them per chunk like the terrain and only redraw on change. Where: `render.js` + chunk cache like `makeTerrain`. Size L. _Done for trees, lock and fog (see H0); houses are still drawn live, they were cheap in profiling._
 - 45.H2 `[x]` **Skip invisible links.** Ships, trains, cables are drawn even when off-screen; cull with the existing `vis()` check. Where: `render()`. Size S. _Done: links whose route is off-screen and off-screen trucks are skipped._
 - 45.H3 `[x]` **FPS / draw-time readout** behind a debug key, to measure the above. Where: `main.js` loop. Size S. _Done: F3 shows fps, render ms, zoom and composite count (bottom right)._
-- 45.H4 `[ ]` **Bake seasonal tints into the terrain composites.** Autumn/spring tint and snow are still a screen-sized overlay when zoomed in; baking them per season into the chunk images (as the zoomed-out composites already do with snow) would save a full-screen blit per frame and let the tint follow the painted coast instead of 1 px-per-tile steps. Where: `compositeChunk` / `drawSeasonTint` in `render.js`. Size M.
-- 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S.
+- 45.H4 `[x]` **Bake seasonal tints into the terrain composites.** Autumn/spring tint and snow are still a screen-sized overlay when zoomed in; baking them per season into the chunk images (as the zoomed-out composites already do with snow) would save a full-screen blit per frame and let the tint follow the painted coast instead of 1 px-per-tile steps. Where: `compositeChunk` / `drawSeasonTint` in `render.js`. Size M. _Done: once a season is fully in, its tint (per pixel, so it follows the painted coast) and full snow are baked into the chunk composites at every zoom; the screen-sized overlay is only drawn while a season fades in or out._
+- 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S. After batch 3 the test browser shows 16–17 ms per frame at zoom 0.5–1 (shore foam ~6 ms there in software rendering); if a real browser struggles, the foam is the first thing to bake or thin out.
 
 
 ## 46. Late-chapter goals that need combined chains `[ ]`
@@ -425,9 +434,10 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
 - Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
-- Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
-- Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).
-- Idea: a per-challenge best time on the welcome screen, next to the achievements.
+- Balance (for 12): a workshop whose input a nearby town also buys starves. In the salt-fish playtest Saltmere took about 47 of 50 fish and the curing house got 2 or 3, even when marked as priority. Trucks score town wants (prio 2) above workshop inputs; consider ranking a workshop input above a town want the town already has in stock. The playtest now marks the curing house as priority and waits up to 12 minutes, and the flake is gone.
+- ~~Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.~~ `[x]` Done: ferry, plane and airship lines with 3+ stops get a "Run in a loop" button in a stop's panel (the closing leg costs like a normal leg). The vehicle then always goes on to the next stop round the loop; adding or removing a stop switches the loop off. Saved. `setLoop` in `sim.js`, test `tools/playtest/loops-replays.js`. Balance (for 12): check whether loops should be cheaper to run than back-and-forth lines.
+- ~~Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).~~ `[x]` Done: the last 120 frames go to `haulage.timelapse`, tagged with a game id (`S.gid`, saved); a retried chapter drops frames from the days it rewound. `extras.js`, test `loops-replays.js`.
+- ~~Idea: a per-challenge best time on the welcome screen, next to the achievements.~~ `[x]` Done: best days per challenge in `haulage.challengeBest`, shown on each challenge button and on the win screen ("new best"). `extras.js`, test `loops-replays.js`.
 - Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 

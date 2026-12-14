@@ -310,6 +310,63 @@ const fs = require('fs');
   const r2 = await pg.evaluate(() => ({ left: H.G.S.bld.filter(b => b.bornR || b.upR).length }));
   check('truck lean, house shapes, pop-in, level extras, stalled look and scaffolding', r.lean > .05 && r.shapes.length >= 5 && r.tallHigh > r.tallLow && r.popping > 0 && r.farmLvl === 3 && r.scaffold && r.stalled && !r.working && r2.left === 0 && !errs.length, { ...r, ...r2 });
 
+  // ---- 45.E4-E6 previews and highlights, 45.F2-F5 map views
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, gat, road, run, T } = H, S = G.S;
+    const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = '';
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 4), farm = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3);
+    for (const b of [dep, farm, bak]) road(b, mb);
+    run(30);
+    const heat = TRAFFIC.size;
+    // camera glide: focusOn eases instead of jumping
+    G.cam.x = 0; G.cam.y = 0; focusOn(farm); const firstX = G.cam.x;
+    for (let i = 0; i < 120; i++) stepCam(1 / 60);
+    const glided = firstX === 0 && Math.abs(G.cam.x - (farm.x + farm.w / 2) * 32) < 2;
+    G.UIS.sel = dep.id; G.UIS.hover = [bak.x, bak.y];
+    G.cam.x = (dep.x + 1) * 32; G.cam.y = (dep.y + 1) * 32; G.cam.z = G.cam.tz = 1;
+    return { heat, glided, border: !!lockBorder, iconZ: ICON_Z, hoverB: !!hoverRouteBld() === false };
+  });
+  await pg.waitForTimeout(300); await pg.screenshot({ path: 'v_select.png', clip: { x: 520, y: 250, width: 400, height: 400 } });
+  await pg.keyboard.press('m'); await pg.waitForTimeout(150);
+  const ov1 = await pg.evaluate(() => H.G.UIS.overlay);
+  await pg.evaluate(() => { const G = H.G; G.cam.z = G.cam.tz = .5; }); await pg.waitForTimeout(300); await pg.screenshot({ path: 'v_traffic.png' });
+  await pg.keyboard.press('m'); await pg.waitForTimeout(150);
+  const ov2 = await pg.evaluate(() => H.G.UIS.overlay);
+  await pg.evaluate(() => { const G = H.G; G.cam.z = G.cam.tz = .25; }); await pg.waitForTimeout(500); await pg.screenshot({ path: 'v_regions.png' });
+  await pg.keyboard.press('m'); await pg.waitForTimeout(150);
+  const ov3 = await pg.evaluate(() => H.G.UIS.overlay);
+  await pg.waitForTimeout(300); await pg.screenshot({ path: 'v_icons.png' });
+  // road drag preview, blocked
+  const rp = await pg.evaluate(() => { const G = H.G, S = G.S, mb = H.T('millbrook'); G.cam.x = (mb.x + 1) * 32; G.cam.y = (mb.y + 1) * 32; G.cam.z = G.cam.tz = 1; G.UIS.mode = 'road'; const s = idx(mb.x - 3, mb.y + 4), farm = S.bld.find(b => b.kind === 'farm'), g = idx(farm.x, farm.y); G.UIS.plan = G.planRoad(s, g); G.UIS.plan._g = g; return { ok: G.UIS.plan.ok, g }; });
+  await pg.waitForTimeout(300); await pg.screenshot({ path: 'v_roadplan.png' });
+  await pg.evaluate(() => { H.G.UIS.mode = 'select'; H.G.UIS.plan = null; });
+  check('route hover, glide, traffic/region views, icons, road preview draw without errors', r.heat > 0 && r.glided && r.border && rp.ok === false && ov1 === 'traffic' && ov2 === 'regions' && ov3 === null && !errs.length, { ...r, ov1, ov2, ov3, rp });
+
+  // ---- 45.G1-G5 goods icons, money tick-up, tool cursors, themes
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, road, T } = H, S = G.S;
+    const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = '';
+    const bak = nearT('bakery', 'millbrook', 4, -3); road(bak, T('millbrook')); bak.inp = { wheat: 2 };
+    const icons = Object.keys(GOODS).filter(g => goodIcon(g, 32).getContext('2d').getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 === 3 && v > 0)).length;
+    const css = !!document.getElementById('goodIcons');
+    G.UIS.mode = 'road'; const cur = toolCursor('road'); G.UIS.mode = 'select';
+    const m0 = Math.round(MONEY.shown); S.money += 5000; renderTop(); const m1 = MONEY.shown;
+    select(bak.id); renderInspector();
+    return { icons, total: Object.keys(GOODS).length, css, cur: !!cur, m0, ticking: m1 < S.money - 1, dots: document.querySelectorAll('#insp .gd[data-g]').length };
+  });
+  await pg.waitForTimeout(1200);
+  const mon = await pg.evaluate(() => ({ shown: Math.round(MONEY.shown), money: Math.round(H.G.S.money), flash: document.getElementById('money').className }));
+  await pg.screenshot({ path: 'v_icons_panel.png', clip: { x: 1090, y: 70, width: 350, height: 560 } });
+  await pg.click('#btnMenu'); await pg.waitForTimeout(250); await pg.click('#mTheme'); await pg.waitForTimeout(300);
+  const th = await pg.evaluate(() => ({ dark: document.body.classList.contains('dark'), saved: localStorage.getItem('lh_theme') }));
+  await pg.screenshot({ path: 'v_dark.png' });
+  await pg.click('#mTheme'); await pg.waitForTimeout(100); await pg.click('#mTheme'); await pg.waitForTimeout(100);
+  const th2 = await pg.evaluate(() => document.body.className);
+  await pg.keyboard.press('Escape');
+  check('goods icons in panels and badges, money tick-up, tool cursors, dark/contrast themes', r.icons === r.total && r.css && r.cur && r.ticking && r.dots > 0 && mon.shown === mon.money && th.dark && th.saved === 'dark' && !/dark|contrast/.test(th2) && !errs.length, { ...r, mon, th, th2 });
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

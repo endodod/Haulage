@@ -197,22 +197,47 @@ function lanternNeed(b) {
   if (b.lvl < 3 || !S.research.lamps || townWants(b).includes('lanterns') || b.litDay === S.day) return null;
   return { g: 'lanterns', n: 2, prio: 1 };
 }
+// soft warm light sprite for night glows
+let glowImg = null;
+function glow(g, x, y, r, a) {
+  if (!glowImg) { glowImg = document.createElement('canvas'); glowImg.width = glowImg.height = 64; const gg = glowImg.getContext('2d'), gr = gg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,130,1)'); gr.addColorStop(.35, 'rgba(255,190,100,.55)'); gr.addColorStop(1, 'rgba(255,170,80,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, 64, 64); }
+  g.globalAlpha = Math.min(1, a); g.drawImage(glowImg, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1;
+}
 function drawNight(g, tx0, ty0, tx1, ty1, t) {
   const n = nightAmt(); if (n <= 0) return;
-  g.fillStyle = `rgba(18,26,64,${.38 * n})`;
+  // 45.D1: a multiplied blue keeps colours rich instead of greying them out
+  g.save(); g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgba(70,84,150,${.62 * n})`;
   g.fillRect(tx0 * TS, ty0 * TS, (tx1 - tx0) * TS, (ty1 - ty0) * TS);
-  g.save(); g.globalCompositeOperation = 'lighter';
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(18,26,64,${.12 * n})`;
+  g.fillRect(tx0 * TS, ty0 * TS, (tx1 - tx0) * TS, (ty1 - ty0) * TS);
+  g.globalCompositeOperation = 'lighter';
+  // lit windows on buildings that are working, and street lamps along roads in towns
+  for (const b of S.bld) {
+    if (b.kind === 'town' || b.state !== 'work' || b.x + b.w < tx0 || b.x > tx1 || b.y + b.h < ty0 || b.y > ty1) continue;
+    const x0 = b.x * TS, y0 = b.y * TS, f = .8 + .2 * Math.sin(t * 3 + b.id);
+    for (const [wx, wy] of isMake(b.kind) && !['kiln', 'sawmill'].includes(b.kind) ? [[16.5, 39], [46.5, 39]] : [[b.w * TS / 2, b.h * TS * .45]]) {
+      glow(g, x0 + wx, y0 + wy, 14, .7 * n * f);
+      g.fillStyle = `rgba(255,226,150,${.7 * n})`; g.fillRect(x0 + wx - 2.5, y0 + wy - 2, 5, 4);
+    }
+  }
+  if (cam.z > .4) for (let y = Math.max(0, ty0 | 0); y <= Math.min(MH - 1, ty1); y++) for (let x = Math.max(0, tx0 | 0); x <= Math.min(MW - 1, tx1); x++) {
+    const i = idx(x, y); if (!S.road[i] || W.town[i] < 0 || (x + y) % 2) continue;
+    const lx = x * TS + 5, ly = y * TS + 5;
+    glow(g, lx, ly, 18, .55 * n);
+    g.fillStyle = `rgba(255,240,190,${.9 * n})`; g.beginPath(); g.arc(lx, ly, 1.8, 0, 7); g.fill();
+  }
   for (const b of S.bld) {
     if (b.kind !== 'town' || !townOpen(b) || b.x < tx0 - 8 || b.x > tx1 + 8 || b.y < ty0 - 8 || b.y > ty1 + 8) continue;
     const lit = townLit(b);
     for (const p of b.plots) {
       if (!p.on) continue;
       const x = (p.x + .5) * TS, y = (p.y + .55) * TS, f = .6 + .4 * Math.sin(t * 2 + p.s * 9);
-      g.fillStyle = `rgba(255,190,90,${.22 * n * f})`; g.beginPath(); g.arc(x, y, TS * .45, 0, 7); g.fill();
+      glow(g, x, y, TS * .7, .5 * n * f);
     }
     if (lit) for (let k = 0; k < 6; k++) {
       const a = k / 6 * Math.PI * 2, x = (b.x + 1 + Math.cos(a) * 3.2) * TS, y = (b.y + 1.5 + Math.sin(a) * 3.2) * TS;
-      g.fillStyle = `rgba(255,215,120,${.35 * n})`; g.beginPath(); g.arc(x, y, TS * .8, 0, 7); g.fill();
+      glow(g, x, y, TS * 1.1, .6 * n);
     }
   }
   for (const tr of S.trucks) {

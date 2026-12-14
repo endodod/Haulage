@@ -851,7 +851,24 @@ const lineOf = b => b && b.link ? S.links.find(l => l.id === b.link) : null;
 const isLineEnd = (L, b) => L.stops[0] === b.id || L.stops[L.stops.length - 1] === b.id;
 // the stop the vehicle is at (or last left), and the one it is heading for
 const linkAt = L => BY.get(L.stops[clamp(L.veh.at || 0, 0, L.stops.length - 1)]);
-const linkNext = L => BY.get(L.stops[clamp((L.veh.at || 0) + (L.veh.end ? -1 : 1), 0, L.stops.length - 1)]);
+const linkNext = L => BY.get(L.stops[L.loop ? ((L.veh.at || 0) + 1) % L.stops.length : clamp((L.veh.at || 0) + (L.veh.end ? -1 : 1), 0, L.stops.length - 1)]);
+// loop lines: ferries, planes and airships with 3+ stops can run last stop -> first stop instead of back and forth
+const LOOP_TYPES = ['sea', 'air', 'airship'];
+const canLoop = L => !!L && LOOP_TYPES.includes(L.type) && L.stops.length >= 3;
+function setLoop(L, on, free) {
+  const v = L.veh;
+  const restart = () => { v.at = clamp(v.at || 0, 0, L.stops.length - 1); v.state = 'wait'; v.timer = 1; v.v = 0; v.s = L.stopS[v.at]; v.end = L.loop ? 0 : v.at === L.stops.length - 1 ? 1 : 0; v.face = undefined; };
+  if (!on) { if (!L.loop) return ''; L.loop = false; L.loopLeg = null; linkGeom(L); restart(); return ''; }
+  if (L.loop) return '';
+  if (!canLoop(L)) return 'A loop needs a ferry, plane or airship line with 3 or more stops';
+  const a = BY.get(L.stops[L.stops.length - 1]), b = BY.get(L.stops[0]);
+  const m = S.money; S.money = 1e12; const plan = planLeg(L.type, a, b); S.money = m;
+  if (!plan.ok || !plan.poly) return 'Can’t close the loop: ' + (plan.reason || 'no route');
+  if (!free) { if (plan.cost > S.money) return 'Not enough money to close the loop (' + fmt(plan.cost) + ')'; spend(plan.cost); L.cost += plan.cost; }
+  L.loop = true; L.loopLeg = { tiles: [], poly: plan.poly, cost: plan.cost };
+  linkGeom(L); restart();
+  return '';
+}
 function planExtend(L, end, c) {
   const no = reason => ({ ok: false, reason, cost: 0 });
   if (!L || !isLineEnd(L, end)) return no('Add stops at either end of the line');
@@ -863,13 +880,13 @@ function planExtend(L, end, c) {
 }
 // recompute the line's path from its legs: one polyline through all stops
 function linkGeom(L) {
-  const X = [], Y = [], at = [];
-  L.legs.forEach((lg, k) => { const p = lg.poly; for (let i = k ? 1 : 0; i < p.X.length; i++) { X.push(p.X[i]); Y.push(p.Y[i]); } at.push(X.length - 1); });
+  const X = [], Y = [], at = [], legs = L.loop && L.loopLeg ? L.legs.concat([L.loopLeg]) : L.legs;
+  legs.forEach((lg, k) => { const p = lg.poly; for (let i = k ? 1 : 0; i < p.X.length; i++) { X.push(p.X[i]); Y.push(p.Y[i]); } at.push(X.length - 1); });
   L.poly = mkPoly(X.map((x, i) => [x, Y[i]]));
   const n = L.stops.length, sS = [0];
   for (const i of at) sS.push(L.poly.cum[i]);
-  const off0 = Math.min(sS[1] / 2, LINK_OFF[L.type]), off1 = Math.min((sS[n - 1] - sS[n - 2]) / 2, LINK_OFF[L.type]);
-  sS[0] = off0; sS[n - 1] -= off1;
+  // a loop's path ends back at the first stop (stopS[n]); its stops sit right on the harbours, no end offsets
+  if (!(L.loop && L.loopLeg)) { const off0 = Math.min(sS[1] / 2, LINK_OFF[L.type]), off1 = Math.min((sS[n - 1] - sS[n - 2]) / 2, LINK_OFF[L.type]); sS[0] = off0; sS[n - 1] -= off1; }
   L.stopS = sS;
   L.tiles = [].concat(...L.legs.map(lg => lg.tiles || []));
   L.a = L.stops[0]; L.b = L.stops[n - 1];
@@ -877,6 +894,7 @@ function linkGeom(L) {
 }
 function extendLink(L, end, c, plan, free) {
   if (!plan || !plan.ok || !plan.poly || c.link) return false;
+  if (L.loop) setLoop(L, false, true);
   if (!free) spend(plan.cost);
   const atFront = L.stops[0] === end.id && L.stops[L.stops.length - 1] !== end.id;
   if (L.type === 'rail') for (const i of plan.tiles || []) S.rail[i]++;
@@ -910,6 +928,7 @@ function removeStop(L, b) {
   const k = L.stops.indexOf(b.id);
   if (k < 0) return 'Not on this line';
   if (L.stops.length <= 2) { removeLink(L); return ''; }
+  if (L.loop) setLoop(L, false, true);
   const n = L.stops.length, v = L.veh;
   let plan = null;
   if (k > 0 && k < n - 1) {
@@ -1090,7 +1109,7 @@ function vehDest(L) {
   const v = L.veh, D = {}, n = L.stops.length;
   let left = Object.assign({}, v.cargo);
   for (const j in v.dest || {}) for (const g in v.dest[j]) { const k = Math.min(v.dest[j][g], left[g] || 0); if (k > 0) { D[j] = D[j] || {}; add(D[j], g, k); add(left, g, -k); } }
-  const last = v.end ? 0 : n - 1;
+  const last = L.loop ? ((v.at || 0) - 1 + n) % n : v.end ? 0 : n - 1;
   for (const g in left) if (left[g] > 0) { D[last] = D[last] || {}; add(D[last], g, left[g]); }
   return D;
 }
@@ -1111,9 +1130,10 @@ function linkSpeed(L) {
 function loadLink(L, P, here, room) {
   const v = L.veh, n = P.length, d = v.end ? -1 : 1, need = L.need || [];
   if (!v.dest) v.dest = {};
-  const ahead = []; for (let j = v.at + d; j >= 0 && j < n; j += d) ahead.push(j);
+  const ahead = [], behind = [];
+  if (L.loop) for (let k = 1; k < n; k++) ahead.push((v.at + k) % n);
+  else { for (let j = v.at + d; j >= 0 && j < n; j += d) ahead.push(j); for (let j = v.at - d; j >= 0 && j < n; j -= d) behind.push(j); }
   if (!ahead.length) return;
-  const behind = []; for (let j = v.at - d; j >= 0 && j < n; j -= d) behind.push(j);
   const give = (j, g, k) => { add(v.cargo, g, k); v.dest[j] = v.dest[j] || {}; add(v.dest[j], g, k); add(here.sendQ, g, -k); room -= k; if (need[j] && need[j][g]) need[j][g] -= k; };
   for (const g in here.sendQ) {
     for (const j of ahead) {
@@ -1133,7 +1153,8 @@ function updateLink(L, dt) {
     v.timer -= dt; if (v.timer > 0) return;
     if (L.type === 'sea' && eventOn('storm')) { v.timer = 1; return; }
     if (linkHalted(L)) { v.timer = 1; return; }
-    if (v.at + (v.end ? -1 : 1) < 0 || v.at + (v.end ? -1 : 1) >= n) v.end = 1 - v.end;
+    if (L.loop) v.end = 0;
+    else if (v.at + (v.end ? -1 : 1) < 0 || v.at + (v.end ? -1 : 1) >= n) v.end = 1 - v.end;
     const here = P[v.at];
     trainFuelOk(L, here);
     loadLink(L, P, here, Math.floor(linkCap(L) * linkLoadMult(L, here)) - sum(v.cargo));
@@ -1142,18 +1163,20 @@ function updateLink(L, dt) {
     return;
   }
   if (v.broke > S.t) return;
-  const nxt = clamp(v.at + (v.end ? -1 : 1), 0, n - 1), target = L.stopS[nxt];
+  const nxt = L.loop ? Math.min(v.at + 1, n) : clamp(v.at + (v.end ? -1 : 1), 0, n - 1), target = L.stopS[nxt];
   const dir = Math.sign(target - v.s), rem = Math.abs(target - v.s);
   const acc = L.type === 'sea' || L.type === 'river' ? 10 : L.type === 'cable' || L.type === 'airship' ? 20 : L.type === 'rail' ? 30 : 40;
   const vmax = Math.min(linkSpeed(L) * (v.nofuel ? NOFUEL_SPEED : 1), Math.sqrt(2 * acc * rem) + 4);
   v.v = v.v < vmax ? Math.min(vmax, v.v + acc * dt) : vmax;
   v.s += dir * Math.min(rem, v.v * dt);
   if (Math.abs(target - v.s) < .05) {
-    v.s = target; v.at = nxt; v.state = 'wait'; v.timer = L.type === 'sea' || L.type === 'river' ? 2.5 : 1.5; v.v = 0;
-    const D = vehDest(L), there = P[nxt], endStop = nxt === 0 || nxt === n - 1;
+    // on a loop, reaching the end of the path (index n) means being back at the first stop
+    const real = L.loop ? nxt % n : nxt;
+    v.s = L.loop && nxt === n ? L.stopS[0] : target; v.at = real; v.state = 'wait'; v.timer = L.type === 'sea' || L.type === 'river' ? 2.5 : 1.5; v.v = 0;
+    const D = vehDest(L), there = P[real], endStop = !L.loop && (real === 0 || real === n - 1);
     // unload what is addressed here (and everything, at the end of the line)
-    for (const j in D) if (+j === nxt || endStop) for (const g in D[j]) { add(there.recv, g, D[j][g]); add(v.cargo, g, -D[j][g]); }
-    v.dest = {}; for (const j in D) if (!(+j === nxt || endStop)) v.dest[j] = D[j];
+    for (const j in D) if (+j === real || endStop) for (const g in D[j]) { add(there.recv, g, D[j][g]); add(v.cargo, g, -D[j][g]); }
+    v.dest = {}; for (const j in D) if (!(+j === real || endStop)) v.dest[j] = D[j];
     if (endStop) { v.cargo = {}; v.dest = {}; v.end = nxt === 0 ? 0 : 1; }
   }
 }
@@ -1820,13 +1843,13 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, hw,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
-    links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
+    links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data);
   return data;
@@ -1873,6 +1896,7 @@ function deserialize(data) {
       const l = buildLink(L.type, st[0], st[1], planLink(L.type, st[0], st[1]), true);
       if (l) for (let k = 2; k < st.length; k++) if (st[k]) extendLink(l, st[k - 1], st[k], planLeg(L.type, st[k - 1], st[k]), true);
       S.money = m;
+      if (l && L.loop) setLoop(l, true, true);
       if (l) {
         const n = l.stops.length;
         l.cost = L.cost; l.veh.cargo = L.cargo || {};

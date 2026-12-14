@@ -1,8 +1,8 @@
 'use strict';
 // ======================= UI & input =======================
 const $ = id => document.getElementById(id);
-const gchip = g => `<span class="chip"><i class="gd" style="--c:${GOODS[g].c}"></i>${GOODS[g].name}</span>`;
-const gdot = g => `<i class="gd" style="--c:${GOODS[g].c}"></i>`;
+const gchip = g => `<span class="chip"><i class="gd" data-g="${g}" style="--c:${GOODS[g].c}"></i>${GOODS[g].name}</span>`;
+const gdot = g => `<i class="gd" data-g="${g}" style="--c:${GOODS[g].c}"></i>`;
 let SPEED = 1, lastSpeed = 1, soundOn = true;
 const THUMB = {};
 
@@ -86,6 +86,7 @@ function buildDock() {
     toggleCat(c);
   };
   $('fly').onclick = e => {
+    const ar = e.target.closest('.flyArr'); if (ar) { const f = $('fly'); f.scrollBy({ left: (ar.classList.contains('l') ? -1 : 1) * f.clientWidth * .8, behavior: 'smooth' }); return; }
     const c = e.target.closest('.card'); if (!c) return;
     const k = c.dataset.k;
     if (!isUnlocked(k)) { err(`${KINDS[k].name} needs research: <b>${RBYID[KINDS[k].req].name}</b>`); return; }
@@ -96,11 +97,22 @@ function buildDock() {
     const c = e.target.closest('.card'); if (!c) return hideTip();
     const K = KINDS[c.dataset.k];
     let extra = '';
-    if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + GOODS[g].name).join(' + ')} → ${GOODS[K.out].name}</div>`;
-    else if (K.out) extra = `<div class="m">Makes ${GOODS[K.out].name} · bigger patches yield more</div>`;
+    if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gdot(g) + GOODS[g].name).join(' + ')} → ${gdot(K.out)}${GOODS[K.out].name}</div>`;
+    else if (K.out) extra = `<div class="m">Makes ${gdot(K.out)}${GOODS[K.out].name} · bigger patches yield more</div>`;
     showTip(`<b>${K.name}</b> · ${fmt(K.cost)}<br>${K.desc}${extra}`, e.clientX, e.clientY - 120);
   });
   $('fly').addEventListener('pointerleave', hideTip);
+  // point 47: the menu scrolls sideways; a normal mouse wheel scrolls it too
+  $('fly').addEventListener('scroll', flyArrows);
+  $('fly').addEventListener('wheel', e => {
+    const f = $('fly'); if (f.scrollWidth <= f.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { f.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 30 : 1); e.preventDefault(); }
+  }, { passive: false });
+}
+// arrows at the ends of the building menu, shown only when there is more to scroll to that side
+function flyArrows() {
+  const f = $('fly'), l = f.querySelector('.flyArr.l'), r = f.querySelector('.flyArr.r'); if (!l) return;
+  l.classList.toggle('off', f.scrollLeft < 4); r.classList.toggle('off', f.scrollLeft + f.clientWidth > f.scrollWidth - 4);
 }
 function toggleCat(c) {
   if (openCat === c) { openCat = null; if (UIS.mode === 'build') setMode('select'); }
@@ -115,13 +127,20 @@ function refreshDock() {
   const f = $('fly');
   if (!openCat) { f.classList.add('hidden'); return; }
   f.classList.remove('hidden');
-  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
+  // unlocked buildings first, so what you can build is in view without scrolling
+  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
     const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
-  if (f._h !== html) { f.innerHTML = html; f._h = html; }
+  const full = '<button class="flyArr l" title="Scroll left">‹</button>' + html + '<button class="flyArr r" title="Scroll right">›</button>';
+  if (f._h !== full) {
+    const keep = f._cat === openCat ? f.scrollLeft : 0;
+    f.innerHTML = full; f._h = full; f.scrollLeft = keep; f._cat = openCat;
+    flyArrows();
+    const on = f.querySelector('.card.on'); if (on && (on.offsetLeft < f.scrollLeft || on.offsetLeft + on.offsetWidth > f.scrollLeft + f.clientWidth)) f.scrollLeft = on.offsetLeft - 8;
+  }
 }
 
 // ---------- modes ----------
@@ -230,6 +249,7 @@ function renderInspector(force) {
       if (multi || (S.research.multistop && MULTI_TYPES.includes(lt))) {
         h += `<div class="route">${P.map((x, k) => `<div class="row"><span class="rs ${x === b ? 'me' : ''}">${k + 1}</span><span style="flex:1">${x === b ? '<b>This ' + LINK_END[lt] + '</b>' : nearTown(x)}${linkAt(L) === x && L.veh.state === 'wait' ? ' · ' + LINK_VEH[lt].toLowerCase() + ' here' : ''}</span>${multi ? `<button class="btn ghost" style="flex:none;width:auto;padding:2px 8px;font-size:11px" data-act="unstop" data-id="${x.id}">Remove stop</button>` : ''}</div>`).join('')}</div>`;
         if (isLineEnd(L, b) && MULTI_TYPES.includes(lt)) h += S.research.multistop ? `<button class="btn" data-act="extend">Add a stop after this one</button>` : '';
+        if (canLoop(L)) h += L.loop ? `<div class="muted">Runs in a loop: after the last stop it goes straight back to the first.</div><button class="btn ghost" data-act="loop">Run back and forth instead</button>` : `<button class="btn ghost" data-act="loop">Run in a loop (last stop → first)</button>`;
       }
       h += `</div>`;
       const v = L.veh, at = linkAt(L), to = linkNext(L), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
@@ -346,6 +366,7 @@ function initInspector() {
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'belt') { setMode('belt'); UIS.beltFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'unbelt') { const l = S.belts.find(x => x.id === +a.dataset.id); if (l) { const r = removeBelt(l, true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); } }
+    else if (act === 'loop') { const L = lineOf(b); if (L) { const r = setLoop(L, !L.loop); if (r) err(r); else { HOOK.toast(L.loop ? 'The line now runs in a loop' : 'The line now runs back and forth'); HOOK.sound('click'); } } }
     else if (act === 'extend') { setMode('link'); UIS.linkType = KINDS[b.kind].link; UIS.linkFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'unstop') { const L = S.links.find(l => l.id === b.link), x = BY.get(+a.dataset.id); if (L && x) { const why = removeStop(L, x); if (why) err(why); else { HOOK.toast('Stop removed'); HOOK.sound('remove'); } } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
@@ -473,7 +494,7 @@ function closeModal() {
   if (m.dataset.kind === 'over') return;
   const k = m.dataset.kind;
   m.classList.add('hidden'); m._h = ''; m.dataset.kind = '';
-  if (k === 'chapter' && m._pan) { const [x, y] = m._pan; cam.x = x * TS; cam.y = y * TS; cam.tz = .8; clampCam(); m._pan = null; }
+  if (k === 'chapter' && m._pan) { const [x, y] = m._pan; glideTo(x * TS, y * TS, .8); m._pan = null; }
 }
 function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
@@ -487,7 +508,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -549,9 +570,10 @@ function initMini() {
   const c = $('minicv'); MINIBASE = document.createElement('canvas'); MINIBASE.width = c.width; MINIBASE.height = c.height;
   { const g = MINIBASE.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(TERRAIN.low, 0, 0, c.width, c.height); }
   let down = false;
-  const go = e => { const r = c.getBoundingClientRect(); cam.x = (e.clientX - r.left) / r.width * MW * TS; cam.y = (e.clientY - r.top) / r.height * MH * TS; clampCam(); };
-  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); go(e); });
-  c.addEventListener('pointermove', e => { if (down) go(e); });
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * MW * TS, (e.clientY - r.top) / r.height * MH * TS]; };
+  const go = e => { const [x, y] = at(e); cam.x = x; cam.y = y; cam.gx = null; clampCam(); };
+  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = at(e); glideTo(x, y); });
+  c.addEventListener('pointermove', e => { if (down && e.buttons) go(e); });
   c.addEventListener('pointerup', () => down = false);
 }
 function drawMini() {
@@ -579,7 +601,7 @@ function drawMini() {
 
 // ---------- top bar ----------
 function renderTop() {
-  $('money').textContent = fmt(S.money);
+  if (typeof moneyTo === 'function') moneyTo(S.money); else $('money').textContent = fmt(S.money);
   $('money').classList.toggle('neg', S.money < 0);
   const inc = Math.round(incomePerMin());
   const ie = $('income'); ie.textContent = `+${fmt(inc)} / min`; ie.classList.toggle('pos', inc > 0);
@@ -607,10 +629,22 @@ function clampCam() {
 }
 const ZMIN = .2, ZMAX = 2.6;
 function zoomAt(sx, sy, factor) {
-  cam.tz = clamp(cam.tz * factor, photoOn ? .08 : ZMIN, photoOn ? 5 : ZMAX);
+  cam.tz = clamp(cam.tz * factor, photoOn ? .08 : ZMIN, photoOn ? 5 : ZMAX); cam.gx = null;
   const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.sx = sx; cam.sy = sy;
 }
+// smooth camera glide (45.F4): eased pan to a target; any pan by hand cancels it
+function glideTo(x, y, z) { cam.gx = x; cam.gy = y; cam.lx = cam.x; cam.ly = cam.y; if (z) cam.tz = clamp(z, ZMIN, ZMAX); cam.ax = null; }
 function stepCam(dt) {
+  if (cam.gx != null) {
+    if (KEYS.has('a') || KEYS.has('d') || KEYS.has('w') || KEYS.has('s') || KEYS.has('arrowleft') || KEYS.has('arrowright') || KEYS.has('arrowup') || KEYS.has('arrowdown')) cam.gx = null;
+    // someone moved the camera directly since the last step (a pan, a jump): stop gliding
+    else if (cam.lx != null && (cam.x !== cam.lx || cam.y !== cam.ly)) cam.gx = null;
+    else {
+      const k = 1 - Math.exp(-dt * 7); cam.x = lerp(cam.x, cam.gx, k); cam.y = lerp(cam.y, cam.gy, k); clampCam();
+      cam.lx = cam.x; cam.ly = cam.y;
+      if (Math.hypot(cam.x - cam.gx, cam.y - cam.gy) < 1) { cam.x = cam.gx; cam.y = cam.gy; cam.gx = null; clampCam(); }
+    }
+  }
   if (Math.abs(cam.z - cam.tz) > .0005) {
     cam.z = lerp(cam.z, cam.tz, 1 - Math.exp(-dt * 14));
     if (cam.ax != null) { cam.x = cam.ax - (cam.sx - VW / 2) / cam.z; cam.y = cam.ay - (cam.sy - VH / 2) / cam.z; }
@@ -680,7 +714,7 @@ function initInput() {
         return;
       }
       if (drag.moved || drag.pan) {
-        cam.x = drag.cx - (e.clientX - drag.sx) / cam.z; cam.y = drag.cy - (e.clientY - drag.sy) / cam.z; cam.ax = null; clampCam();
+        cam.x = drag.cx - (e.clientX - drag.sx) / cam.z; cam.y = drag.cy - (e.clientY - drag.sy) / cam.z; cam.ax = null; cam.gx = null; clampCam();
         cv.style.cursor = 'grabbing';
       }
       return;
@@ -750,6 +784,7 @@ function initInput() {
     else if (k === 'l') openLedger();
     else if (k === 't') openStats();
     else if (k === 'o') toggleSupply();
+    else if (k === 'm') toggleMapView();
     else if (k === 'p') togglePhoto();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
@@ -881,7 +916,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };

@@ -501,6 +501,25 @@ function drawScaffold(g, b, x0, y0, W0, H0, t) {
   g.fillStyle = '#d9b48a'; for (let y = bot - 10; y >= bot - h; y -= 20) { g.fillRect(x0 + 2, y - 1.5, W0 - 4, 3); }
 }
 
+// zoomed far out, buildings become clean flat icons (45.F2): a rounded tile in the roof colour with
+// a white rim; towns are drawn as before, their labels carry the names
+const ICON_Z = .34;
+function drawBuildingIcons(g, vis) {
+  const lw = 2.2 / cam.z;
+  for (const b of S.bld) {
+    if (!vis(b.x, b.y, b.w, b.h)) continue;
+    if (b.kind === 'town') { drawBuilding(g, b, 0, false); continue; }
+    const K = KINDS[b.kind], c = b.kind === 'depot' ? (b.color || K.roof) : K.roof, x = b.x * TS, y = b.y * TS, w = b.w * TS, h = b.h * TS;
+    g.fillStyle = 'rgba(60,45,30,.25)'; rr(g, x + 4, y + 7, w - 6, h - 6, 12); g.fill();
+    g.fillStyle = c; rr(g, x + 3, y + 3, w - 6, h - 6, 12); g.fill();
+    g.strokeStyle = '#fffaf0'; g.lineWidth = lw; g.stroke();
+    const st = (isGather(b.kind) || isMake(b.kind)) && stalledNow(b);
+    const mark = K.out ? GOODS[K.out].c : isPort(b.kind) ? '#fffaf0' : b.kind === 'depot' ? '#fffaf0' : null;
+    if (mark) { g.fillStyle = mark; g.beginPath(); g.arc(x + w / 2, y + h / 2, Math.min(w, h) * .2, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = lw * .6; g.stroke(); }
+    if (st) { g.fillStyle = 'rgba(200,190,180,.6)'; rr(g, x + 3, y + 3, w - 6, h - 6, 12); g.fill(); }
+  }
+}
+
 // ---------------- vehicles ----------------
 // opt.reefer: white insulated box with a blue stripe (45.C1); opt.long: extra box length for bigger trucks
 function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha, opt) {
@@ -992,7 +1011,7 @@ function drawBadge(b, st, t) {
     ctx.fillStyle = '#f0a13a'; rr(ctx, -6, -3, 12, 9, 2); ctx.fill();
     ctx.fillStyle = '#f0a13a'; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(5, -4); ctx.lineTo(-5, -4); ctx.fill();
   } else if (st.icon === 'want') {
-    st.g.forEach((gname, k) => { const x = -w / 2 + 11 + k * 11; circ(ctx, x, 0, 4.5, GOODS[gname].c); if (gname === 'wool') { ctx.strokeStyle = '#c9bfae'; ctx.lineWidth = 1; ctx.stroke(); } });
+    st.g.forEach((gname, k) => { const x = -w / 2 + 11 + k * 11; ctx.drawImage(goodIcon(gname, 32), x - 5.5, -5.5, 11, 11); });
   } else if (st.icon === 'busy') {
     drawTruckShape(ctx, -3, 0, 0, '#5b8fd1', null, 1);
     ctx.fillStyle = '#e9a23b'; ctx.font = '900 11px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', 9, 0); ctx.textBaseline = 'alphabetic';
@@ -1095,7 +1114,7 @@ function drawMask(g, m) {
 // to its chunk gets covered or freed, the overlays change, or the season turns to winter.
 const COMP_Z = .6, COMP_MAX_PX = 16e6; // soft cap: images used this frame are never evicted
 const comps = new Map(); // `${k}:${level}` -> { c, sig, src, px }
-let compPx = 0, treesByChunk = null, compOn = false, compSnow = 0, compFrame = 0;
+let compPx = 0, treesByChunk = null, compOn = false, compSnow = 0, compFrame = 0, compSeason = 0;
 function treeBlocked(tr) { return S.occ[tr.i] || S.road[tr.i] || S.rail[tr.i]; }
 function chunkTrees(k) {
   if (!treesByChunk) {
@@ -1112,10 +1131,12 @@ function chunkTrees(k) {
   }
   return out;
 }
+// 45.H4: at any zoom, a full autumn/spring tint and full snow are baked in too, so those seasons
+// cost no screen-sized overlay; the tint is applied per pixel, so it follows the painted coast
 function compositeChunk(k, l, img) {
-  if (!compOn) return img;
-  const key = k + ':' + l, trees = chunkTrees(k);
-  let sig = (lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0)) * 6 + compSnow + (treeAutumn ? 3 : 0);
+  if (!compOn && !compSeason && compSnow !== 2) return img;
+  const key = k + ':' + l + (compOn ? 't' : ''), trees = compOn ? chunkTrees(k) : [];
+  let sig = ((compOn ? lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0) : 0) * 6 + compSnow + (treeAutumn ? 3 : 0)) * 32 + compSeason;
   for (const tr of trees) if (treeBlocked(tr)) sig = (sig * 31 + tr.i) | 0;
   let e = comps.get(key);
   if (e && e.sig === sig && e.src === img) { e.f = compFrame; comps.delete(key); comps.set(key, e); return e.c; } // keep in LRU order
@@ -1126,10 +1147,12 @@ function compositeChunk(k, l, img) {
   c.width = img.width; c.height = img.height;
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0);
+  // tint strength in quarter steps, so a season fading in rebuilds the composites four times instead of drawing an overlay
+  if (compSeason) { const st = (compSeason % 10) / 4; tintPixels(g, c.width, c.height, compSeason < 20 ? [236, 168, 72, .24 * st] : [150, 222, 110, .2 * st]); }
   g.imageSmoothingEnabled = true;
   // snow goes under the trees, as it does when drawn live
   if (compSnow === 2) { if (!snowMask) snowMask = makeSnowMask(); g.drawImage(snowMask, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res); }
-  for (const m of [lockMask, typeof fogMask !== 'undefined' ? fogMask : null]) if (m) g.drawImage(m, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res);
+  if (compOn) for (const m of [lockMask, typeof fogMask !== 'undefined' ? fogMask : null]) if (m) g.drawImage(m, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res);
   g.setTransform(res / TS, 0, 0, res / TS, -x0 * res, -y0 * res);
   for (const tr of trees) if (!treeBlocked(tr)) drawTree(g, tr, compSnow > 0 || (tr.pine && tr.snowy));
   e = { c, sig, src: img, px: c.width * c.height, f: compFrame }; comps.delete(key); comps.set(key, e); compPx += e.px;
@@ -1151,14 +1174,34 @@ function updateLockMask() {
   const lk = S.chapter + (isFree() ? 100 : 0);
   if (lockCh !== lk) {
     lockCh = lk;
-    lockMask = landMask(i => W.ter[i] !== WATER && W.reg[i] && !regionOpen(W.reg[i]) ? [96, 92, 108, 120] : [96, 92, 108, 0]);
+    // soft parchment fog with a little mottling (45.F5)
+    lockMask = landMask(i => W.ter[i] !== WATER && W.reg[i] && !regionOpen(W.reg[i]) ? [232 - hash2(i, 7) * 18 | 0, 220 - hash2(i, 7) * 18 | 0, 192 - hash2(i, 7) * 14 | 0, 150 + hash2(i % MW >> 1, (i / MW | 0) >> 1) * 40 | 0] : [232, 220, 192, 0]);
+    lockBorder = regionBorders(0);
   }
+}
+let lockBorder = null;
+// border lines between regions as one Path2D; open = 0: only where open land meets locked land; -1: all regions
+function regionBorders(open) {
+  const P = new Path2D(), land = i => W.ter[i] !== WATER && W.reg[i];
+  const edge = (a, b) => land(a) && land(b) && W.reg[a] !== W.reg[b] && (open < 0 || regionOpen(W.reg[a]) !== regionOpen(W.reg[b]));
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y);
+    if (x + 1 < MW && edge(i, i + 1)) { P.moveTo((x + 1) * TS, y * TS); P.lineTo((x + 1) * TS, (y + 1) * TS); }
+    if (y + 1 < MH && edge(i, i + MW)) { P.moveTo(x * TS, (y + 1) * TS); P.lineTo((x + 1) * TS, (y + 1) * TS); }
+  }
+  return P;
+}
+let allBorders = null;
+function drawLockBorder(g, t) {
+  if (!lockBorder) return;
+  g.save(); g.strokeStyle = 'rgba(120,100,80,.55)'; g.lineWidth = Math.max(2, 2.5 / cam.z); g.setLineDash([TS * .5, TS * .5]); g.lineDashOffset = -TS * .25; g.stroke(lockBorder); g.restore();
 }
 function drawOverlays(g) {
   drawSeasonTint(g);
   if (!compOn) drawMask(g, lockMask);
+  drawLockBorder(g);
   const w = winterAmt();
-  if (w > 0 && !(compOn && compSnow === 2)) {
+  if (w > 0 && compSnow !== 2) {
     if (!snowMask) snowMask = makeSnowMask();
     g.globalAlpha = w; drawMask(g, snowMask); g.globalAlpha = 1;
   }
@@ -1168,8 +1211,20 @@ let treeAutumn = false, autumnMask = null, springMask = null;
 function seasonPh() { const sd = DAY * SEASON_DAYS; return (S.t % (sd * 4)) / sd; }
 function autumnAmt() { const ph = seasonPh(); return smooth(1.8, 2.1, ph) * (1 - smooth(2.8, 3, ph)); }
 function springAmt() { const ph = seasonPh(); return smooth(0, .15, ph) * (1 - smooth(.55, .9, ph)); }
+// blend a tint into the grassy pixels of an image (not water, rock, snow or sand)
+function tintPixels(g, w, h, [tr, tg, tb, k]) {
+  const im = g.getImageData(0, 0, w, h), D = im.data;
+  for (let o = 0; o < D.length; o += 4) {
+    const r = D[o], gg = D[o + 1], b = D[o + 2];
+    if (gg - b < 30 || b > r + 20) continue;
+    const kk = k * Math.min(1, (gg - b - 30) / 25);
+    D[o] = r + (tr - r) * kk; D[o + 1] = gg + (tg - gg) * kk; D[o + 2] = b + (tb - b) * kk;
+  }
+  g.putImageData(im, 0, 0);
+}
 function drawSeasonTint(g) {
-  const a = autumnAmt(), s = springAmt();
+  let a = autumnAmt(), s = springAmt();
+  a = 0; s = 0; // baked into the terrain composites in quarter steps (compositeChunk)
   // skip tiles next to water: the painted coast is wavy, the 1 px per tile mask isn't
   const wet = i => W.ter[i] === WATER, x = i => i % MW;
   const land = (r, gg, b, al) => i => wet(i) || W.ter[i] === MTN || (x(i) > 0 && wet(i - 1)) || (x(i) < MW - 1 && wet(i + 1)) || (i >= MW && wet(i - MW)) || (i < MW * (MH - 1) && wet(i + MW)) ? [r, gg, b, 0] : [r, gg, b, al];
@@ -1199,7 +1254,20 @@ function drawStorm(t) {
   ctx.strokeStyle = 'rgba(220,235,250,.45)'; ctx.lineWidth = 1.2; ctx.beginPath();
   for (const r of rain) { const x = ((r.x * VW - t * 90 * r.s) % VW + VW) % VW, y = (r.y * VH + t * 420 * r.s) % VH; ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 12); }
   ctx.stroke();
+  // 45.D4: lightning every few seconds, a double flash with a bolt
+  if (!bolt.next || t > bolt.next + 5) bolt.next = t + 2 + Math.random() * 3;
+  if (t >= bolt.next) {
+    bolt.at = t; bolt.next = t + 4 + Math.random() * 6; bolt.pts = [];
+    let x = VW * (.15 + Math.random() * .7), y = 0; while (y < VH * .55) { bolt.pts.push([x, y]); x += (Math.random() - .5) * 60; y += 20 + Math.random() * 35; }
+  }
+  const u = t - bolt.at;
+  if (u >= 0 && u < .45) {
+    const a = u < .08 ? 1 : u < .14 ? .3 : u < .22 ? .8 : 1 - smooth(.22, .45, u);
+    ctx.fillStyle = `rgba(235,240,255,${.35 * a})`; ctx.fillRect(0, 0, VW, VH);
+    if (u < .22) { ctx.strokeStyle = `rgba(255,255,255,${.9 * a})`; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath(); bolt.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+  }
 }
+const bolt = { next: 0, at: -9, pts: [] };
 // ---------------- landmarks ----------------
 // the second landmark: a tall tower beside the first, scaffolded while it's being built
 function drawLandmark2(g, b, t) {
@@ -1304,6 +1372,33 @@ function drawBelts(g, t) {
     strokeBelt(g, mkPoly(UIS.beltPlan.tiles.length > 1 ? UIS.beltPlan.tiles.map(c) : [c(UIS.beltPlan.tiles[0]), c(UIS.beltPlan.tiles[0]).map(v => v + .1)]), UIS.beltPlan.ok);
   }
 }
+// point 46: while placing a building, town land (kept free for houses) is tinted red with an outline,
+// so you see where you can't build before trying
+function drawTownLand(g) {
+  const x0 = Math.max(0, Math.floor(VIS.tx0)), y0 = Math.max(0, Math.floor(VIS.ty0)), x1 = Math.min(MW - 1, Math.ceil(VIS.tx1)), y1 = Math.min(MH - 1, Math.ceil(VIS.ty1));
+  const town = (x, y) => inb(x, y) && W.town[idx(x, y)] >= 0 && W.ter[idx(x, y)] !== WATER;
+  if (!drawTownLand.pat) {
+    const p = document.createElement('canvas'); p.width = p.height = 16; const pg = p.getContext('2d');
+    pg.fillStyle = 'rgba(238,78,66,.16)'; pg.fillRect(0, 0, 16, 16);
+    pg.strokeStyle = 'rgba(214,60,50,.45)'; pg.lineWidth = 3; pg.beginPath(); for (const o of [-16, 0, 16]) { pg.moveTo(o, 16); pg.lineTo(o + 16, 0); } pg.stroke();
+    drawTownLand.pat = g.createPattern(p, 'repeat');
+  }
+  g.fillStyle = drawTownLand.pat;
+  g.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (town(x, y)) g.rect(x * TS, y * TS, TS, TS);
+  g.fill();
+  g.strokeStyle = 'rgba(205,70,60,.75)'; g.lineWidth = 2 / Math.max(.5, cam.z); g.setLineDash([6, 5]);
+  g.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!town(x, y)) continue;
+    const X = x * TS, Y = y * TS;
+    if (!town(x, y - 1)) { g.moveTo(X, Y); g.lineTo(X + TS, Y); }
+    if (!town(x, y + 1)) { g.moveTo(X, Y + TS); g.lineTo(X + TS, Y + TS); }
+    if (!town(x - 1, y)) { g.moveTo(X, Y); g.lineTo(X, Y + TS); }
+    if (!town(x + 1, y)) { g.moveTo(X + TS, Y); g.lineTo(X + TS, Y + TS); }
+  }
+  g.stroke(); g.setLineDash([]);
+}
 function drawGhosts(g, t) {
   const m = UIS.mode;
   if (m === 'build' && UIS.hover) {
@@ -1318,6 +1413,7 @@ function drawGhosts(g, t) {
       for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (inb(xx, yy) && W.dep[idx(xx, yy)] === K.dep && seenAt(idx(xx, yy))) tileRect(g, idx(xx, yy), 'rgba(255,214,90,.35)', 'rgba(220,160,30,.8)');
     }
     drawPollution(g);
+    drawTownLand(g);
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
     drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);
@@ -1332,7 +1428,17 @@ function drawGhosts(g, t) {
     g.beginPath();
     p.tiles.forEach((i, k) => { const x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS; k ? g.lineTo(x, y) : g.moveTo(x, y); });
     if (p.tiles.length === 1) { const i = p.tiles[0]; g.lineTo((i % MW + .5) * TS + .1, (((i / MW) | 0) + .5) * TS); }
-    g.stroke(); g.restore();
+    g.stroke();
+    // marching dashes along the drag path (45.E4); a blocked plan shows a red dashed line to the cursor
+    g.globalAlpha = .9; g.lineWidth = 3; g.strokeStyle = '#fffdf6'; g.setLineDash([7, 9]); g.lineDashOffset = -t * 40;
+    g.beginPath(); p.tiles.forEach((i, k) => { const x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS; k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+    if (!p.ok && p._g != null && p.tiles.length) {
+      const a = p.tiles[0], b = p._g;
+      g.strokeStyle = '#d9534f'; g.lineWidth = 4; g.setLineDash([6, 7]);
+      g.beginPath(); g.moveTo((a % MW + .5) * TS, (((a / MW) | 0) + .5) * TS); g.lineTo((b % MW + .5) * TS, (((b / MW) | 0) + .5) * TS); g.stroke();
+      g.setLineDash([]); tileRect(g, b, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.95)');
+    }
+    g.setLineDash([]); g.restore();
     for (const i of p.tiles) if (W.ter[i] === WATER && !S.road[i]) tileRect(g, i, 'rgba(255,255,255,.25)', 'rgba(255,255,255,.7)');
   } else if (m === 'road' && UIS.hover) {
     const [x, y] = UIS.hover; if (inb(x, y)) tileRect(g, idx(x, y), 'rgba(255,255,255,.35)', 'rgba(255,255,255,.9)');
@@ -1368,9 +1474,13 @@ function drawGhosts(g, t) {
   }
   // selection outline (soft, rounded)
   const sb = UIS.sel && BY.get(UIS.sel);
-  if (sb) {
-    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; rr(g, sb.x * TS - 2, sb.y * TS - 2, sb.w * TS + 4, sb.h * TS + 4, 12); g.stroke();
-    g.strokeStyle = 'rgba(240,180,41,.95)'; g.lineWidth = 1.5; rr(g, sb.x * TS - 4.5, sb.y * TS - 4.5, sb.w * TS + 9, sb.h * TS + 9, 14); g.stroke();
+  if (sb) { // soft pulsing glow (45.E5)
+    const pu = .5 + .5 * Math.sin(t * 3.2);
+    g.save();
+    g.shadowColor = `rgba(255,196,60,${.75 + .25 * pu})`; g.shadowBlur = (10 + pu * 10) * cam.z * DPR;
+    g.strokeStyle = `rgba(255,214,110,${.55 + .35 * pu})`; g.lineWidth = 3 + pu * 1.5; rr(g, sb.x * TS - 3, sb.y * TS - 3, sb.w * TS + 6, sb.h * TS + 6, 13); g.stroke();
+    g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; rr(g, sb.x * TS - 1, sb.y * TS - 1, sb.w * TS + 2, sb.h * TS + 2, 11); g.stroke();
+    g.restore();
   }
 }
 
@@ -1422,6 +1532,76 @@ function drawCloudShadows(g, t, tx0, ty0, tx1, ty1) {
   }
   g.globalAlpha = 1;
 }
+// ---------------- shore foam (45.A2), building shadows (45.A4), mist (45.D3), leaves (45.D5), vignette (45.D6) ----------------
+function drawShoreFoam(g, t) {
+  if (cam.z < .4 || !TERRAIN.shoreStep) return;
+  if (!TERRAIN.shoreStep(2)) return;
+  const sh = TERRAIN.shore, B = 8, fade = smooth(.4, .55, cam.z);
+  const bx0 = Math.max(0, Math.floor(VIS.tx0 / B)), by0 = Math.max(0, Math.floor(VIS.ty0 / B)), bx1 = Math.min(sh.bw - 1, Math.floor(VIS.tx1 / B)), by1 = Math.floor(VIS.ty1 / B);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // the inner line hugs the shore, the outer one breathes out of step, so the foam seems to lap
+  for (let li = 0; li < 2; li++) {
+    const ph = Math.sin(t * 1.1 + li * Math.PI);
+    g.strokeStyle = `rgba(255,255,255,${(li ? .22 + .2 * ph : .45 + .15 * ph) * fade})`;
+    g.lineWidth = li ? 2 + ph : 3 + ph * .8;
+    for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) { const e = sh.blocks.get(by * sh.bw + bx); if (e) g.stroke(e[li]); }
+  }
+}
+let bldShadow = null;
+function drawBuildingShadows(g, vis) {
+  if (!bldShadow) {
+    bldShadow = document.createElement('canvas'); bldShadow.width = bldShadow.height = 128;
+    const sg = bldShadow.getContext('2d');
+    sg.shadowColor = 'rgba(60,45,25,.42)'; sg.shadowBlur = 16; sg.shadowOffsetX = 1000;
+    sg.fillStyle = '#000'; rr(sg, 24 - 1000, 24, 80, 80, 18); sg.fill();
+  }
+  for (const b of S.bld) {
+    if (b.kind === 'town' || b.kind === 'park' || !vis(b.x, b.y, b.w, b.h)) continue;
+    const x0 = b.x * TS, y0 = b.y * TS, W0 = b.w * TS, H0 = b.h * TS;
+    g.drawImage(bldShadow, x0 - W0 * .25 + 3, y0 - H0 * .25 + 5, W0 * 1.5, H0 * 1.5);
+  }
+}
+// morning mist: soft white banks over water and low land just after dawn
+let mists = null, mistImg = null;
+function mistAmt() { if (typeof dayPhase !== 'function') return 0; const p = dayPhase(); return p < .5 ? 1 - smooth(.03, .2, p) : smooth(.96, 1, p); }
+function drawMist(g, t, tx0, ty0, tx1, ty1) {
+  const m = mistAmt() * (1 - (typeof nightAmt === 'function' ? nightAmt() * .6 : 0)); if (m <= .01) return;
+  if (!mistImg) {
+    mistImg = document.createElement('canvas'); mistImg.width = 256; mistImg.height = 128;
+    const mg = mistImg.getContext('2d');
+    for (const [x, y, r] of [[70, 64, 46], [128, 56, 56], [186, 66, 44], [110, 78, 40], [156, 80, 36]]) { const gr = mg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(250,250,252,.8)'); gr.addColorStop(1, 'rgba(250,250,252,0)'); mg.fillStyle = gr; mg.beginPath(); mg.arc(x, y, r, 0, 7); mg.fill(); }
+    mists = []; const r = rng(311);
+    for (let k = 0; k < 400 && mists.length < 110; k++) { const x = (r() * MW) | 0, y = (r() * MH) | 0; if (W.ter[idx(x, y)] === WATER || W.ter[idx(x, y)] === MTN || r() < .3) continue; mists.push({ x: x * TS, y: y * TS, s: 5 + r() * 6, v: 3 + r() * 4, p: r() * 6 }); }
+  }
+  const X0 = tx0 * TS, Y0 = ty0 * TS, X1 = tx1 * TS, Y1 = ty1 * TS;
+  for (const q of mists) {
+    const w = q.s * TS, h = w / 2, x = q.x + Math.sin(t * .03 + q.p) * 3 * TS, y = q.y + Math.cos(t * .02 + q.p) * TS * .5;
+    if (x + w < X0 || x - w > X1 || y + h < Y0 || y - h > Y1) continue;
+    g.globalAlpha = Math.min(1, .9 * m * (.75 + .25 * Math.sin(t * .3 + q.p))); g.drawImage(mistImg, x - w / 2, y - h / 2, w, h);
+  }
+  g.globalAlpha = 1;
+}
+// falling leaves in autumn, petals in spring (screen space, like the snowfall)
+let leaves = null;
+function drawLeaves(t) {
+  const a = autumnAmt(), s = springAmt(), amt = Math.max(a, s) * smooth(.25, .4, cam.z); if (amt <= .01) return;
+  if (!leaves) { leaves = []; for (let k = 0; k < 40; k++) leaves.push({ x: Math.random(), y: Math.random(), s: .5 + Math.random() * .7, p: Math.random() * 6, c: k % 4 }); }
+  const cols = a > s ? ['#d9893e', '#c9663c', '#e2ad48', '#b8573a'] : ['#f7c6d6', '#fff4f7', '#f2a9c2', '#fde3ec'];
+  ctx.globalAlpha = .85 * amt;
+  for (const l of leaves) {
+    const x = ((l.x * VW + Math.sin(t * .9 + l.p) * 30 + t * 14 * l.s) % VW + VW) % VW, y = (l.y * VH + t * 24 * l.s) % VH;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.7 + l.p) * 1.2 + l.p); ctx.scale(1, .4 + .6 * Math.abs(Math.cos(t * 2 + l.p)));
+    ctx.fillStyle = cols[l.c]; ctx.beginPath(); ctx.ellipse(0, 0, 4 * l.s + 1.5, 2.2 * l.s + 1, 0, 0, 7); ctx.fill(); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+// a CSS overlay above the map canvas and below the UI: the browser composites it for free
+function drawVignette() {
+  if (drawVignette.el) return;
+  const el = document.createElement('div'); el.id = 'vignette';
+  el.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(50,38,25,0) 58%, rgba(50,38,25,.2) 100%)';
+  cv.insertAdjacentElement('afterend', el); drawVignette.el = el;
+}
 // debug readout (F3): frame rate, time spent in render(), zoom
 const PERF = { on: false, fps: 60, ms: 0 };
 window.addEventListener('keydown', e => { if (e.key === 'F3') { PERF.on = !PERF.on; e.preventDefault(); } });
@@ -1447,13 +1627,14 @@ function render(t, rdt) {
   VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
-  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; }
+  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
   TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
   drawFog(ctx);
   drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1);
+  drawShoreFoam(ctx, t);
   drawSeaRoutes(ctx, t);
   drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
@@ -1461,7 +1642,8 @@ function render(t, rdt) {
   drawRoads(ctx);
   drawBelts(ctx, t);
   watchBuildings(t);
-  for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
+  if (cam.z >= ICON_Z) drawBuildingShadows(ctx, vis);
+  if (cam.z < ICON_Z) drawBuildingIcons(ctx, vis); else for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t, b.lvl);
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
@@ -1480,8 +1662,11 @@ function render(t, rdt) {
   for (const L of S.links) if (L.type === 'rail' && linkVis(L)) drawTrain(ctx, L, t);
   drawFX(ctx);
   if (UIS.overlay === 'supply') drawSupplyWorld(ctx);
+  else if (UIS.overlay === 'traffic') drawTrafficWorld(ctx);
+  else if (UIS.overlay === 'regions') drawRegionsWorld(ctx);
   drawRoutes(ctx, t);
   drawCloudShadows(ctx, t, tx0, ty0, tx1, ty1);
+  drawMist(ctx, t, tx0, ty0, tx1, ty1);
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable' && linkVis(L)) drawCable(ctx, L, t);
@@ -1495,7 +1680,9 @@ function render(t, rdt) {
     if (st.icon) drawBadge(b, st, t);
   }
   drawSnowfall(t);
+  drawLeaves(t);
   drawStorm(t);
+  drawVignette();
   drawTownLabels();
   if (UIS.overlay === 'supply') drawSupplyScreen();
   drawRegionLabels();

@@ -180,6 +180,9 @@ function makeTerrain() {
         r = lerp(r, 92, k); gg = lerp(gg, 170, k); b = lerp(b, 200, k);
         const rip = Math.sin(px * .5 + Math.sin(py * .22) * 2) * Math.sin(py * .55);
         if (rip > .82) { r += 40; gg += 30; b += 25; }
+        // 45.A5: small fish shadows in the shoal
+        const fx = Math.floor(px / 9), fy = Math.floor(py / 9);
+        if (hash2(fx + 31, fy + 7) < .16) { const dx = px - fx * 9 - 4.5, dy = py - fy * 9 - 4.5; if (dx * dx / 10 + dy * dy / 2.2 < 1) { r -= 28; gg -= 22; b -= 16; } }
       }
       const fo = smooth(.43, .5, L);
       r = lerp(r, 232, fo * .85); gg = lerp(gg, 246, fo * .85); b = lerp(b, 244, fo * .85);
@@ -190,6 +193,8 @@ function makeTerrain() {
       if (U > .01) { r = lerp(r, 214 + gn * 14, U); gg = lerp(gg, 228 + gn * 10, U); b = lerp(b, 206 + gn * 12, U); if (U > .5 && hash2(px >> 1, py >> 1) < .03) { r = 250; gg = 252; b = 252; } }
       const H = S(hillV, uu, vv), hv = smooth(.45, .6, H) * .55;
       r = lerp(r, 176, hv); gg = lerp(gg, 208, hv); b = lerp(b, 134 + U * 50, hv);
+      // 45.A7: hill slopes lit from the north-west, shaded on the far side, so height reads at a glance
+      if (H > .3 && H < .98) { const hs = clamp((S(hillV, uu - .5, vv - .5) - S(hillV, uu + .5, vv + .5)) * 1.2, -1, 1), m = 1 + hs * .035 * smooth(.3, .6, H); r *= m; gg *= m; b *= m; }
       if (Math.abs(H - .52) < .018) { r *= .97; gg *= .975; b *= .965; }
       const M = S(mtnV, uu, vv);
       if (M > .35) {
@@ -210,7 +215,7 @@ function makeTerrain() {
         const k = smooth(.5, .58, F), h = hash2(px >> 1, py >> 1);
         let cr, cg, cb;
         if (dt === 1) { const s = Math.sin((px + py) * .6) > 0; cr = s ? 236 : 245; cg = s ? 199 : 216; cb = s ? 92 : 128; }
-        else if (dt === 2) { cr = 216; cg = 158; cb = 112; if (h < .1) { cr = 192; cg = 128; cb = 88; } }
+        else if (dt === 2) { cr = 216; cg = 158; cb = 112; if (h < .1) { cr = 192; cg = 128; cb = 88; } if (Math.abs(Math.sin(px * .31 + Math.sin(py * .17) * 2.2) * Math.sin(py * .29 + Math.sin(px * .13) * 2)) < .05) { cr = 176; cg = 112; cb = 76; } }
         else if (dt === 3) { cr = 158; cg = 196; cb = 118; }
         else if (dt === 4) { cr = 210; cg = 234; cb = 160; if (h < .025) { cr = 255; cg = 250; cb = 240; } else if (h < .04) { cr = 245; cg = 170; cb = 196; } }
         else if (dt === 6) { const row = (py % 8) < 3, dot = (px % 6) < 3; cr = 192; cg = 208; cb = 130; if (row && dot) { cr = 150; cg = 104; cb = 176; } }
@@ -231,6 +236,12 @@ function makeTerrain() {
       }
       const sand = 1 - smooth(.5, .58, L);
       r = lerp(r, 240, sand); gg = lerp(gg, 226, sand); b = lerp(b, 182, sand);
+      // 45.A6: tufts and the odd flower on open grass
+      if (!(dt && F > .5) && M < .3 && C < .3 && sand < .05 && U < .5 && hv < .3) {
+        const hh = hash2(Math.floor(px / 2) + 913, Math.floor(py / 2) + 71);
+        if (hh < .0035) { const fc = hash2(Math.floor(px / 2), Math.floor(py / 2)); if (fc < .4) { r = 255; gg = 252; b = 240; } else if (fc < .7) { r = 250; gg = 214; b = 90; } else { r = 240; gg = 160; b = 190; } }
+        else if (hh < .04) { r *= .9; gg *= .95; b *= .86; }
+      }
     }
     OUT[0] = r; OUT[1] = gg; OUT[2] = b;
     return OUT;
@@ -337,7 +348,49 @@ function makeTerrain() {
     }
   }
   const done = () => lv.every(L => L.chunks.every(c => c));
-  return { low, draw, paint, idle, done, cols, rows, chunks, levels: lv };
+  // 45.A2: shore foam as vector lines that follow the painted coast. The land value L is sampled at
+  // SHORE_RES points per tile around the coast (a few rows per call, true when finished), then
+  // marching squares trace two contours just off the shore, one Path2D per block of tiles for culling.
+  const SHORE_RES = 4, SB = 8, shore = { L: null, row: 0, done: false, blocks: null, bw: Math.ceil(MW / SB) };
+  function shoreStep(budget) {
+    if (shore.done) return true;
+    const w = MW * SHORE_RES, h = MH * SHORE_RES;
+    if (!shore.L) shore.L = new Float32Array(w * h);
+    const until = performance.now() + budget, Lg = shore.L;
+    const wetT = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
+    while (shore.row < h) {
+      const py = shore.row++, v = (py + .5) / SHORE_RES;
+      for (let px = 0; px < w; px++) {
+        const tx = (px / SHORE_RES) | 0, ty = (py / SHORE_RES) | 0, wet = wetT(tx, ty);
+        let near = false; for (let oy = -1; oy <= 1 && !near; oy++) for (let ox = -1; ox <= 1; ox++) if (inb(tx + ox, ty + oy) && wetT(tx + ox, ty + oy) !== wet) { near = true; break; }
+        if (!near) { Lg[py * w + px] = wet ? 0 : 1; continue; }
+        const u = (px + .5) / SHORE_RES, uu = u + (N3(u * .8, v * .8) - .5) * .6, vv = v + (N3(u * .8 + 40, v * .8 + 40) - .5) * .6;
+        Lg[py * w + px] = S(landV, uu, vv);
+      }
+      if ((py & 3) === 3 && performance.now() > until) return false;
+    }
+    // trace contours
+    shore.blocks = new Map();
+    const lines = [.41, .33];
+    for (let li = 0; li < 2; li++) {
+      const th = lines[li];
+      for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+        const a = Lg[y * w + x], b = Lg[y * w + x + 1], c = Lg[(y + 1) * w + x + 1], d = Lg[(y + 1) * w + x];
+        const k = (a > th ? 8 : 0) | (b > th ? 4 : 0) | (c > th ? 2 : 0) | (d > th ? 1 : 0);
+        if (k === 0 || k === 15) continue;
+        // edge points in tile units (sample centres sit at +.5)
+        const X = (x + .5) / SHORE_RES, Y = (y + .5) / SHORE_RES, s = 1 / SHORE_RES, t = (p, q) => (th - p) / (q - p);
+        const top = [X + s * t(a, b), Y], right = [X + s, Y + s * t(b, c)], bot = [X + s * t(d, c), Y + s], left = [X, Y + s * t(a, d)];
+        const segs = { 1: [[left, bot]], 2: [[bot, right]], 3: [[left, right]], 4: [[top, right]], 5: [[left, top], [bot, right]], 6: [[top, bot]], 7: [[left, top]], 8: [[left, top]], 9: [[top, bot]], 10: [[top, right], [left, bot]], 11: [[top, right]], 12: [[left, right]], 13: [[bot, right]], 14: [[left, bot]] }[k];
+        const key = ((Y / SB) | 0) * shore.bw + ((X / SB) | 0);
+        let e = shore.blocks.get(key); if (!e) { e = [new Path2D(), new Path2D()]; shore.blocks.set(key, e); }
+        for (const [p, q] of segs) { e[li].moveTo(p[0] * TS, p[1] * TS); e[li].lineTo(q[0] * TS, q[1] * TS); }
+      }
+    }
+    shore.L = null; shore.done = true;
+    return true;
+  }
+  return { low, draw, paint, idle, done, cols, rows, chunks, levels: lv, shoreStep, shore, SHORE_RES };
 }
 
 // soft land mask (for winter snow) and region lock overlay
