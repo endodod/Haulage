@@ -92,7 +92,8 @@ function newGame(mode, rival) {
 function freshToday() { return { inc: 0, del: 0, spoil: 0, toll: 0, g: {}, tw: {}, sp: {} }; }
 function freshStats() { return { tolls: 0, del: {}, town: {}, made: {}, tg: {}, spoiled: 0, spoilBy: {}, lost: 0, wintersOk: 0, whMax: 0, contractsDone: 0, contractsFailed: 0, events: 0 }; }
 // all money the company earns goes through here (feeds the income ticker and the ledger)
-function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
+// lump = one-off bonus (goal, chapter): counts as earned, but not in the "/ min" rate
+function earn(n, lump) { S.money += n; if (!lump) S.income.push([S.t, n]); S.today.inc += n; }
 const HOUSES_AT = [9, 16, 24, 32, 40];
 // wall-clock seconds, for short draw-only animations (scaffolding, houses popping in)
 const nowR = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
@@ -1742,7 +1743,7 @@ function checkGoals() {
     if (S.won) return;
     FREE_GOALS.forEach((G, i) => {
       if (S.cdone[i] || G.p() < G.n) return;
-      S.cdone[i] = 1; earn(G.r);
+      S.cdone[i] = 1; earn(G.r, 1);
       HOOK.toast(`Goal complete: <b>${G.t}</b> <span class="rw">+${fmt(G.r)}</span>`, 'goal'); HOOK.sound('goal');
     });
     if (FREE_GOALS.every((_, i) => S.cdone[i])) { S.won = 1; HOOK.sound('level'); HOOK.victory(); saveGame(); }
@@ -1752,7 +1753,7 @@ function checkGoals() {
   const C = chapDef();
   C.goals.forEach((G, i) => {
     if (S.cdone[i] || G.p() < G.n) return;
-    S.cdone[i] = 1; earn(G.r);
+    S.cdone[i] = 1; earn(G.r, 1);
     HOOK.toast(`Goal complete: <b>${G.t}</b> <span class="rw">+${fmt(G.r)}</span>`, 'goal'); HOOK.sound('goal');
   });
   if (C.goals.every((_, i) => S.cdone[i])) { if (S.chal) challengeWon(); else completeChapter(); }
@@ -1769,7 +1770,7 @@ function completeChapter() {
   const prev = S.stars[S.chapter - 1];
   if (!prev || prev.reduce((a, b) => a + b, 0) <= nst) S.stars[S.chapter - 1] = stars;
   const bonus = 1000 * S.chapter + 500 * nst;
-  earn(bonus); S.rep = Math.min(100, S.rep + 15);
+  earn(bonus, 1); S.rep = Math.min(100, S.rep + 15);
   S.chapSum = S.chapSum || [];
   S.chapSum.push({ ch: S.chapter, days: Math.round((S.t - S.chT0) / DAY * 10) / 10, money: Math.round(S.money), stars: stars, del: totalDel() - (S.chs.del0 || 0), rep: Math.round(S.rep), spoil: S.stats.spoiled - (S.chs.spoil0 || 0) });
   if (S.chapter >= CHAPTERS.length) { S.won = 1; HOOK.sound('level'); HOOK.victory(); saveGame(); return; }

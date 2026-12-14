@@ -131,7 +131,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits', park: 'stops smoke' })[k] || '' : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   const full = '<button class="flyArr l" title="Scroll left">‹</button>' + html + '<button class="flyArr r" title="Scroll right">›</button>';
@@ -440,7 +440,7 @@ function renderResearch(force) {
   CHAPTERS.forEach((C, ci) => {
     if (!RESEARCH.some(r => r.ch === ci + 1)) return;
     const lock = ci + 1 > S.chapter && !isFree();
-    h += `<div class="era ${lock ? 'lockd' : ''}"><h3>${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
+    h += `<div class="era ${lock ? 'lockd' : ''}"><h3 title="${C.name}">${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
     for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
       const st = researchState(r);
       h += `<div class="rc ${st.st}"><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span style="color:var(--accent-d);font-size:13px">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
@@ -514,7 +514,7 @@ function openWelcome(oldSave) {
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
   showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
-  $('modal')._pan = [REGIONS[C.reg].cx, REGIONS[C.reg].cy];
+  $('modal')._pan = chapterView(C.reg);
   refreshDock();
 };
 HOOK.gameOver = why => {
@@ -557,10 +557,18 @@ function initModal() {
     $('contracts')._h = ''; renderContracts();
   });
 }
+// where to look when a chapter starts: the region's town (kept below the goals card), else the region centre
+function chapterView(reg) {
+  const t = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === reg);
+  return t ? [t.x + 2, t.y] : [REGIONS[reg].cx, REGIONS[reg].cy];
+}
 function focusChapter() {
   const C = chapDef();
-  if ((S.chapter === 1 && !S.chal) || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
-  else { cam.x = REGIONS[C.reg].cx * TS; cam.y = REGIONS[C.reg].cy * TS; cam.z = cam.tz = .8; }
+  if ((S.chapter === 1 && !S.chal) || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = m.y * TS; /* town sits below the goals card */ cam.z = cam.tz = 1.1; }
+  else {
+    // the region's own town, so it isn't hidden under the goals card; fall back to the region centre
+    const [x, y] = chapterView(C.reg); cam.x = x * TS; cam.y = y * TS; cam.z = cam.tz = .8;
+  }
   clampCam();
 }
 

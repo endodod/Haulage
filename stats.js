@@ -19,10 +19,11 @@ function svgChart(days, lines, bars, opt) {
   if (opt && opt.max) hi = opt.max;
   else if (!(bars && bars.length)) { const v = lines.flatMap(l => l.v); lo = Math.min(...v); hi = Math.max(...v); const p = Math.max(1, (hi - lo) * .1); lo = lo < 0 || lo - p > 0 ? lo - p : 0; hi += p; }
   if (hi === lo) hi = lo + 1;
-  const X = i => n === 1 ? W / 2 : i / (n - 1) * (W - 8) + 4, Y = v => Hh - (v - lo) / (hi - lo) * Hh;
+  // keep the top 14px free for the max label, and pad the sides so edge bars aren't cut in half
+  const bw = clamp((W - 8) / n * .7, 2, 28), pad = bars && bars.length ? bw / 2 + 2 : 4;
+  const X = i => n === 1 ? W / 2 : i / (n - 1) * (W - 2 * pad) + pad, Y = v => Hh - (v - lo) / (hi - lo) * (Hh - 14);
   let s = `<svg viewBox="0 0 ${W} ${Hh + 18}" class="lchart" role="img" aria-label="${opt && opt.label || 'chart'}">`;
   if (lo < 0) s += `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#d8ccb8" stroke-dasharray="3 3"/>`;
-  const bw = clamp((W - 8) / n * .7, 2, 28);
   for (const B of bars || []) B.v.forEach((v, i) => {
     const y0 = Y(0), y1 = Y(v);
     s += `<rect x="${X(i) - bw / 2}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.max(1, Math.abs(y1 - y0))}" rx="1.5" fill="${v < 0 ? '#e0765a' : B.c}" opacity=".75"><title>Day ${days[i].d}: ${B.name} ${B.fmt ? B.fmt(v) : v}</title></rect>`;
