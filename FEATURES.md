@@ -418,6 +418,7 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
 - Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
+- Balance (for 12): a workshop whose input a nearby town also buys starves. In the salt-fish playtest Saltmere took about 47 of 50 fish and the curing house got 2 or 3, even when marked as priority. Trucks score town wants (prio 2) above workshop inputs; consider ranking a workshop input above a town want the town already has in stock. The playtest now marks the curing house as priority and waits up to 12 minutes, and the flake is gone.
 - Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
 - Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).
 - Idea: a per-challenge best time on the welcome screen, next to the achievements.
