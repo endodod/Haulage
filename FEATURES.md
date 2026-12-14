@@ -479,6 +479,9 @@ A Lighthouse (Logistics, research Shipping, $700, coast tile, upkeep $4) makes f
 ## ~~63. Relief convoys after hazards~~ `[x]` done in `late.js` (`reliefStart`, called from `hazardStart` in events.js): a contract with `relief: 1` for the hazard region's town, one at a time per town, 🚑 on the contract card. Reward = 1.5 × goods value + $200. Test `late-content.js`.
 When a region hazard hits (flood, rockfall, wildfire, avalanche, blizzard, tides), the nearest town asks for a relief load: 20 of one of its base wants within 4 days. Delivered in time: +6 reputation and a cash reward; missed: −3 reputation. Shown as a contract with a red cross.
 
+## 64. First-time tips for each system `[ ]` (not started; paused 2026-12-14, transport thread)
+Short, dismissable tips that appear the first time a system matters: chapter hardships, fashions, road wear, bandits, loans, transfer hubs, lighthouses, relief convoys, train fuel, belts, multi-stop lines, specialties, the exhibition, highways, survey, the fleet panel. One small card at a time (not a toast), each shown once, seen ids in localStorage, a Menu setting "Tips: on/off". Plan: `tips.js` with a `TIPS` list of `{ id, when: () => bool, text }`, checked once a second while no modal is open. Several systems already show a one-off toast (`S.heavyNote`, `S.wearNote`, `S.banditNote`, `S.fuelNote`); the tips should replace or reuse those so nothing shows twice.
+
 ## Workstreams for parallel agents
 
 Grouped so that each workstream mostly touches different code. `data.js` and `sim.js` are shared by almost everything, so each workstream merges into the base branch one after another, rebasing first. Inside a workstream, do the points in the order listed.
