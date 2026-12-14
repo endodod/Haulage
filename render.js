@@ -1347,14 +1347,25 @@ function drawCloudShadows(g, t, tx0, ty0, tx1, ty1) {
 function drawShoreFoam(g, t) {
   if (cam.z < .4 || !TERRAIN.shoreStep) return;
   if (!TERRAIN.shoreStep(2)) return;
-  const R = TERRAIN.SHORE_RES, sx = Math.max(0, VIS.tx0), sy = Math.max(0, VIS.ty0), ex = Math.min(MW, VIS.tx1), ey = Math.min(MH, VIS.ty1);
-  if (ex <= sx || ey <= sy) return;
-  // two copies breathing out of step, so the foam seems to lap against the shore
+  const R = TERRAIN.SHORE_RES, B = 4, sh = TERRAIN.shore;
+  // blocks of B x B tiles that hold any foam, so only the coast is drawn, not the whole screen
+  if (!sh.blk) {
+    const bw = Math.ceil(MW / B), bh = Math.ceil(MH / B); sh.blk = new Uint8Array(bw * bh); sh.bw = bw;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const w = W.ter[idx(x, y)] === WATER; if (!w) continue;
+      for (const [dx, dy] of DIRS) if (inb(x + dx, y + dy) && W.ter[idx(x + dx, y + dy)] !== WATER) { sh.blk[((y / B) | 0) * bw + ((x / B) | 0)] = 1; break; }
+    }
+    // spread one block, the band reaches a tile or so onto the neighbours
+    const src = sh.blk.slice();
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) if (src[by * bw + bx]) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = bx + ox, yy = by + oy; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh) sh.blk[yy * bw + xx] = 1; }
+  }
+  const bx0 = Math.max(0, Math.floor(VIS.tx0 / B)), by0 = Math.max(0, Math.floor(VIS.ty0 / B)), bx1 = Math.min(sh.bw - 1, Math.floor(VIS.tx1 / B)), by1 = Math.min(sh.blk.length / sh.bw - 1, Math.floor(VIS.ty1 / B));
   g.imageSmoothingEnabled = true;
-  for (let k = 0; k < 2; k++) {
-    g.globalAlpha = (.18 + .16 * Math.sin(t * 1.1 + k * Math.PI)) * smooth(.4, .55, cam.z);
-    const o = k ? Math.sin(t * 1.1) * 1.5 : 0;
-    g.drawImage(TERRAIN.shore.c, sx * R, sy * R, (ex - sx) * R, (ey - sy) * R, sx * TS - o, sy * TS - o, (ex - sx) * TS + 2 * o, (ey - sy) * TS + 2 * o);
+  g.globalAlpha = (.3 + .22 * Math.sin(t * 1.1)) * smooth(.4, .55, cam.z);
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) {
+    if (!sh.blk[by * sh.bw + bx]) continue;
+    const x = bx * B, y = by * B, w = Math.min(B, MW - x), h = Math.min(B, MH - y);
+    g.drawImage(sh.c, x * R, y * R, w * R, h * R, x * TS, y * TS, w * TS, h * TS);
   }
   g.globalAlpha = 1;
 }
@@ -1406,15 +1417,12 @@ function drawLeaves(t) {
   }
   ctx.globalAlpha = 1;
 }
-let vign = null;
+// a CSS overlay above the map canvas and below the UI: the browser composites it for free
 function drawVignette() {
-  if (!vign || vign.w !== VW || vign.h !== VH) {
-    const c = document.createElement('canvas'); c.width = Math.max(1, VW >> 1); c.height = Math.max(1, VH >> 1);
-    const vg = c.getContext('2d'), gr = vg.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * .42, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) * .55);
-    gr.addColorStop(0, 'rgba(50,38,25,0)'); gr.addColorStop(1, 'rgba(50,38,25,.2)'); vg.fillStyle = gr; vg.fillRect(0, 0, c.width, c.height);
-    vign = { c, w: VW, h: VH };
-  }
-  ctx.drawImage(vign.c, 0, 0, VW, VH);
+  if (drawVignette.el) return;
+  const el = document.createElement('div'); el.id = 'vignette';
+  el.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(50,38,25,0) 58%, rgba(50,38,25,.2) 100%)';
+  cv.insertAdjacentElement('afterend', el); drawVignette.el = el;
 }
 // debug readout (F3): frame rate, time spent in render(), zoom
 const PERF = { on: false, fps: 60, ms: 0 };
