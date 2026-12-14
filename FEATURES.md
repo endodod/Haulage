@@ -22,6 +22,14 @@ User request: when placing a building, tiles reserved for a town should be visib
 
 ## ~~47. Building menu scrolls when it doesn't fit~~ `[x]` HIGH PRIORITY (user request), done: the building menu now has ‹ › arrow buttons at its ends whenever there is more to scroll to (overlay scrollbars on Mac and touch screens were invisible), a normal mouse wheel scrolls it sideways, buildings you can already build come first, it keeps its scroll position while it refreshes, and it sits above the minimap. `ui.js` (`refreshDock`, `flyArrows`) and the `#fly` CSS in `index.html`.
 
+## ~~51. Review fixes from a playthrough at laptop sizes (1366×768, 1280×720)~~ `[x]` done on `claude/project-thread-x3r6po`. Found by playing chapter 1 into chapter 2 and opening every screen:
+- ~~Tree Belt card in the Logistics menu said "undefined" under its price~~: now "stops smoke" (`refreshDock` in `ui.js`).
+- ~~Chapter bonus and goal rewards showed up as income: day 1 of chapter 2 read "+$15,000 / min"~~: `earn(n, lump)` in `sim.js` keeps one-off bonuses out of the per-minute rate (they still count as earned for the day).
+- ~~On short screens the welcome and chapter screens hid their main button below the fold~~: "Let's go" / "Show me …" now sticks to the bottom of the card (`.welcome>.btn` in `index.html`).
+- ~~The goals card covered the starting town (Millbrook) and, from chapter 2, the new region's town~~: the camera now starts with the town below the card (`chapterView` / `focusChapter` in `ui.js`), also for the glide after the chapter screen.
+- ~~Statistics charts: the max label sat on top of the line's last point, and the first and last bars were cut in half at the edges~~: top 14 px kept free for the label, bars padded (`svgChart` in `stats.js`).
+- Note for point 12: the chapter 1 bot run keeps hitting Ashford short of planks around day 27.
+
 ## ~~1. Statistics screen~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 **Goal.** A full statistics screen that shows how the company is doing over time, beyond the small 30-day ledger.
@@ -384,7 +392,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - ~~45.G3 **Money counter tick-up** and coloured flash on big income/expenses. Where: top bar in `ui.js`. Size S.~~ `[x]` Done: the money counter rolls to its new value and flashes green or red on a big change (3% or $150+).
 - ~~45.G4 **Tool cursor previews.** Cursor shows the tool icon; hover tooltip shows building cost and inputs/outputs with icons. Where: `ui.js`, `index.html`. Size S.~~ `[x]` Done: road, remove, link, belt and build tools show their own cursor (build shows the roof colour and the good); the build tooltip shows input/output icons.
 - ~~45.G5 **Dark mode / high-contrast option** using the existing CSS variables. Where: `index.html` `:root` vars, settings toggle in `ui.js`. Size S.~~ `[x]` Done: Menu → Theme cycles Light / Dark / High contrast for all panels (saved in the browser); the map keeps its colours.
-- 45.G6 `[ ]` **Research screen visual upgrade** (user request 2026-12-14). Make the research screen look like a proper tech tree: chapters as columns or rows, cards with an icon of what each unlocks (building thumbnail or goods icon), lines from a research to what it leads to, clear states (done, ready, locked, too expensive) with colour and a small check/lock badge, a short unlock animation when researched. Where: `openResearch`/`renderResearch` in `ui.js`, CSS in `index.html`; icons from `THUMB` and `goodIcon`. Size M.
+- ~~45.G6 **Research screen visual upgrade** (user request 2026-12-14). Make the research screen look like a proper tech tree: chapters as columns or rows, cards with an icon of what each unlocks (building thumbnail or goods icon), lines from a research to what it leads to, clear states (done, ready, locked, too expensive) with colour and a small check/lock badge, a short unlock animation when researched. Where: `openResearch`/`renderResearch` in `ui.js`, CSS in `index.html`; icons from `THUMB` and `goodIcon`. Size M.~~ `[x]` Done: chapters are side-by-side columns (scrolls to the current chapter), each card shows the buildings it unlocks (or a goods icon), state colours plus a ✓ / $ / 🔒 badge, dashed lines join a research to the next one in a neighbouring chapter (green once done; far ones show a '← needs' note), a legend, a done counter, and the card pops when researched.
 
 **45H. Performance (keeps the new effects smooth)**
 
@@ -396,15 +404,15 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S. After batch 3 the test browser shows 16–17 ms per frame at zoom 0.5–1 (shore foam ~6 ms there in software rendering); if a real browser struggles, the foam is the first thing to bake or thin out.
 
 
-## 48. Late-chapter goals that need combined chains `[ ]`
+## 48. Late-chapter goals that need combined chains `[~]` claude/project-thread-esbt24 (transport thread)
 
 From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
 
-## 49. Finances that matter later `[ ]`
+## ~~49. Finances that matter later~~ `[x]` Done (finance.js): **upkeep surcharge** past 60 assets (buildings, trucks, belts, line legs): ×(1 + 0.4·(extra/100)^1.5), shown in the ledger; **stepped loan interest** (1% a day on the first $5,000, 1.5% up to $10,000, 2.5% above) and owing $12,000+ with a negative bank costs 1 reputation a day; a **quarterly report** every season (toast + ledger table): sales, upkeep and profit per chain, where a chain's upkeep includes its share of the gatherers and workshops that fed it, plus hauling and interest lines and goods made but never sold. Test in `tools/playtest/economy.js`.
 
 Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
 
-## 50. Logistics tools for big networks `[ ]`
+## ~~50. Logistics tools for big networks~~ `[x]` Done (logistics.js): a depot's **service area** (depot panel → Choose buildings; its trucks only take jobs to or from those, shown with a dashed outline), **transfer hubs** (warehouse panel → Make this a transfer hub: it stocks what the lines leaving its roads ask for and its stock goes to stations first), and a **fleet panel** (key F or Menu → Fleet: trucks out, how busy over the last ~25 s, Idle / OK / Overloaded, jump to the depot). Test in `tools/playtest/transport.js`. Balance (for 12): hub bonus 300 and the overloaded rule (over 90% busy, no truck home, work waiting) are first guesses.
 
 As the networks grow, give the player tools to manage them: depot assignments (a depot serves only chosen goods or buildings), transfer hubs (a warehouse that sorts goods between road networks and links), and a fleet panel showing idle and overloaded depots. Part of the difficulty ramp in point 12.
 
@@ -441,6 +449,7 @@ Found while building; fix or tune these as their own points.
 - ~~Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).~~ `[x]` Done: the last 120 frames go to `haulage.timelapse`, tagged with a game id (`S.gid`, saved); a retried chapter drops frames from the days it rewound. `extras.js`, test `loops-replays.js`.
 - ~~Idea: a per-challenge best time on the welcome screen, next to the achievements.~~ `[x]` Done: best days per challenge in `haulage.challengeBest`, shown on each challenge button and on the win screen ("new best"). `extras.js`, test `loops-replays.js`.
 - Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
+- Balance (for 12, from point 49): first guesses to tune with the bot: NET_FREE 60 assets, NET_K 0.4, NET_POW 1.5 (a 160-asset network pays ×1.4 upkeep); loan tiers 1% / 1.5% / 2.5% at $5,000 / $10,000; creditor warning at $12,000 debt with a negative bank (−1 reputation a day). Check a late chapter-10 network isn't crushed by the surcharge.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned

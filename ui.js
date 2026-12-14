@@ -131,7 +131,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits', park: 'stops smoke' })[k] || '' : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   const full = '<button class="flyArr l" title="Scroll left">‹</button>' + html + '<button class="flyArr r" title="Scroll right">›</button>';
@@ -150,7 +150,8 @@ function setMode(m, kind, keepCat) {
   if (m !== 'belt') { UIS.beltFrom = null; UIS.beltPlan = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
-  if (m !== 'select' && m !== 'link' && m !== 'belt') select(null);
+  if (m !== 'assign') UIS.assignDep = null;
+  if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
@@ -160,6 +161,7 @@ function updateHint() {
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${S.research.highways ? `<span><kbd>Shift</kbd>-drag: highway · +${fmt(HW_TILE)}/tile</span>` : ''}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
+  else if (m === 'assign') s = `<b>Service area</b><span>Click buildings to add or take them off this depot's list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -229,10 +231,12 @@ function renderInspector(force) {
       const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
       if (S.research.reefer || b.reefer) h += `<div class="sec"><h4>Refrigerated trucks</h4>${b.reefer ? '<p class="muted">❄ Fitted. Fish and milk never spoil on these trucks.</p>' : `<p class="muted" style="margin:0 0 6px">Ordinary trucks can lose fish and milk on the road.</p><button class="btn" data-act="reefer" ${S.money < REEFER_COST ? 'disabled' : ''}>Refit with cold trucks · ${fmt(REEFER_COST)}</button>`}</div>`;
       if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
+      { const on = (b.only || []).filter(id => BY.get(id)); h += `<div class="sec"><h4>Service area</h4><p class="muted" style="margin:0 0 6px">${on.length ? `These trucks only take jobs to or from <b>${on.length}</b> chosen building${on.length > 1 ? 's' : ''} (outlined in the depot colour).` : 'These trucks serve every building on their roads. Pick buildings to make them work for those only.'}</p><div class="row" style="gap:6px"><button class="btn" data-act="assign">${UIS.mode === 'assign' ? 'Done choosing' : on.length ? 'Change buildings' : 'Choose buildings'}</button>${on.length ? '<button class="btn ghost" data-act="unassign">Serve all</button>' : ''}</div></div>`; }
       if (gl.length) h += `<div class="sec"><h4>Express good</h4><p class="muted" style="margin:0 0 6px">${b.express ? `⚡ These trucks take ${GOODS[b.express].name.toLowerCase()} jobs before anything else.` : 'Pick one good these trucks always haul first.'}</p><div class="gfilter xp">${gl.filter(g => !(b.skip && b.skip[g])).map(g => `<button data-act="express" data-g="${g}" class="${b.express === g ? 'sel' : ''}">${b.express === g ? '⚡' : ''}${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
     }
   } else if (b.kind === 'warehouse') {
     const keys = Object.keys(GOODS).filter(g => b.store[g] >= 1 || b.mode[g] != null || S.stats.made[g] > 0);
+    { const L = netBuildings(b.net).filter(p => isPort(p.kind) && p.link); h += `<div class="sec"><h4>Transfer hub</h4><p class="muted" style="margin:0 0 6px">${b.hub ? `🔀 Stocks up on what the ${L.length} line${L.length === 1 ? '' : 's'} leaving these roads ask for, and hands it to the stations first.` : L.length ? 'Make this a hub: it keeps the goods your outgoing lines need ready, so they leave full.' : 'Hubs help once a station, dock or harbour with a line is on these roads.'}</p><button class="btn ${b.hub ? 'ghost' : ''}" data-act="hub">${b.hub ? 'Stop being a hub' : 'Make this a transfer hub'}</button></div>`; }
     h += `<div class="sec"><h4>Stored · ${Math.floor(sum(b.store))} / ${whCap(b)}</h4>`;
     if (!keys.length) h += '<p class="muted">Empty. Trucks bring surplus goods here when producers fill up.</p>';
     else h += `<p class="muted" style="margin:0 0 6px">Per good: <b>Off</b> ignore · <b>Surplus</b> take overflow · <b>Stock</b> keep ${15 * b.lvl} on hand.</p>` + keys.map(g => {
@@ -361,6 +365,9 @@ function initInspector() {
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
     else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'assign') { if (UIS.mode === 'assign') { setMode('select'); select(b.id); } else { setMode('assign'); UIS.assignDep = b.id; select(b.id); } HOOK.sound('click'); }
+    else if (act === 'unassign') { b.only = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
+    else if (act === 'hub') { b.hub = b.hub ? 0 : 1; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
@@ -434,16 +441,28 @@ function openResearch() {
   const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'research';
   renderResearch(true);
 }
+// research screen as a tech tree (45.G6): chapters are columns, cards show what they unlock,
+// lines join a research to the ones that need it, and a fresh research pops
+let resJust = null;
+function researchIcons(r) {
+  const ks = Object.keys(KINDS).filter(k => KINDS[k].req === r.id && THUMB[k]).slice(0, 3);
+  if (ks.length) return ks.map(k => `<img src="${THUMB[k]}" alt="" title="${KINDS[k].name}">`).join('');
+  const g = Object.keys(GOODS).find(g => r.id === g || r.name.toLowerCase().includes(GOODS[g].name.toLowerCase()));
+  if (g) return `<i class="gd big" data-g="${g}"></i>`;
+  return `<span class="ri">${/truck|lorr/i.test(r.name) ? '🚚' : /train|rail/i.test(r.name) ? '🚂' : /ship|ferr|boat|barge/i.test(r.name) ? '⛴' : /plane|air|jet/i.test(r.name) ? '✈' : /road|tunnel|bridge|highway/i.test(r.name) ? '🛣' : '⚙'}</span>`;
+}
 function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
-  let h = `<div class="sheet panel"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b>. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div><div class="eras">`;
+  const done = RESEARCH.filter(r => S.research[r.id]).length;
+  let h = `<div class="sheet panel rsheet"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b> · ${done} of ${RESEARCH.length} done. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div>`;
+  h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div><div class="rtree"><svg class="rlines"></svg>`;
   CHAPTERS.forEach((C, ci) => {
     if (!RESEARCH.some(r => r.ch === ci + 1)) return;
-    const lock = ci + 1 > S.chapter && !isFree();
-    h += `<div class="era ${lock ? 'lockd' : ''}"><h3>${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
+    const lock = ci + 1 > S.chapter && !isFree(), cur = ci + 1 === S.chapter && !isFree();
+    h += `<div class="era ${lock ? 'lockd' : ''} ${cur ? 'cur' : ''}"><h3><b>${ci + 1}</b> ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
     for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
       const st = researchState(r);
-      h += `<div class="rc ${st.st}"><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span style="color:var(--accent-d);font-size:13px">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
+      h += `<div class="rc ${st.st} ${resJust === r.id ? 'just' : ''}" data-rid="${r.id}"${r.needs ? ` data-needs="${r.needs}"` : ''}><span class="badge"></span><div class="rico">${researchIcons(r)}</div><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span class="cost">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
       if (st.st === 'ready') h += `<button class="btn" data-r="${r.id}">Research</button>`;
       else if (st.st === 'poor') h += `<button class="btn" disabled>Need ${fmt(r.cost - S.money)} more</button>`;
       else if (st.st === 'locked') h += `<button class="btn" disabled>🔒 ${st.why}</button>`;
@@ -452,7 +471,33 @@ function renderResearch(force) {
     h += `</div>`;
   });
   h += `</div></div>`;
-  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+  if (m._h !== h) {
+    const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null;
+    m.innerHTML = h; m._h = h;
+    const t2 = m.querySelector('.rtree');
+    if (sx != null) t2.scrollLeft = sx;
+    else { const c = t2.querySelector('.era.cur'); if (c) t2.scrollLeft = Math.max(0, c.offsetLeft - 20); }
+    drawResearchLines(); setTimeout(drawResearchLines, 320); // again once the sheet's pop-in animation is over
+  }
+}
+// curved lines from each research to the ones that need it, in the tree's own coordinates
+function drawResearchLines() {
+  const tree = document.querySelector('#modal .rtree'); if (!tree) return;
+  const svg = tree.querySelector('.rlines'), T = tree.getBoundingClientRect();
+  svg.setAttribute('width', tree.scrollWidth); svg.setAttribute('height', tree.scrollHeight);
+  let p = '';
+  tree.querySelectorAll('.rc[data-needs]').forEach(c => {
+    const a = tree.querySelector(`.rc[data-rid="${c.dataset.needs}"]`); if (!a) return;
+    const A = a.getBoundingClientRect(), B = c.getBoundingClientRect();
+    const same = Math.abs(A.left - B.left) < 5;
+    // only neighbours get a line; one across several chapters would cut through the cards between
+    if (!same && B.left - A.right > A.width * 1.6) { if (c.querySelector('.rneed')) return; c.querySelector('.n span').insertAdjacentHTML('beforeend', ` <i class="rneed" title="Needs ${RBYID[c.dataset.needs].name}">← ${RBYID[c.dataset.needs].name}</i>`); return; }
+    const x1 = (same ? A.left + 14 : A.right) - T.left + tree.scrollLeft, y1 = (same ? A.bottom - 6 : A.top + 26) - T.top + tree.scrollTop;
+    const x2 = (same ? B.left + 14 : B.left) - T.left + tree.scrollLeft, y2 = (same ? B.top + 6 : B.top + 26) - T.top + tree.scrollTop;
+    const cls = S.research[c.dataset.needs] ? 'on' : '';
+    p += same ? `<path class="${cls}" d="M${x1} ${y1} C${x1 - 16} ${(y1 + y2) / 2} ${x2 - 16} ${(y1 + y2) / 2} ${x2} ${y2}"/>` : `<path class="${cls}" d="M${x1} ${y1} C${x1 + 30} ${y1} ${x2 - 30} ${y2} ${x2} ${y2}"/>`;
+  });
+  svg.innerHTML = p;
 }
 const isBlocking = () => { const k = $('modal').dataset.kind; return !$('modal').classList.contains('hidden') && (k === 'over'); };
 // ---------- ledger ----------
@@ -484,6 +529,7 @@ function renderLedger() {
   h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div><div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
   h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
   h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
+  h += finLedgerHTML();
   h += loanHTML();
   if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / ${CHAPTERS.length * 3}</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
   h += `</div></div>`;
@@ -508,13 +554,13 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
   showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
-  $('modal')._pan = [REGIONS[C.reg].cx, REGIONS[C.reg].cy];
+  $('modal')._pan = chapterView(C.reg);
   refreshDock();
 };
 HOOK.gameOver = why => {
@@ -549,7 +595,7 @@ function initModal() {
     if (a && a.dataset.act === 'newc') { const m = $('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startNew(); return; }
     if (a && (a.dataset.act === 'free0' || a.dataset.act === 'free1')) { closeModal(); setSpeed(1); startNew('free', a.dataset.act === 'free1'); return; }
     if (a && a.dataset.act === 'tofree') { closeModal(); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); return; }
-    const r = e.target.closest('[data-r]'); if (r) { doResearch(r.dataset.r); renderResearch(true); refreshDock(); updateHint(); }
+    const r = e.target.closest('[data-r]'); if (r) { if (doResearch(r.dataset.r)) { resJust = r.dataset.r; setTimeout(() => { resJust = null; }, 1200); } renderResearch(true); refreshDock(); updateHint(); }
   });
   $('contracts').addEventListener('click', e => {
     const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
@@ -557,10 +603,18 @@ function initModal() {
     $('contracts')._h = ''; renderContracts();
   });
 }
+// where to look when a chapter starts: the region's town (kept below the goals card), else the region centre
+function chapterView(reg) {
+  const t = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === reg);
+  return t ? [t.x + 2, t.y] : [REGIONS[reg].cx, REGIONS[reg].cy];
+}
 function focusChapter() {
   const C = chapDef();
-  if ((S.chapter === 1 && !S.chal) || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
-  else { cam.x = REGIONS[C.reg].cx * TS; cam.y = REGIONS[C.reg].cy * TS; cam.z = cam.tz = .8; }
+  if ((S.chapter === 1 && !S.chal) || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = m.y * TS; /* town sits below the goals card */ cam.z = cam.tz = 1.1; }
+  else {
+    // the region's own town, so it isn't hidden under the goals card; fall back to the region centre
+    const [x, y] = chapterView(C.reg); cam.x = x * TS; cam.y = y * TS; cam.z = cam.tz = .8;
+  }
   clampCam();
 }
 
@@ -728,7 +782,8 @@ function initInput() {
     const dg = drag; drag = null;
     cv.style.cursor = UIS.mode === 'select' ? 'default' : 'crosshair';
     if (dg.btn === 2 && !dg.moved) { // right click: cancel
-      if (UIS.mode !== 'select') setMode('select'); else select(null);
+      if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
+      else if (UIS.mode !== 'select') setMode('select'); else select(null);
       return;
     }
     if (dg.btn !== 0) return;
@@ -767,6 +822,7 @@ function initInput() {
       else if (!$('modal').classList.contains('hidden')) closeModal();
       else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
       else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
+      else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
       else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
       else if (UIS.mode !== 'select') setMode('select');
       else if (openCat) { openCat = null; refreshDock(); }
@@ -785,6 +841,7 @@ function initInput() {
     else if (k === 't') openStats();
     else if (k === 'o') toggleSupply();
     else if (k === 'm') toggleMapView();
+    else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
@@ -829,6 +886,12 @@ function clickTile(tx, ty) {
     return;
   }
   if (m === 'doze' && inb(tx, ty) && S.occ[idx(tx, ty)] === BELT_OCC) { const r = removeBelt(beltAt(idx(tx, ty)), true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); return; }
+  if (m === 'assign') {
+    const d = BY.get(UIS.assignDep), b = bAt(tx, ty) || (inb(tx, ty) && S.occ[idx(tx, ty)] === -1 ? S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town) : null);
+    if (!d) return setMode('select');
+    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b); HOOK.sound('click'); select(d.id); renderInspector(true); }
+    return;
+  }
   if (m === 'belt') {
     const a = BY.get(UIS.beltFrom), b = bAt(tx, ty);
     if (!a) return setMode('select');
@@ -916,7 +979,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish(); initLogistics();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
@@ -944,6 +1007,7 @@ function initUI() {
     else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }
     else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
     else if (id === 'mStats') { $('menu').classList.add('hidden'); openStats(); }
+    else if (id === 'mFleet') { $('menu').classList.add('hidden'); openFleet(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); });
