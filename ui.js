@@ -171,7 +171,7 @@ function renderInspector(force) {
     const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
-    h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
+    h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${K.season ? ' · summer and autumn only' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
     const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
@@ -265,6 +265,7 @@ function renderInspector(force) {
     h += `<p class="muted">${S.stats.town[T.id] || 0} goods delivered so far. Prices ×${priceMult().toFixed(2)} at your reputation.</p>`;
   }
   h += econBuildingHTML(b); // workers, Kingsport market (econ.js)
+  h += chainsHTML(b); // by-products, mail, waste, ice (chains.js)
   // priority (for anything trucks deliver to)
   if (isMake(b.kind) || b.kind === 'town' || b.kind === 'warehouse' || (isPort(b.kind) && b.link)) {
     if (b.kind !== 'town' || townOpen(b)) h += `<div class="sec"><h4>Delivery priority</h4><div class="seg3">${['Low', 'Normal', 'High'].map((t, k) => `<button data-act="prio" data-p="${k - 1}" class="${(b.prio || 0) === k - 1 ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;

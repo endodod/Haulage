@@ -45,9 +45,23 @@ const GOODS = {
   paper: { name: 'Paper', c: '#f6f0dc', light: 1 },
   lanterns: { name: 'Lanterns', c: '#f2b632' },
   water: { name: 'Water', c: '#4fa3e0', liquid: 1 },
+  fruit: { name: 'Apples', c: '#d9503f' },
+  cider: { name: 'Cider', c: '#e0a43a', liquid: 1 },
+  ice: { name: 'Ice', c: '#cfeefa', light: 1 },
+  stone: { name: 'Stone', c: '#a8a39a' },
+  stonework: { name: 'Stonework', c: '#7d7a8c' },
+  honey: { name: 'Honey', c: '#f0a823' },
+  wax: { name: 'Wax', c: '#efe0a0', light: 1 },
+  candles: { name: 'Candles', c: '#f7d77a', light: 1 },
+  silver: { name: 'Silver', c: '#c9d0dc', light: 1 },
+  jewellery: { name: 'Jewellery', c: '#7f6fd6' },
+  mail: { name: 'Mail', c: '#e8d9b0', light: 1 },
+  waste: { name: 'Waste', c: '#7d8a5a' },
+  spices: { name: 'Spices', c: '#c4562d' },
+  tea: { name: 'Tea', c: '#5f8f3f' },
 };
-const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 8 };
-const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3, water: 1 };
+const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 8, cider: 40, stonework: 34, honey: 26, candles: 44, jewellery: 120, mail: 10, spices: 70, tea: 60 };
+const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3, water: 1, cider: 3, stonework: 2, honey: 2, candles: 3, jewellery: 4, mail: 1, spices: 3, tea: 3 };
 
 // deposits (tile resources)
 const DEP = {
@@ -62,6 +76,11 @@ const DEP = {
   9: { id: 'sand', name: 'Sand dunes', b: 'Sand Quarry' },
   10: { id: 'pasture', name: 'Alpine pasture', b: 'Dairy' },
   11: { id: 'saltflat', name: 'Salt flats', b: 'Salt Works' },
+  12: { id: 'orchard', name: 'Apple orchard', b: 'Orchard' },
+  13: { id: 'icefield', name: 'Frozen pond', b: 'Ice House' },
+  14: { id: 'rock', name: 'Rock outcrop', b: 'Stone Quarry' },
+  15: { id: 'flowers', name: 'Heath flowers', b: 'Beehives' },
+  16: { id: 'silver', name: 'Silver vein', b: 'Silver Mine' },
 };
 
 // ---------- buildings ----------
@@ -92,6 +111,16 @@ const KINDS = {
   papermill: { name: 'Paper Mill', cat: 'make', w: 2, h: 2, cost: 600, inp: { logs: 2 }, out: 'paper', time: 6, roof: '#9fb07a', req: 'papermaking', desc: 'Pulps 2 logs into paper.' },
   curing: { name: 'Curing House', cat: 'make', w: 2, h: 2, cost: 550, inp: { fish: 2, salt: 1 }, out: 'saltfish', time: 6, roof: '#5f8fa8', req: 'curing', desc: 'Salts 2 fish into salted fish, which never spoils.' },
   lampworks: { name: 'Lampworks', cat: 'make', w: 2, h: 2, cost: 850, inp: { glass: 1, iron: 1 }, out: 'lanterns', time: 7, roof: '#d99a2b', req: 'lamps', desc: 'Builds lanterns from glass and iron.' },
+  orchard: { name: 'Orchard', cat: 'gather', w: 2, h: 2, cost: 240, dep: 12, out: 'fruit', time: 4.5, roof: '#d9704a', up: 3, season: [1, 2], req: 'cider', desc: 'Picks apples in summer and autumn only. Rests in spring and winter.' },
+  icehouse: { name: 'Ice House', cat: 'gather', w: 2, h: 2, cost: 300, dep: 13, out: 'ice', time: 5, roof: '#8fc4d9', up: 3, req: 'icehouse', desc: 'Cuts ice from frozen ponds. A warehouse with ice in stock keeps fish and milk from spoiling.' },
+  stonequarry: { name: 'Stone Quarry', cat: 'gather', w: 2, h: 2, cost: 320, dep: 14, out: 'stone', time: 5, roof: '#8f8a80', up: 3, req: 'masonry', desc: 'Cuts stone from rock outcrops.' },
+  beehive: { name: 'Beehives', cat: 'gather', w: 2, h: 2, cost: 260, dep: 15, out: 'honey', by: { wax: .5 }, time: 5, roof: '#e9b84a', up: 3, seasonal: 1, req: 'apiary', desc: 'Bees on the heath flowers make honey, and wax on the side. Half speed in winter.' },
+  silvermine: { name: 'Silver Mine', cat: 'gather', w: 2, h: 2, cost: 600, dep: 16, out: 'silver', time: 7, roof: '#9fa8b8', up: 3, req: 'silver', desc: 'Digs silver from rare veins in the peaks. Slow, but silver is precious.' },
+  cidery: { name: 'Cider Press', cat: 'make', w: 2, h: 2, cost: 450, inp: { fruit: 2 }, out: 'cider', time: 6, roof: '#e0a43a', req: 'cider', desc: 'Presses 2 apples into cider.' },
+  mason: { name: 'Mason', cat: 'make', w: 2, h: 2, cost: 550, inp: { stone: 2 }, out: 'stonework', time: 6, roof: '#7d7a8c', req: 'masonry', desc: 'Carves 2 stone into stonework. Later landmarks need it.' },
+  chandler: { name: 'Candle Maker', cat: 'make', w: 2, h: 2, cost: 500, inp: { wax: 2 }, out: 'candles', time: 6, roof: '#e8c25a', req: 'apiary', desc: 'Pours 2 wax into candles.' },
+  jeweller: { name: 'Jeweller', cat: 'make', w: 2, h: 2, cost: 900, inp: { silver: 2 }, out: 'jewellery', time: 8, roof: '#7f6fd6', req: 'silver', desc: 'Crafts 2 silver into jewellery, the most precious good in the realm.' },
+  recycler: { name: 'Recycling Plant', cat: 'make', w: 2, h: 2, cost: 700, inp: { waste: 3 }, out: 'bricks', time: 6, roof: '#6f8a5a', req: 'recycling', desc: 'Turns 3 loads of town waste into bricks.' },
   well: { name: 'Water Well', cat: 'gather', w: 2, h: 2, cost: 200, out: 'water', time: 4, roof: '#4f8fc0', up: 3, req: 'waterworks', desc: 'Pumps fresh water. Builds on any dry land. Big towns drink it; pipelines carry it.' },
   survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on.' },
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
@@ -143,6 +172,13 @@ const RESEARCH = [
   { id: 'viticulture', ch: 9, name: 'Viticulture', cost: 2500, desc: 'Unlocks the Vineyard and the Winery.' },
   { id: 'jets', ch: 9, name: 'Cargo Planes', cost: 3500, needs: 'aviation', desc: 'Planes carry twice as much.' },
   { id: 'bigships', ch: 9, name: 'Steamships', cost: 3000, needs: 'shipping', desc: 'Ferries sail 60% faster.' },
+  { id: 'cider', ch: 3, name: 'Orchards', cost: 1600, desc: 'Unlocks the Orchard and the Cider Press. Apples only grow in summer and autumn.' },
+  { id: 'icehouse', ch: 5, name: 'Ice Cutting', cost: 2200, desc: 'Unlocks the Ice House. Warehouses with ice in stock keep fish and milk fresh.' },
+  { id: 'masonry', ch: 6, name: 'Masonry', cost: 2400, desc: 'Unlocks the Stone Quarry and the Mason.' },
+  { id: 'apiary', ch: 7, name: 'Beekeeping', cost: 2400, desc: 'Unlocks Beehives and the Candle Maker.' },
+  { id: 'post', ch: 7, name: 'Post Office', cost: 2000, desc: 'Towns of level 2 and up send mail to other towns. Every letter you deliver pays.' },
+  { id: 'silver', ch: 8, name: 'Silversmithing', cost: 3200, desc: 'Unlocks the Silver Mine and the Jeweller.' },
+  { id: 'recycling', ch: 10, name: 'Recycling', cost: 2800, desc: 'Unlocks the Recycling Plant. Big towns make waste that has to be hauled away.' },
   { id: 'waterworks', ch: 10, name: 'Waterworks', cost: 2000, desc: 'Unlocks the Water Well. Kingsport drinks a lot of water.' },
 ];
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
@@ -150,27 +186,27 @@ const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
 // ---------- towns ----------
 const TOWNS = [
   { id: 'millbrook', name: 'Millbrook', x: 98, y: 68, reg: 1, pal: ['#e8836a', '#f0b25a', '#e36f6f', '#f39a7b'],
-    wants: [['bread'], ['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'pie', 'furniture'], ['bread', 'bricks', 'planks', 'pie', 'furniture', 'tools', 'wine', 'pottery']] },
+    wants: [['bread'], ['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'pie', 'furniture'], ['bread', 'bricks', 'planks', 'pie', 'furniture', 'tools', 'wine', 'pottery', 'cider']] },
   { id: 'ashford', name: 'Ashford', x: 72, y: 76, reg: 1, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
     wants: [['planks'], ['planks', 'bread', 'fish'], ['planks', 'bread', 'fish', 'bricks', 'furniture'], ['planks', 'bread', 'fish', 'bricks', 'furniture', 'pottery', 'paper']] },
   { id: 'woolhaven', name: 'Woolhaven', x: 156, y: 62, reg: 2, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
-    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass', 'paper', 'lanterns']] },
+    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass', 'paper', 'lanterns', 'tea']] },
   { id: 'saltmere', name: 'Saltmere', x: 54, y: 136, reg: 4, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
-    wants: [['bread', 'fish'], ['bread', 'fish', 'bricks', 'glass'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools', 'furniture', 'wine', 'saltfish']] },
+    wants: [['bread', 'fish'], ['bread', 'fish', 'bricks', 'glass'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools', 'furniture', 'wine', 'saltfish', 'spices']] },
   { id: 'frostholm', name: 'Frostholm', x: 112, y: 14, reg: 5, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth', 'lanterns', 'saltfish']] },
   { id: 'vinerest', name: 'Vinerest', x: 148, y: 135, reg: 9, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
     wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'pottery', 'saltfish']] },
   { id: 'fernwick', name: 'Fernwick', x: 24, y: 78, reg: 3, pal: ['#6fb08a', '#e9c46a', '#d9826a', '#8fb7d9'],
-    wants: [['bread', 'planks'], ['bread', 'planks', 'fish', 'pottery'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'furniture', 'tools']] },
+    wants: [['bread', 'planks'], ['bread', 'planks', 'fish', 'pottery'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'cider'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'furniture', 'tools', 'cider']] },
   { id: 'stonebridge', name: 'Stonebridge', x: 208, y: 80, reg: 6, pal: ['#a8988a', '#c9805a', '#7f9fb8', '#d9b45a'],
-    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'lanterns', 'furniture']] },
+    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'stonework'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'lanterns', 'furniture', 'stonework']] },
   { id: 'honeyford', name: 'Honeyford', x: 210, y: 24, reg: 7, pal: ['#e9b84a', '#e88aa6', '#9ac46a', '#c98fd6'],
-    wants: [['bread', 'cloth'], ['bread', 'cloth', 'planks', 'cheese'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'wine', 'paper']] },
+    wants: [['bread', 'cloth'], ['bread', 'cloth', 'planks', 'cheese', 'honey'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'honey', 'candles'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'wine', 'paper', 'honey', 'candles']] },
   { id: 'silverdale', name: 'Silverdale', x: 30, y: 20, reg: 8, pal: ['#8f9fc4', '#c4c9d6', '#d98f6a', '#6f8f9e'], cold: 1,
-    wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish']] },
+    wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish', 'jewellery']] },
   { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
-    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'water'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'water'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish', 'water']] },
+    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'water'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'water', 'stonework', 'candles'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish', 'water', 'stonework', 'candles', 'jewellery', 'spices', 'tea']] },
 ];
 const LVL_PTS = [40, 140, 360, 700];
 
@@ -183,10 +219,10 @@ const LANDMARKS = {
   frostholm: { name: 'Hot Springs Bathhouse', cost: 7000, lvl: 3, goods: { planks: 30, coal: 40 }, desc: 'Warm water all winter long.' },
   vinerest: { name: 'Bell Tower', cost: 8000, lvl: 3, goods: { bricks: 30, furniture: 15 }, desc: 'Rings in every harvest.' },
   fernwick: { name: 'Water Mill', cost: 5000, lvl: 3, goods: { bricks: 30, planks: 30 }, desc: 'Its wheel turns all year on the lake outflow.' },
-  stonebridge: { name: 'Great Bridge', cost: 8000, lvl: 3, goods: { bricks: 40, iron: 20 }, desc: 'Seven arches over the badlands gully.' },
+  stonebridge: { name: 'Great Bridge', cost: 8000, lvl: 3, goods: { bricks: 40, iron: 20, stonework: 20 }, desc: 'Seven arches over the badlands gully.' },
   honeyford: { name: 'Flower Hall', cost: 8000, lvl: 3, goods: { planks: 30, cloth: 20 }, desc: 'Where the heath holds its summer fair.' },
-  silverdale: { name: 'Observatory', cost: 9000, lvl: 3, goods: { glass: 30, tools: 20 }, desc: 'The clearest skies in the realm.' },
-  kingsport: { name: 'Royal Palace', cost: 20000, lvl: 4, goods: { bricks: 50, glass: 40, furniture: 30, tools: 30 }, desc: 'The grandest building in the realm.' },
+  silverdale: { name: 'Observatory', cost: 9000, lvl: 3, goods: { glass: 30, tools: 20, stonework: 15 }, desc: 'The clearest skies in the realm.' },
+  kingsport: { name: 'Royal Palace', cost: 20000, lvl: 4, goods: { bricks: 50, glass: 40, furniture: 30, tools: 30, stonework: 30 }, desc: 'The grandest building in the realm.' },
 };
 const LM_PRICE = 1.2, LM_GROWTH = 1.25, LM_REP = 10;
 
@@ -281,6 +317,12 @@ const MAP = {
     [204, 12, 3.4, 4], [224, 34, 3, 4], [196, 34, 3, 3], [228, 14, 2.6, 1], [194, 18, 2.6, 10], [222, 22, 2, 2],
     // silver peaks
     [16, 12, 3.5, 3], [46, 10, 2.4, 7], [50, 30, 3, 10], [18, 32, 2.4, 8], [40, 20, 2.4, 3],
+    // new chains: orchards (lakelands), frozen ponds (uplands), rock (quarry hills), heath flowers, silver veins
+    [20, 92, 2.8, 12], [46, 76, 2.4, 12],
+    [96, 22, 2.6, 13], [150, 26, 2.4, 13],
+    [208, 90, 3, 14], [230, 60, 2.6, 14],
+    [214, 16, 3, 15], [232, 28, 2.6, 15], [202, 44, 2.4, 15],
+    [28, 8, 2.4, 16], [56, 20, 2.2, 16],
   ],
   // open sea forced between regions that must not touch (water within w, nothing bridges it)
   channels: [

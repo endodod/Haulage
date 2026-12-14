@@ -100,17 +100,17 @@ Lines with 3+ stops (`stops: [ids]`), per-stop `linkDemand()`, build mode that a
 
 Continuous link for liquid goods (`GOODS.x.liquid = 1`: milk, wine, water), laid like rails. Crown Coast chapter. Depends on: 3, and water from point 10.
 
-## 10. New resources and chains `[~]` workstream B, `claude/project-thread-kiii4e`
+## ~~10. New resources and chains~~ `[x]` all eight chains done (workstream B, `chains.js`, playtest `goods.js`)
 
 One agent per chain is fine; they share `data.js`, so merge one at a time. See `docs/HANDOFF.md`, section 3, for the checklist of places to touch.
-- 10a. Orchards → Cider Press (seasonal orchards). Lakelands.
-- 10b. Ice House (ice stops warehouse spoilage). Frost Uplands.
-- 10c. Stone Quarry → Mason; later landmarks need stonework. Quarry Hills.
-- 10d. Beehives → Candle Maker (honey, wax, candles). Bramble Heath.
-- 10e. Silver Mine → Jeweller (rare, high value). Silver Peaks.
+- ~~10a. Orchards → Cider Press (seasonal orchards). Lakelands.~~ `[x]` Orchard (apple orchard deposit, works in summer and autumn only) → Cider Press; research *Orchards* (ch. 3). Fernwick wants cider from level 3, Millbrook at 4.
+- ~~10b. Ice House (ice stops warehouse spoilage). Frost Uplands.~~ `[x]` Ice House on frozen ponds; research *Ice Cutting* (ch. 5). Warehouses holding perishables ask for ice; with ice in stock nothing spoils there; ice melts 2 a day.
+- ~~10c. Stone Quarry → Mason; later landmarks need stonework. Quarry Hills.~~ `[x]` Research *Masonry* (ch. 6). Stonebridge wants stonework from level 3; the Great Bridge, Observatory and Royal Palace need it.
+- ~~10d. Beehives → Candle Maker (honey, wax, candles). Bramble Heath.~~ `[x]` Beehives on heath flowers make honey plus wax as a by-product (`KINDS.x.by`, the first building with two outputs) → Candle Maker; research *Beekeeping* (ch. 7). Honeyford wants honey and candles.
+- ~~10e. Silver Mine → Jeweller (rare, high value). Silver Peaks.~~ `[x]` Research *Silversmithing* (ch. 8); jewellery sells for $120. Silverdale (level 4) and Kingsport (level 5) want it.
 - ~~10f. Water (wells or pumps) for pipelines. Crown Coast.~~ `[x]` Water Well (research *Waterworks*, ch. 10), `GOODS.water`; milk, wine and water have `liquid: 1`. Kingsport wants water from level 3.
-- 10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.
-- 10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.
+- ~~10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.~~ `[x]` Research *Post Office* (ch. 7). Towns of level 2+ write mail; every open town takes mail from the others (also across lines); $10 a letter.
+- ~~10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.~~ `[x]` From chapter 10 (and in free play) towns of level 3+ make waste; a town at 30 waste costs 1 reputation a day. Recycling Plant (3 waste → bricks), research *Recycling* (ch. 10).
 
 ## 11. Difficulty scaling `[ ]`
 
@@ -182,7 +182,7 @@ Smelters, kilns, glassworks and coal mines lower growth in towns within 12 tiles
 
 ### Production and goods
 
-## 25. New goods and chains `[ ]`
+## 25. New goods and chains `[~]` 25j done; 25a–25i open
 
 Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, merged one at a time.
 - 25a. Charcoal Burner: 2 logs → coal (slow). Lets coal-less regions heat cold towns.
@@ -194,7 +194,7 @@ Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, 
 - 25g. Clockmaker: iron + glass + tools → clocks (luxury, Kingsport level 5).
 - 25h. Bookbinder: paper + leather → books. Depends on: 25d.
 - 25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.
-- 25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.
+- ~~25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.~~ `[x]` Every 2–4 days a ship lands 8–14 spices or tea at the market harbour; trucks take them to towns (Kingsport level 5, Saltmere and Woolhaven level 4).
 
 ## 26. Building specialisation at level 3 `[ ]`
 

@@ -41,6 +41,7 @@ function townNeedList(b) {
   // contract goods the town doesn't want on its shelves (steps of a chained request)
   for (const c of S.contracts) if (c.town === tid && c.got < c.n && !wants.includes(c.g) && !out.some(o => o.g === c.g)) out.push({ g: c.g, n: c.n - c.got, prio: 3 });
   const lan = lanternNeed(b); if (lan) out.push(lan);
+  chainsTownNeed(b, out); // mail (chains.js)
   if (lmBuilding(b)) for (const g in lmDef(b).goods) if (!wants.includes(g)) { const n = lmLeft(b, g); if (n > 0) out.push({ g, n, prio: 2 }); }
   return out;
 }
@@ -466,6 +467,7 @@ function offers(b) {
   } else if (isPort(b.kind)) {
     for (const g in b.recv) { const n = b.recv[g] - (b.resOut[g] || 0); if (n >= 1) o.push({ b, g, n: Math.floor(n), surplus: true }); }
   }
+  chainsOffers(b, o); // by-products, town mail and waste (chains.js)
   return o;
 }
 function needs(b) {
@@ -488,6 +490,7 @@ function needs(b) {
     }
   }
   if (b.kind === 'harbour') marketNeeds(b, o); // the Kingsport export market (econ.js)
+  chainsNeeds(b, o); // ice for warehouses (chains.js)
   return o;
 }
 // buildings grouped by road network, rebuilt only when buildings or roads change
@@ -703,14 +706,15 @@ function arrive(tr) {
 function doLoad(tr) {
   const j = tr.job, s = BY.get(j.src), d = BY.get(j.dst);
   if (!s || !d) return abortJob(tr);
+  const ch = chainsHave(s, j.g);
   let have;
-  if (isGather(s.kind) || isMake(s.kind)) have = s.out; else if (s.kind === 'warehouse') have = s.store[j.g] || 0; else have = s.recv[j.g] || 0;
+  if (ch !== null) have = ch; else if (isGather(s.kind) || isMake(s.kind)) have = s.out; else if (s.kind === 'warehouse') have = s.store[j.g] || 0; else have = s.recv[j.g] || 0;
   const n = Math.min(j.n, Math.floor(have));
   add(s.resOut, j.g, -j.n); j.loaded = true;
   if (n < j.n) add(d.resIn, j.g, -(j.n - n));
   j.n = n;
   if (n <= 0) { tr.job = null; return afterDrop(tr); }
-  if (isGather(s.kind) || isMake(s.kind)) s.out -= n; else if (s.kind === 'warehouse') add(s.store, j.g, -n); else add(s.recv, j.g, -n);
+  if (ch !== null) chainsTake(s, j.g, n); else if (isGather(s.kind) || isMake(s.kind)) s.out -= n; else if (s.kind === 'warehouse') add(s.store, j.g, -n); else add(s.recv, j.g, -n);
   tr.cargo = { g: j.g, n };
   HOOK.float(tr.x, tr.y, '', GOODS[j.g].c, 'crate', s);
   const tiles = pathTiles(tr.tile, d);
@@ -1032,6 +1036,7 @@ function seasonMult(b) {
   const K = KINDS[b.kind];
   if (caveIn(b) || hazardStop(b)) return 0;
   const h = K.seasonal && b.kind !== 'dairy' && eventOn('harvest') ? 1.5 : 1;
+  if (K.season) return K.season.includes(seasonIdx()) ? h : 0; // orchards: summer and autumn only
   if (!K.seasonal || !isWinter() || S.research.greenhouse) return h;
   return b.kind === 'dairy' ? 0 : .5 * h;
 }
@@ -1042,7 +1047,7 @@ function updateBuilding(b, dt) {
     const sm = seasonMult(b);
     b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
     b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b);
-    if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); }
+    if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b); }
   } else if (isMake(b.kind)) {
     if (!b.busy) {
       let ok = true; for (const g in K.inp) if ((b.inp[g] || 0) < K.inp[g]) ok = false;
@@ -1057,7 +1062,7 @@ function updateBuilding(b, dt) {
     b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b);
     if (b.prog >= 1) {
       if (b.out >= prodCap(b)) { b.prog = 1; b.state = 'full'; return; }
-      b.prog = 0; b.busy = false; b.out++; b.made++; add(S.stats.made, K.out, 1);
+      b.prog = 0; b.busy = false; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b);
     }
   } else if (b.kind === 'town') {
     if (!townOpen(b)) return;
@@ -1068,6 +1073,7 @@ function updateBuilding(b, dt) {
       if (b.got[g]) { b.totT += dt; if (!(b.stock[g] > 0)) { b.shortT += dt; b.shortG[g] = (b.shortG[g] || 0) + dt; } }
     }
     if (T.cold && w && b.served) { b.wTot += dt; if (!(b.stock.coal > 0)) b.wShort += dt; }
+    chainsTown(b, dt); // mail and waste (chains.js)
   }
 }
 function spoiled(b, g) { S.stats.spoiled++; S.today.spoil++; if (g) add(S.today.sp, g, 1); if (b) b.spoilT = S.t; const k = !b ? 'trucks' : isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
@@ -1118,7 +1124,7 @@ function spoilTick() {
       const g = KINDS[b.kind].out;
       if (GOODS[g].perish && b.out - (b.resOut[g] || 0) >= 1 && Math.random() < P * .5) { b.out--; spoiled(b, g); }
       for (const g2 in b.inp) hit(b, b.inp, g2);
-    } else if (b.kind === 'warehouse') { if (!cold) for (const g in b.store) hit(b, b.store, g, b.resOut); }
+    } else if (b.kind === 'warehouse') { if (!cold && !iced(b)) for (const g in b.store) hit(b, b.store, g, b.resOut); }
     else if (isPort(b.kind) && !cold) { for (const g in b.sendQ) hit(b, b.sendQ, g); for (const g in b.recv) hit(b, b.recv, g, b.resOut); }
   }
   // perishables on ordinary trucks can spoil on the road (less often than standing around)
@@ -1177,6 +1183,7 @@ function buildingStatus(b) {
     return { t: 'ok', msg: `${Math.round(sum(b.store))} / ${whCap(b)} stored` };
   }
   if (b.state === 'cavein') return { t: 'bad', msg: 'Cave-in! The crew is digging out — back to work soon', icon: 'cave' };
+  if (b.state === 'frozen' && KINDS[b.kind].season) return { t: 'warn', msg: 'Resting until summer: apples grow in summer and autumn', icon: 'snow' };
   if (b.state === 'frozen') return { t: 'warn', msg: 'Frozen for the winter', icon: 'snow' };
   if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Spoiling! Get it to a buyer faster', icon: 'spoil' };
   if (b.state === 'full') return { t: 'warn', msg: 'Storage full — nobody needs this yet', icon: 'full' };
@@ -1267,6 +1274,7 @@ function dayTick() {
   S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, fl: fleetNow() });
   if (S.hist.length > HIST_MAX) S.hist.shift();
   econDay(); // loan interest, market prices (econ.js)
+  chainsDay(); // ice, waste, imports (chains.js)
   S.today = freshToday();
   const bad = [];
   let good = 0, pen = 0;
@@ -1600,11 +1608,11 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'debt', 'market', 'chains', 'villages', 'nextSite'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b) })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data);
@@ -1640,7 +1648,7 @@ function deserialize(data) {
         }
         b.plots.sort((a, c) => a.d - c.d);
       }
-      econLoad(b, d);
+      econLoad(b, d); chainsLoad(b, d);
       if (d.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
       if (d.kind === 'depot' && d.tb) S.trucks.filter(t => t.depot === b.id).forEach((t, k) => { if (d.tb[k] != null) t.born = d.tb[k]; });
     }
