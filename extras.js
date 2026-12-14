@@ -108,7 +108,8 @@ function startChallenge(id) {
 function challengeWon() {
   S.won = 1; HOOK.sound('level'); achT = 3; achTick();
   const C = CHALLENGE_BY[S.chal], used = Math.round((S.t - S.chT0) / DAY * 10) / 10;
-  if (typeof showModal === 'function') showModal('victory', `<div class="sheet panel welcome"><div class="kick">Challenge won</div><h2>${C.name} 🎉</h2><div class="sub">Done in <b>${used}</b> of ${C.days} days, with ${fmt(S.money)} in the bank and reputation ${Math.round(S.rep)}.</div><div class="r3"><button class="btn" data-act="newc">New campaign</button><button class="btn ghost" data-act="close" style="height:44px">Keep playing</button></div></div>`);
+  const best = chalBest(), prev = best[C.id], isBest = prev == null || used < prev; if (isBest) { best[C.id] = used; try { localStorage.setItem(CHAL_BEST_KEY, JSON.stringify(best)); } catch (e) { /* ignore */ } }
+  if (typeof showModal === 'function') showModal('victory', `<div class="sheet panel welcome"><div class="kick">Challenge won</div><h2>${C.name} 🎉</h2><div class="sub">Done in <b>${used}</b> of ${C.days} days${isBest ? (prev != null ? ` · <b>new best</b> (was ${prev})` : ' · <b>your best so far</b>') : ` · best ${prev}`}, with ${fmt(S.money)} in the bank and reputation ${Math.round(S.rep)}.</div><div class="r3"><button class="btn" data-act="newc">New campaign</button><button class="btn ghost" data-act="close" style="height:44px">Keep playing</button></div></div>`);
   saveGame();
 }
 // road tiles left in a road-limited challenge (entrances of buildings don't count)
@@ -116,26 +117,49 @@ function roadsLeft() {
   let n = 0; for (let i = 0; i < MW * MH; i++) if (S.road[i] && !entOf[i]) n++;
   return Math.max(0, S.roadCap - n);
 }
+// best time per challenge, kept across games (its own localStorage key, like achievements)
+const CHAL_BEST_KEY = 'haulage.challengeBest';
+function chalBest() { try { return JSON.parse(localStorage.getItem(CHAL_BEST_KEY)) || {}; } catch (e) { return {}; } }
 function challengesHTML() {
-  return `<div class="sub" style="margin:12px 0 4px"><b>Challenges</b> · short one-off games on the same map</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${CHALLENGES.map(C => `<button class="btn ghost" data-act="chal" data-id="${C.id}" style="display:block;height:auto;padding:8px 10px;text-align:left;line-height:1.25"><b>${C.name}</b><br><span style="font-size:11.5px;font-weight:normal">${C.desc} ${C.days} days.</span></button>`).join('')}</div>`;
+  const best = chalBest();
+  return `<div class="sub" style="margin:12px 0 4px"><b>Challenges</b> · short one-off games on the same map</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${CHALLENGES.map(C => `<button class="btn ghost" data-act="chal" data-id="${C.id}" style="display:block;height:auto;padding:8px 10px;text-align:left;line-height:1.25"><b>${C.name}</b><br><span style="font-size:11.5px;font-weight:normal">${C.desc} ${C.days} days.</span>${best[C.id] != null ? `<br><span style="font-size:11.5px;color:var(--accent-d)">🏆 Best: ${best[C.id]} days</span>` : ''}</button>`).join('')}</div>`;
 }
 function welcomeExtrasHTML() { return challengesHTML() + achievementsHTML(); }
 
 // ---------------- 43. timelapse: a minimap frame per day, replayed at chapter end ----------------
-const TL = { S: null, frames: [] }, TL_MAX = 60, TL_W = 192, TL_H = 128;
+// frames are also kept in their own localStorage key (small JPEGs, not in the save), tagged with the
+// game's id, so a reload keeps the replay; a retried chapter drops the frames from days it rewound
+const TL = { S: null, frames: [] }, TL_MAX = 60, TL_W = 192, TL_H = 128, TL_KEY = 'haulage.timelapse', TL_KEEP = 120;
+function tlSync() {
+  if (TL.S === S) return;
+  TL.S = S; TL.frames = [];
+  if (!S.gid) S.gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let d = null; try { d = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); } catch (e) { d = null; }
+  if (!d || d.gid !== S.gid || !Array.isArray(d.frames) || typeof Image === 'undefined') return;
+  const cur = S.chal ? 0 : S.chapter;
+  for (const f of d.frames) {
+    if (f.ch > cur || (f.ch === cur && f.day >= S.day)) continue;
+    const img = new Image(); img.src = f.url; TL.frames.push({ ch: f.ch, day: f.day, img, url: f.url });
+  }
+}
+function tlStore() {
+  try { localStorage.setItem(TL_KEY, JSON.stringify({ gid: S.gid, frames: TL.frames.slice(-TL_KEEP).map(f => ({ ch: f.ch, day: f.day, url: f.url })) })); }
+  catch (e) { TL.frames.splice(0, Math.ceil(TL.frames.length / 3)); } // storage full: drop the oldest third, try again next day
+}
 function timelapseDay() {
-  if (TL.S !== S) { TL.S = S; TL.frames = []; }
+  tlSync();
   if (typeof document === 'undefined' || typeof drawMini !== 'function') return;
   const src = document.getElementById('minicv'); if (!src) return;
   try {
     drawMini();
     const c = document.createElement('canvas'); c.width = TL_W; c.height = TL_H;
     c.getContext('2d').drawImage(src, 0, 0, TL_W, TL_H);
-    TL.frames.push({ ch: S.chal ? 0 : S.chapter, day: S.day, img: c });
+    TL.frames.push({ ch: S.chal ? 0 : S.chapter, day: S.day, img: c, url: c.toDataURL('image/jpeg', .7) });
     if (TL.frames.length > TL_MAX * 3) TL.frames.shift();
+    tlStore();
   } catch (e) { /* no minimap yet */ }
 }
-const framesOf = ch => TL.frames.filter(f => f.ch === ch).slice(-TL_MAX);
+const framesOf = ch => { tlSync(); return TL.frames.filter(f => f.ch === ch).slice(-TL_MAX); };
 function replayButtonHTML(ch) { return framesOf(ch).length >= 2 ? `<button class="btn ghost" data-act="replay" data-ch="${ch}" style="margin-top:6px">▶ Replay chapter ${ch}</button>` : ''; }
 let replayTimer = 0;
 function openReplay(ch) {

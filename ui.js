@@ -249,6 +249,7 @@ function renderInspector(force) {
       if (multi || (S.research.multistop && MULTI_TYPES.includes(lt))) {
         h += `<div class="route">${P.map((x, k) => `<div class="row"><span class="rs ${x === b ? 'me' : ''}">${k + 1}</span><span style="flex:1">${x === b ? '<b>This ' + LINK_END[lt] + '</b>' : nearTown(x)}${linkAt(L) === x && L.veh.state === 'wait' ? ' · ' + LINK_VEH[lt].toLowerCase() + ' here' : ''}</span>${multi ? `<button class="btn ghost" style="flex:none;width:auto;padding:2px 8px;font-size:11px" data-act="unstop" data-id="${x.id}">Remove stop</button>` : ''}</div>`).join('')}</div>`;
         if (isLineEnd(L, b) && MULTI_TYPES.includes(lt)) h += S.research.multistop ? `<button class="btn" data-act="extend">Add a stop after this one</button>` : '';
+        if (canLoop(L)) h += L.loop ? `<div class="muted">Runs in a loop: after the last stop it goes straight back to the first.</div><button class="btn ghost" data-act="loop">Run back and forth instead</button>` : `<button class="btn ghost" data-act="loop">Run in a loop (last stop → first)</button>`;
       }
       h += `</div>`;
       const v = L.veh, at = linkAt(L), to = linkNext(L), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
@@ -365,6 +366,7 @@ function initInspector() {
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'belt') { setMode('belt'); UIS.beltFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'unbelt') { const l = S.belts.find(x => x.id === +a.dataset.id); if (l) { const r = removeBelt(l, true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); } }
+    else if (act === 'loop') { const L = lineOf(b); if (L) { const r = setLoop(L, !L.loop); if (r) err(r); else { HOOK.toast(L.loop ? 'The line now runs in a loop' : 'The line now runs back and forth'); HOOK.sound('click'); } } }
     else if (act === 'extend') { setMode('link'); UIS.linkType = KINDS[b.kind].link; UIS.linkFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'unstop') { const L = S.links.find(l => l.id === b.link), x = BY.get(+a.dataset.id); if (L && x) { const why = removeStop(L, x); if (why) err(why); else { HOOK.toast('Stop removed'); HOOK.sound('remove'); } } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
