@@ -159,7 +159,9 @@ function collectProblems() {
     if (b.kind === 'town') {
       if (!townOpen(b) || !b.served) continue;
       const miss = townWants(b).filter(g => !(b.stock[g] > 0));
-      if (miss.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + miss.map(g => GOODS[g].name).join(', ') });
+      const ng = typeof neglectNote === 'function' ? neglectNote(b) : '';
+      if (ng) out.push({ id: b.id, sev: 2, ico: '🏚', t: TOWNS[b.town].name, m: ng });
+      else if (miss.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + miss.map(g => GOODS[g].name).join(', ') });
       continue;
     }
     const st = buildingStatus(b);

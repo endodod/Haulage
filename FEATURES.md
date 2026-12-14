@@ -434,7 +434,7 @@ As the networks grow, give the player tools to manage them: depot assignments (a
 ## New mechanics for "harder over time" (points 54–59, 2026-12-14)
 These are mechanics, not number tuning: they keep earlier work relevant while the player expands, and they switch on chapter by chapter. Numbers in them are starting values for point 12. Order = priority. Owner: `claude/project-thread-x3r6po`.
 
-## 54. Neglected towns decline `[ ]`
+## ~~54. Neglected towns decline~~ `[x]` done in `harder.js` (`townNeglect`, called from the daily town check in `sim.js`). Towns in the current chapter's region are exempt; a drop costs 3 reputation; warnings as toasts, in the town panel and in the problems list; `neg` saved per town. Test `tools/playtest/harder.js`.
 From chapter 3, a town that has had none of its wants in stock for 3 days in a row starts losing growth progress, and after 3 more days it drops a level (never below level 1, never below the level a finished chapter goal asked for while that chapter runs). The town panel and the problems list warn a day before. So old regions need their supply kept up while you build new ones. Free play uses it too.
 
 ## 55. Chapter conditions `[ ]`

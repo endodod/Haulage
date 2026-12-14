@@ -276,6 +276,7 @@ function renderInspector(force) {
     const T = TOWNS[b.town], maxL = townMaxLvl(b);
     if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}${b.lvl >= T.wants.length ? ' · endless' : ''}</h4><div class="row">${bar(b.pts / lvlPts(b.lvl), 'g')}<span class="v">${Math.floor(b.pts)} / ${lvlPts(b.lvl)}</span></div></div>`;
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
+    { const ng = typeof neglectNote === 'function' ? neglectNote(b) : ''; if (ng) h += `<div class="sec"><p class="muted" style="color:var(--bad);font-weight:800">🏚 ${ng}</p></div>`; }
     h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}${priceCell(b, g)}</div>`).join('') + `</div>`;
     h += econTownHTML(b);
     if (b.lvl < maxL) { const nw = townWantsAt(T, b.lvl + 1).filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }

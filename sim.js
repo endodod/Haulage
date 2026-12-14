@@ -1493,6 +1493,7 @@ function dayTick() {
     if (b.kind !== 'town' || !townOpen(b) || !b.served || b.totT < 5) { if (b.kind === 'town') { b.shortT = 0; b.totT = 0; } continue; }
     const f = b.shortT / b.totT, worst = Object.keys(b.shortG).sort((x, y) => b.shortG[y] - b.shortG[x])[0];
     b.shortT = 0; b.totT = 0; b.shortG = {};
+    if (typeof townNeglect === 'function') townNeglect(b, f); // point 54 (harder.js)
     if (f > .65) { bad.push(TOWNS[b.town].name + (worst ? ' (' + GOODS[worst].name.toLowerCase() + ')' : '')); pen += f > .9 ? 2 : 1; } else if (f < .3) good++;
   }
   if (bad.length) repChange(-Math.min(curDiff().penCap, pen), `${bad.join(', ')} ran short`);
@@ -1866,7 +1867,7 @@ function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, hw,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data);
@@ -1903,7 +1904,7 @@ function deserialize(data) {
         }
         b.plots.sort((a, c) => a.d - c.d);
       }
-      econLoad(b, d); chainsLoad(b, d);
+      econLoad(b, d); chainsLoad(b, d); if (typeof harderLoad === 'function') harderLoad(b, d);
       if (d.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
       if (d.kind === 'depot' && d.tb) S.trucks.filter(t => t.depot === b.id).forEach((t, k) => { if (d.tb[k] != null) t.born = d.tb[k]; });
     }
