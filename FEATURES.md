@@ -16,6 +16,12 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ## High priority
 
+## 53. Sound upgrade and music theme `[~]` (user request) claude/project-thread-x3r6po
+Today all sound is single oscillator blips in `ui.js` (`blip`, `HOOK.sound`), with one on/off switch in the menu and no music.
+- **Sound upgrade**: richer effects made in Web Audio, no files needed (soft envelopes, a little reverb, layered tones). Sounds for things that have none yet: trains, planes, airships, ferries leaving, construction, research done, contract won and lost, hazards, storms and rain, plus a quiet ambient bed that follows the map (birds by day, crickets at night, waves near the coast, wind in winter).
+- **Music theme**: a calm, original generative theme (chords plus a simple melody, made in Web Audio) that loops without repeating exactly, changes mood with season and time of day, and fades under big moments (chapter done, victory).
+- **Controls**: separate volume sliders for music, effects and ambience, plus mute. Settings are saved. Sound starts only after the first click (browser autoplay rule) and pauses when the tab is hidden.
+
 ## ~~46. Mark town-reserved tiles when placing a building~~ `[x]` HIGH PRIORITY, done: while a build or copy tool is active, town land on screen gets red diagonal hatching with a dashed red outline (`drawTownLand` in `render.js`); the ghost's own tiles still turn red where they're blocked.
 
 User request: when placing a building, tiles reserved for a town should be visibly marked (a light red tint), because today the only hint is the error text after trying. While a building or copy tool is active, tint the town-reserved tiles near the cursor red, and make the ghost's own blocked tiles red where they hit them. Where: `drawGhosts` in `render.js`; the reservation rule is in `canPlace` (`sim.js`). Done when town land is visible as soon as a build tool is picked.
