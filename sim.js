@@ -798,7 +798,7 @@ function finishLandmark(b) {
 // ---------------- links: rail, sea, cable, air ----------------
 function stationTile(b) { return idx(b.x + (b.w >> 1), b.y + (b.h >> 1)); }
 const ctrOf = b => [(b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS];
-const LINK_NAMES = { rail: 'Rail line', airship: 'Airship route', river: 'Barge line', sea: 'Ferry route', cable: 'Cable car line', air: 'Flight route' };
+const LINK_NAMES = { pipe: 'Pipeline', rail: 'Rail line', airship: 'Airship route', river: 'Barge line', sea: 'Ferry route', cable: 'Cable car line', air: 'Flight route' };
 function planLink(type, a, b) {
   if (a === b) return { ok: false, reason: 'Pick a different one', cost: 0 };
   if (KINDS[a.kind].link !== type || KINDS[b.kind].link !== type) return { ok: false, reason: 'Both ends must be the same kind', cost: 0 };
@@ -806,7 +806,7 @@ function planLink(type, a, b) {
   return planLeg(type, a, b);
 }
 function planLeg(type, a, b) {
-  const p = type === 'rail' ? planRail(a, b) : type === 'sea' ? planSea(a, b) : type === 'river' ? planSea(a, b, true) : type === 'cable' ? planCable(a, b) : type === 'airship' ? planAirship(a, b) : planAir(a, b);
+  const p = type === 'pipe' ? planPipe(a, b) : type === 'rail' ? planRail(a, b) : type === 'sea' ? planSea(a, b) : type === 'river' ? planSea(a, b, true) : type === 'cable' ? planCable(a, b) : type === 'airship' ? planAirship(a, b) : planAir(a, b);
   if (p.ok && p.cost > S.money) { p.ok = false; p.reason = 'Not enough money'; }
   return p;
 }
@@ -1065,10 +1065,10 @@ function vehDest(L) {
   for (const g in left) if (left[g] > 0) { D[last] = D[last] || {}; add(D[last], g, left[g]); }
   return D;
 }
-const LINK_OFF = { rail: 26, river: 34, sea: 44, cable: 0, airship: 0, air: 0 };
+const LINK_OFF = { pipe: 0, rail: 26, river: 34, sea: 44, cable: 0, airship: 0, air: 0 };
 const linkStop = (L, end) => L.stopS ? (end ? L.stopS[L.stopS.length - 1] : L.stopS[0]) : 0;
 const railStop = linkStop;
-const LINK_CAP = { rail: 12, air: 8, airship: 10, river: 24, sea: 30, cable: 6 };
+const LINK_CAP = { pipe: 0, rail: 12, air: 8, airship: 10, river: 24, sea: 30, cable: 6 };
 function linkCap(L) {
   const lv = Math.min(...linkStops(L).map(b => b ? b.lvl : 1));
   const m = L.type === 'rail' && S.research.express ? 1.5 : L.type === 'air' && S.research.jets ? 2 : 1;
@@ -1096,6 +1096,7 @@ function loadLink(L, P, here, room) {
   }
 }
 function updateLink(L, dt) {
+  if (L.type === 'pipe') return pipeFlow(L, dt);
   const v = L.veh, P = linkStops(L), n = P.length;
   if (P.some(p => !p)) return;
   if (v.at == null) v.at = v.end ? n - 1 : 0;
@@ -1169,7 +1170,7 @@ function linkDemand() {
       if (X.net < 0) return;
       const tot = {};
       L.need.forEach((o, j) => { if (j !== i && P[j].net !== X.net) for (const g in o) add(tot, g, o[g]); });
-      for (const g in tot) { const x = tot[g] - (X.sendQ[g] || 0); if (x >= 1) X.req[g] = Math.min(cap, Math.floor(x)); }
+      for (const g in tot) { if (L.type === 'pipe' && !(GOODS[g] && GOODS[g].liquid)) continue; const x = tot[g] - (X.sendQ[g] || 0); if (x >= 1) X.req[g] = Math.min(cap, Math.floor(x)); }
     });
   }
 }
@@ -1313,7 +1314,7 @@ function buildingStatus(b) {
     const hz = S.links.find(L => L.id === b.link), he = hz && linkHalted(hz);
     if (he) return { t: 'bad', msg: `${EVENT_INFO[he.type].name}: the line is shut until it passes`, icon: 'snow' };
     if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
-    if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link], icon: 'link' };
+    if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link] || `No ${LINK_NAMES[KINDS[b.kind].link].toLowerCase()} yet`, icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
     { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'busy' }; }
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };

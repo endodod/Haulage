@@ -2,6 +2,7 @@
 // ======================= transport network extras =======================
 // 7. Conveyor belts: a short building-to-building link with no vehicle.
 // 28. Road congestion and highways.
+// 9. Pipelines: a link type ('pipe') between two Pipeline Pumps with no vehicle.
 // sim.js calls into this file through a few small hooks (look for "belt" there).
 
 // ---------------- 7. conveyor belts ----------------
@@ -152,4 +153,29 @@ function buildHighway(plan) {
   roadsChanged(); HOOK.sound('road');
   checkTrucksAfterRoadChange();
   return true;
+}
+
+// ---------------- 9. pipelines ----------------
+// Laid like rails (same route finder, but underground: they don't block anything), liquids only.
+// Goods flow from each pump's send queue to the other pump continuously, both ways at once.
+const PIPE_TIME = 1.5;        // seconds per unit, each direction (40 a day)
+const isLiquid = g => !!(GOODS[g] && GOODS[g].liquid);
+const liquids = () => Object.keys(GOODS).filter(isLiquid);
+function planPipe(a, b) {
+  const p = planRail(a, b);
+  if (!p.ok) return Object.assign(p, { reason: 'No route — pipes can’t cross cliffs or open sea' });
+  p.cost = r10(p.cost * .7);
+  return p;
+}
+function pipeFlow(L, dt) {
+  const v = L.veh, A = BY.get(L.a), B = BY.get(L.b); if (!A || !B) return;
+  if (!v.pf) v.pf = [0, 0];
+  if (!v.flow) v.flow = {};
+  [[A, B, 0], [B, A, 1]].forEach(([X, Y, k]) => {
+    let g = null; for (const x in X.sendQ) if (X.sendQ[x] >= 1 && isLiquid(x)) { g = x; break; }
+    if (!g) { v.pf[k] = 0; return; }
+    v.pf[k] += dt / PIPE_TIME * LV.vcap[Math.min(A.lvl, B.lvl) - 1];
+    while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t }; }
+  });
+  v.state = (v.flow[0] && S.t - v.flow[0].t < 3) || (v.flow[1] && S.t - v.flow[1].t < 3) ? 'go' : 'wait';
 }

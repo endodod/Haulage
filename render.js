@@ -213,6 +213,22 @@ function drawBuilding(g, b, t, ghost) {
       g.fillStyle = '#c8473a'; g.beginPath(); g.moveTo(x0 + 43, y0 + 10); g.lineTo(x0 + 52 + Math.sin(t * 2) * 1.5, y0 + 13); g.lineTo(x0 + 43, y0 + 16); g.fill();
       break;
     }
+    case 'pump': {
+      g.fillStyle = '#d6d0c3'; rr(g, x0 + 3, y0 + 3, W0 - 6, H0 - 6, 9); g.fill();
+      block(g, x0 + 6, y0 + 26, 24, 22, 8, roof, wall);
+      // round tank with bands
+      g.fillStyle = 'rgba(40,35,25,.18)'; g.beginPath(); g.ellipse(x0 + 46, y0 + 46, 14, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#9fb3c2'; rr(g, x0 + 33, y0 + 14, 26, 32, 7); g.fill();
+      g.fillStyle = '#b9cad6'; g.beginPath(); g.ellipse(x0 + 46, y0 + 15, 13, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#7f93a3'; g.fillRect(x0 + 33, y0 + 26, 26, 2.5); g.fillRect(x0 + 33, y0 + 36, 26, 2.5);
+      // valve wheel, turning while liquid flows
+      const on = b.link && S.links.find(l => l.id === b.link)?.veh.state === 'go';
+      g.save(); g.translate(x0 + 18, y0 + 16); g.rotate(on ? t * 2 : 0);
+      g.strokeStyle = '#c8473a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.moveTo(0, -6); g.lineTo(0, 6); g.stroke();
+      g.restore();
+      break;
+    }
     case 'cablecar': {
       g.fillStyle = '#d9d2c4'; rr(g, x0 + 4, y0 + 4, W0 - 8, H0 - 8, 8); g.fill();
       block(g, x0 + 8, y0 + 20, 48, 30, 11, roof, wall);
@@ -513,6 +529,23 @@ function drawCable(g, L, t) {
   g.fillStyle = '#cfe8f4'; rr(g, -6, 9, 12, 5, 2); g.fill();
   let k = 0; for (const gname in v.cargo) { g.fillStyle = GOODS[gname].c; rr(g, -6 + k * 4.2, 15, 3.6, 3.6, 1); g.fill(); if (++k > 2) break; }
   g.restore();
+}
+// pipelines: a buried pipe shows as a steel line with little joints; a pulse runs along while liquid flows
+function drawPipes(g, t) {
+  for (const L of S.links) {
+    if (L.type !== 'pipe') continue;
+    if (!L.sp) { L.sp = new Path2D(); L.poly.X.forEach((x, i) => i ? L.sp.lineTo(x, L.poly.Y[i]) : L.sp.moveTo(x, L.poly.Y[i])); }
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(60,70,80,.25)'; g.lineWidth = 9; g.stroke(L.sp);
+    g.strokeStyle = '#8ea3b3'; g.lineWidth = 6; g.stroke(L.sp);
+    g.strokeStyle = '#6f8597'; g.lineWidth = 8; g.setLineDash([2, 22]); g.stroke(L.sp); g.setLineDash([]);
+    const v = L.veh;
+    for (const k of [0, 1]) {
+      const f = v.flow && v.flow[k]; if (!f || S.t - f.t > 3) continue;
+      g.strokeStyle = GOODS[f.g].c; g.globalAlpha = .9; g.lineWidth = 2.6; g.setLineDash([6, 18]); g.lineDashOffset = (k ? 1 : -1) * t * 30; g.stroke(L.sp);
+    }
+    g.restore();
+  }
 }
 function drawSeaRoutes(g, t) {
   for (const L of S.links) {
@@ -1001,6 +1034,7 @@ function render(t, rdt) {
   drawOverlays(ctx);
   drawFog(ctx);
   drawSeaRoutes(ctx, t);
+  drawPipes(ctx, t);
   for (const L of S.links) if (L.type === 'sea' || L.type === 'river') drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
