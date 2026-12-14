@@ -122,6 +122,9 @@ const fs = require('fs');
   });
   check('belts: a farm feeds a bakery with no trucks; saved; removed with the building', r.noRes.includes('research') && r.ok && r.len <= 6 && !!r.far && (r.fed.made + r.fed.bread + r.fed.wheatIn) > 2 && !r.st.includes('depot') && r.saved && r.after === 0 && r.freed, r);
 
+  r = await pg.evaluate(() => ({ l1: Math.round(DAY / beltTime({ lvl: 1 })), l3: Math.round(DAY / beltTime({ lvl: 3 })) }));
+  check('belts keep up with an upgraded source: 24 a day at level 1, 48 at level 3', r.l1 === 24 && r.l3 === 48, r);
+
   // ---- 8. multi-stop lines
   await fresh();
   r = await pg.evaluate(() => {

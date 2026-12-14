@@ -317,7 +317,7 @@ function renderInspector(force) {
   if (b.kind !== 'town' && (beltSrcOk(b) || beltsOf(b).length) && (S.research.conveyors || beltsOf(b).length)) {
     const bl = beltsOf(b), nm = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name) : '?';
     h += `<div class="sec"><h4>Conveyor belts</h4>${bl.map(l => { const out = l.a === b.id, o = BY.get(out ? l.b : l.a); return `<div class="row"><span style="flex:1">${out ? '→' : '←'} ${nm(o)}${l.g ? ' · ' + gdot(l.g) + GOODS[l.g].name : ''}${beltRunning(l) ? '' : ' <span class="muted">(idle)</span>'}</span><button class="btn ghost" style="flex:none;width:auto;padding:3px 9px;font-size:11.5px" data-act="unbelt" data-id="${l.id}">Remove</button></div>`; }).join('')}`;
-    if (beltSrcOk(b) && S.research.conveyors) h += `${bl.length ? '' : `<p class="muted" style="margin:0 0 6px">Moves ${Math.round(DAY / BELT_TIME)} goods a day to a building up to ${BELT_MAX} tiles away, no trucks needed.</p>`}<button class="btn" data-act="belt">Build conveyor belt</button>`;
+    if (beltSrcOk(b) && S.research.conveyors) h += `${bl.length ? '' : `<p class="muted" style="margin:0 0 6px">Moves ${Math.round(DAY / beltTime(b))} goods a day (more when this building is upgraded) to a building up to ${BELT_MAX} tiles away, no trucks needed.</p>`}<button class="btn" data-act="belt">Build conveyor belt</button>`;
     h += `</div>`;
   }
   // priority (for anything trucks deliver to)
