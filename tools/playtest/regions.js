@@ -1,4 +1,4 @@
-// Region barriers on the big map: which crossings roads, rails, ferries and cable cars can and can't make.
+// Region barriers on the big map: which crossings roads, rails, barges, ferries, cable cars, airships and planes can and can't make.
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
@@ -50,6 +50,16 @@ const fs = require('fs');
     check('masts placed', !!(m1 && m2 && m3), true);
     if (m1 && m2) check('airship over the gorge', G.planLink('airship', m1, m2).ok, true);
     if (m2 && m3) check('airship range is capped', G.planLink('airship', m2, m3).ok, false);
+    // the Archipelago and the Crown Coast lie across the sea: planes reach both, ferries reach the Crown Coast
+    const tw = id => TOWNS.find(T => T.id === id);
+    const ap = (id, rad) => { const T = tw(id); return nearIn('airport', T.x, T.y, T.reg, rad || 16); };
+    const a1 = ap('millbrook'), a9 = ap('vinerest'), a10 = ap('kingsport');
+    check('airfields placed', !!(a1 && a9 && a10), true);
+    if (a1 && a9) check('plane valley-archipelago', G.planAir(a1, a9).ok, true);
+    if (a9 && a10) check('plane archipelago-crown coast', G.planAir(a9, a10).ok, true);
+    const k = tw('kingsport'), h10 = nearIn('harbour', k.x, k.y, 10, 24);
+    check('crown coast harbour placed', !!h10, true);
+    if (h2 && h10) check('ferry harbour coast-crown coast', G.planSea(h2, h10).ok, true);
     // every town sits in its own region
     for (const T of TOWNS) check(`${T.id} in region ${T.reg}`, W.reg[idx(T.x, T.y)], T.reg);
     return out;

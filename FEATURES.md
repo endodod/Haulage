@@ -164,7 +164,7 @@ Also balance everything the new features added, in a full campaign:
 - **The game gets harder over time (user, 2026-12-14).** Each chapter should ask for more logistics (more towns at once, longer and mixed routes, transfers between transport types), more chains that combine several resources (3-input goods, goods made from other made goods), and more care with money (upkeep, loans, prices that move). Early chapters stay simple. If the current content can't carry that ramp, add the content needed (see 48-50).
 - Done when: the bot finishes all 10 chapters on time using the new chains, and the table shows no chapter that is too easy or too hard.
 
-## 13. Docs, tests and screenshots `[ ]`
+## 13. Docs, tests and screenshots `[~]` docs and tests done on `claude/project-thread-esbt24`; **screenshots still open, to do after point 12 (balance)**. README covers every system (new Transport and network section, chapter table with the new transport and goals, loans, upkeep, code layout and all playtests). In-game: a folded "Systems guide" on the How to play screen (`H`, `GUIDE` in `ui.js`). `regions.js` now also checks planes to the Archipelago and Crown Coast and the Crown Coast ferry. Each new transport already has its playtest in `transport.js`; `late-goals.js` is new.
 
 Update the README, add one playtest per new transport, update `regions.js` for all barriers, and refresh `docs/screenshots/`. Depends on: everything above.
 
@@ -416,9 +416,10 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S. After batch 3 the test browser shows 16–17 ms per frame at zoom 0.5–1 (shore foam ~6 ms there in software rendering); if a real browser struggles, the foam is the first thing to bake or thin out.
 
 
-## 48. Late-chapter goals that need combined chains `[~]` claude/project-thread-esbt24 (transport thread)
+## ~~48. Late-chapter goals that need combined chains~~ `[x]` Done (sim.js CHAPTERS, appended so saves keep their goal ticks): ch6 make 15 lanterns; ch7 deliver 15 furniture to Honeyford; ch8 bind 10 books; ch9 reach Vinerest by two transport types + make 10 clocks; ch10 link the Crown Coast to 3 other regions + deliver 20 furniture to Kingsport. Helpers `linkedRegions(r)`, `linkTypesInto(r)`. Test `tools/playtest/late-goals.js`.
 
 From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
+
 
 ## ~~49. Finances that matter later~~ `[x]` Done (finance.js): **upkeep surcharge** past 60 assets (buildings, trucks, belts, line legs): ×(1 + 0.4·(extra/100)^1.5), shown in the ledger; **stepped loan interest** (1% a day on the first $5,000, 1.5% up to $10,000, 2.5% above) and owing $12,000+ with a negative bank costs 1 reputation a day; a **quarterly report** every season (toast + ledger table): sales, upkeep and profit per chain, where a chain's upkeep includes its share of the gatherers and workshops that fed it, plus hauling and interest lines and goods made but never sold. Test in `tools/playtest/economy.js`.
 
@@ -447,6 +448,8 @@ Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) ne
 ---
 
 ## Bugs and balance notes
+
+- (48) New late goals are untuned: counts (15 lanterns, 10 books, 10 clocks, 20 furniture) still get the chapter's goal scaling. Kingsport only wants clocks at level 5, so ch10 asks for furniture instead; if clocks should matter in ch10, move them to Kingsport's level-4 wants. Point 12 should check the chapter timers still fit.
 
 Found while building; fix or tune these as their own points.
 
