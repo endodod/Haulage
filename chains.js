@@ -111,7 +111,7 @@ function chainsDeliver(b, g, n, tr) {
     if (g === 'peat' && TOWNS[b.town].cold) { add(S.stats.del, 'peat', n); deliver(b, 'coal', n * PEAT_HEAT, tr); return true; }
     if (g === 'remedies' && b.sick > 0) {
       b.sick = Math.max(0, b.sick - n);
-      if (b.sick <= 0) { b.sick = 0; HOOK.toast(`<b>${TOWNS[b.town].name}</b> is well again. Thank you for the remedies!`, 'goal'); repChange(3, `${TOWNS[b.town].name} cured`); }
+      if (b.sick <= 0) { b.sick = 0; b.sickD = S.day; HOOK.toast(`<b>${TOWNS[b.town].name}</b> is well again. Thank you for the remedies!`, 'goal'); repChange(3, `${TOWNS[b.town].name} cured`); }
     }
   }
   return false;
@@ -129,10 +129,10 @@ function chainsCraft(b) {
 const SICK_NEED = 10, SICK_DAYS = 5;
 function sickTick() {
   for (const b of S.bld) if (b.sick > 0 && S.day - (b.sickD || 0) >= SICK_DAYS) {
-    b.sick = 0; repChange(-4, `${TOWNS[b.town].name} stayed sick without remedies`);
+    b.sick = 0; b.sickD = S.day; repChange(-4, `${TOWNS[b.town].name} stayed sick without remedies`);
   }
   if (!S.research.remedies || Math.random() > .12) return;
-  const c = S.bld.filter(b => b.kind === 'town' && !b.site && townOpen(b) && b.served && b.lvl >= 2 && !(b.sick > 0));
+  const c = S.bld.filter(b => b.kind === 'town' && !b.site && townOpen(b) && b.served && b.lvl >= 2 && !(b.sick > 0) && !(b.sickD && S.day - b.sickD < SICK_DAYS * 2));
   if (!c.length) return;
   const b = c[(Math.random() * c.length) | 0];
   b.sick = SICK_NEED; b.sickD = S.day;
