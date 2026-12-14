@@ -225,9 +225,11 @@ Trucks slow down on road tiles shared with many trucks. Research *Highways* (cha
 
 Done: a road tile with more than 3 moving trucks slows them (15% per extra truck, down to 45%; building entrances excepted). Research *Highways* (chapter 6): Shift-drag in road mode builds or upgrades roads to highways ($25/tile extra, `S.road = 2`, saved as `hw`), drawn wider with a yellow centre line; trucks never jam there. Code in `network.js`. Playtest: `tools/playtest/transport.js`.
 
-## 29. Train fuel `[ ]`
+## ~~29. Train fuel~~ `[x]` done on `claude/project-thread-esbt24`
 
 From chapter 5, trains burn coal: each trip takes 1 coal from the departing station's stock; without coal the train waits. Stations list coal as a wanted good. Toggle per chapter in `CHAPTERS`.
+
+Done: `CHAPTERS[].fuel` is set from chapter 5 on (and always in free play). Each train trip burns 1 coal from the train's tender (4 trips), which fills up at any stop with coal; rail stations ask trucks for up to 8 coal (`b.fuel`, saved). Without coal the train waits and its stations say so. Charcoal (25a) works as coal. A toast explains it when it switches on. Code in `network.js`. Playtest: `tools/playtest/transport.js`.
 
 ## ~~30. Vehicle age and breakdowns~~ `[x]` done on `claude/project-thread-esbt24`
 
@@ -395,6 +397,18 @@ Grouped so that each workstream mostly touches different code. `data.js` and `si
 Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) needs 16 (C); 38 (E) needs 25 (B); 39 (D) needs 19 (C); 29 (A) adds coal demand at stations, coordinate with B's charcoal (25a). Do those points late in their workstream.
 
 ---
+
+## Bugs and balance notes
+
+Found while building; fix or tune these as their own points.
+
+- ~~Bug: `tools/playtest/transport.js` multi-stop check failed about 1 run in 3.~~ `[x]` Cause: a random rockfall in the Quarry Hills blocked the road to the far station. The playtest now switches random events off.
+- Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed once in 4 runs (saltfish 0) on main after 25a–25i; likely random events or the new chains taking the fish. Not caused by transport changes; worth switching events off in that test too.
+- Balance (for 12): train fuel can stall rail lines that have no coal on any stop's roads, for example a line inside the Valley, as soon as chapter 5 starts. The campaign bot has to feed coal (or charcoal) to its stations, and the chapter 5 intro could mention it.
+- Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
+- Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
+- Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
+- Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned
 

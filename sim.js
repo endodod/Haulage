@@ -480,6 +480,7 @@ function needs(b) {
     for (const t of townNeedList(b)) { const n = t.n - (b.resIn[t.g] || 0); if (n >= 1) o.push({ b, g: t.g, n: Math.floor(n), prio: t.prio, fill: (b.stock[t.g] || 0) / townCap(b) }); }
   } else if (isPort(b.kind) && b.link) {
     for (const g in b.req) { const n = b.req[g] - (b.resIn[g] || 0); if (n >= 1) o.push({ b, g, n: Math.floor(n), prio: 2, fill: 1 - Math.min(1, n / 16) }); }
+    const fn = fuelNeed(b) - (b.req.coal ? 0 : (b.resIn.coal || 0)); if (fn >= 1) o.push({ b, g: 'coal', n: Math.floor(fn), prio: 2, fill: (b.fuel || 0) / FUEL_CAP });
   } else if (b.kind === 'warehouse') {
     const free = whCap(b) - sum(b.store) - sum(b.resIn);
     if (free >= 1) {
@@ -741,7 +742,7 @@ function deliver(b, g, n, tr) {
   if (chainsDeliver(b, g, n, tr)) return; // rope, tar, peat, remedies (chains.js)
   if (isMake(b.kind)) add(b.inp, g, n);
   else if (b.kind === 'warehouse') add(b.store, g, n);
-  else if (isPort(b.kind)) { const ship = isMarket(b) ? marketSell(b, g, n, tr) : n; if (ship > 0) add(b.sendQ, g, ship); }
+  else if (isPort(b.kind)) { if (g === 'coal') n -= fuelTake(b, n); const ship = n > 0 ? (isMarket(b) ? marketSell(b, g, n, tr) : n) : 0; if (ship > 0) add(b.sendQ, g, ship); }
   else if (b.kind === 'town' && b.site) siteDeliver(b, g, n);
   else if (b.kind === 'town') {
     const tid = TOWNS[b.town].id, wanted = townWants(b).includes(g);
@@ -1107,8 +1108,9 @@ function updateLink(L, dt) {
     if (linkHalted(L)) { v.timer = 1; return; }
     if (v.at + (v.end ? -1 : 1) < 0 || v.at + (v.end ? -1 : 1) >= n) v.end = 1 - v.end;
     const here = P[v.at];
+    if (!trainFuelOk(L, here)) { v.timer = 1; return; }
     loadLink(L, P, here, Math.floor(linkCap(L) * linkLoadMult(L, here)) - sum(v.cargo));
-    if (sum(v.cargo) > 0 || P.some((p, j) => j !== v.at && sum(p.sendQ) >= 1)) { v.state = 'go'; v.v = 0; v.face = v.end ? -1 : 1; chainsDepart(L, here); HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
+    if (sum(v.cargo) > 0 || P.some((p, j) => j !== v.at && sum(p.sendQ) >= 1)) { v.state = 'go'; v.v = 0; v.face = v.end ? -1 : 1; chainsDepart(L, here); burnFuel(L); HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
     else v.timer = 1;
     return;
   }
@@ -1319,6 +1321,7 @@ function buildingStatus(b) {
     if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
     if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link] || `No ${LINK_NAMES[KINDS[b.kind].link].toLowerCase()} yet`, icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
+    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.nofuel) return { t: 'bad', msg: 'The train is out of coal. Bring coal to a station on this line.', icon: 'want', g: ['coal'] }; }
     { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'busy' }; }
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };
     const starve = Object.keys(b.req).filter(g => b.req[g] >= 4 && !(b.sendQ[g] >= 1) && S.t - (b.lastSrv[g] != null ? b.lastSrv[g] : b.born) > DAY * .75);
@@ -1642,6 +1645,8 @@ const CHAPTERS = [
       { t: 'Every town at level 3', h: `All ${TOWNS.length} towns must reach level 3.`, p: () => S.bld.filter(b => b.kind === 'town' && b.lvl >= 3).length, n: TOWNS.length },
     ] },
 ];
+// from chapter 5 on, trains burn coal (point 29)
+CHAPTERS.forEach((C, ci) => { if (ci >= 4) C.fuel = 1; });
 CHAPTERS.forEach((C, ci) => C.goals.forEach(G => { G.r = 150 + 100 * (ci + 1); }));
 // free play: no chapters, just a realm to finish
 const FREE_GOALS = [
@@ -1737,7 +1742,7 @@ function tick(dt) {
   congestTick();
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
-  beltTick(dt);
+  beltTick(dt); fuelTick();
   econTick(dt);
   const d = dayNum(); if (d !== S.day) { S.day = d; dayTick(); }
   const se = seasonIdx(); if (se !== S.season) { const f = S.season; S.season = se; seasonChange(f, se); }
@@ -1758,13 +1763,13 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, hw,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
-    links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
+    links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data);
   return data;
@@ -1789,7 +1794,7 @@ function deserialize(data) {
       const b = addBuilding(d.kind, d.x, d.y, d.dir, true);
       idmap.set(d.id, b);
       Object.assign(b, { lvl: d.lvl, out: d.out || 0, inp: d.inp || {}, store: d.store || {}, sendQ: d.sendQ || {}, recv: d.recv || {}, spent: d.spent || 0, made: d.made || 0, prog: d.prog || 0, busy: !!d.busy,
-        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0, express: d.express || null });
+        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0, express: d.express || null, fuel: d.fuel || 0 });
       if (d.kind === 'town') {
         const T = TOWNS[d.town]; b.town = d.town; b.pts = d.pts || 0; b.stock = d.stock || {};
         b.plots = [];
@@ -1817,7 +1822,7 @@ function deserialize(data) {
         if (L.veh) {
           l.veh.end = L.veh.end ? 1 : 0; l.veh.state = L.veh.state === 'go' ? 'go' : 'wait'; l.veh.timer = L.veh.timer || 1; l.veh.s = clamp(+L.veh.s || 0, 0, l.poly.total); if (L.veh.born != null) l.veh.born = L.veh.born;
           l.veh.at = L.veh.at != null ? clamp(L.veh.at, 0, n - 1) : (l.veh.end ? n - 1 : 0);
-          l.veh.dest = L.veh.dest || {};
+          l.veh.dest = L.veh.dest || {}; if (L.veh.tank != null) l.veh.tank = L.veh.tank;
           l.veh.face = l.veh.state === 'go' ? (l.veh.end ? -1 : 1) : undefined;
         }
       }
