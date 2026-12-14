@@ -72,7 +72,9 @@ function pickVehicle(wx, wy) {
   const r = 18 / Math.max(.5, cam.z);
   let best = null, bd = r;
   for (const tr of S.trucks) { if (tr.state === 'home') continue; const d = Math.hypot(tr.x - wx, tr.y - wy); if (d < bd) { bd = d; best = { k: 'truck', id: tr.id }; } }
-  for (const L of S.links) { if (!L.poly) continue; const [x, y] = polyAt(L.poly, L.veh.s), d = Math.hypot(x - wx, y - wy); if (d < bd * 1.4) { bd = d / 1.4; best = { k: 'link', id: L.id }; } }
+  // pipelines have no vehicle to look at, and a train or ship waiting at a stop shouldn't hide the station's own panel
+  const onB = S.occ[idx(clamp(Math.floor(wx / TS), 0, MW - 1), clamp(Math.floor(wy / TS), 0, MH - 1))] > 0;
+  for (const L of S.links) { if (!L.poly || L.type === 'pipe' || (onB && L.veh.state === 'wait')) continue; const [x, y] = polyAt(L.poly, L.veh.s), d = Math.hypot(x - wx, y - wy); if (d < bd * 1.4) { bd = d / 1.4; best = { k: 'link', id: L.id }; } }
   return best;
 }
 function selectVehicle(v) { select(null); UIS.veh = v; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }

@@ -30,6 +30,13 @@ User request: when placing a building, tiles reserved for a town should be visib
 - ~~Statistics charts: the max label sat on top of the line's last point, and the first and last bars were cut in half at the edges~~: top 14 px kept free for the label, bars padded (`svgChart` in `stats.js`).
 - Note for point 12: the chapter 1 bot run keeps hitting Ashford short of planks around day 27.
 
+## 52. Review fixes: later chapters, new systems, challenges `[~]` IN PROGRESS on branch `claude/project-thread-x3r6po` (not on main yet). Left to do: ui-qol "pickVehicle finds a ferry on its route" fails, likely because the new `onB` check in `pickVehicle` (qol.js) skips a waiting ferry when the click lands on a building tile, fix it, then merge. Jumped through chapters 2 to 10 and the victory screen, free play with a rival (belts, a 3-stop rail line, a pipeline, a loan, hazards), and all four challenges, at 1280×720. No page errors anywhere. Fixed:
+- ~~Clicking a pipeline pump opened an empty "Flow" vehicle panel ("Loading at…", "carries 0") instead of the pump~~: pipelines have no vehicle to pick, and a train, ship or plane waiting at a stop no longer hides its station's panel (`pickVehicle` in `qol.js`).
+- ~~Endless Winter challenge said "Winter" but the map stayed green~~: snow is on all game, with no spring or autumn tint (`winterAmt` / `autumnAmt` / `springAmt` in `render.js`).
+- ~~Toasts from the previous game stayed on screen after starting a challenge or new game~~: `newGame` clears them.
+- ~~Text under the pinned welcome/chapter button peeked out below it~~: the button's backdrop now covers the card's bottom padding.
+- Checked and fine: every chapter start view shows its town below the goals card; goal titles, letters and day counts for chapters 2–10; victory screen; ledger with a loan; problems list; rival toasts.
+
 ## ~~1. Statistics screen~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 **Goal.** A full statistics screen that shows how the company is doing over time, beyond the small 30-day ledger.

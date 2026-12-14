@@ -59,6 +59,7 @@ function dims(kind) { return kind === 'town' ? [2, 2] : [KINDS[kind].w, KINDS[ki
 
 // ---------------- new game ----------------
 function newGame(mode, rival) {
+  { const tb = typeof document !== 'undefined' && document.getElementById('toasts'); if (tb) tb.innerHTML = ''; } // old game's toasts don't carry over
   TOWNS.length = BASE_TOWNS; // drop villages founded in an earlier game (econ.js)
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
     hist: [], today: freshToday(), chapSum: [],

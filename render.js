@@ -1209,8 +1209,8 @@ function drawOverlays(g) {
 // autumn and spring tints (45.A3): golden land and orange trees in autumn, fresh green early in spring
 let treeAutumn = false, autumnMask = null, springMask = null;
 function seasonPh() { const sd = DAY * SEASON_DAYS; return (S.t % (sd * 4)) / sd; }
-function autumnAmt() { const ph = seasonPh(); return smooth(1.8, 2.1, ph) * (1 - smooth(2.8, 3, ph)); }
-function springAmt() { const ph = seasonPh(); return smooth(0, .15, ph) * (1 - smooth(.55, .9, ph)); }
+function autumnAmt() { if (S.winter) return 0; const ph = seasonPh(); return smooth(1.8, 2.1, ph) * (1 - smooth(2.8, 3, ph)); }
+function springAmt() { if (S.winter) return 0; const ph = seasonPh(); return smooth(0, .15, ph) * (1 - smooth(.55, .9, ph)); }
 // blend a tint into the grassy pixels of an image (not water, rock, snow or sand)
 function tintPixels(g, w, h, [tr, tg, tb, k]) {
   const im = g.getImageData(0, 0, w, h), D = im.data;
@@ -1232,6 +1232,7 @@ function drawSeasonTint(g) {
   if (s > 0) { if (!springMask) springMask = landMask(land(150, 222, 110, 50)); g.globalAlpha = s; drawMask(g, springMask); g.globalAlpha = 1; }
 }
 function winterAmt() {
+  if (S.winter) return 1; // Endless Winter challenge: snow all game
   const sd = DAY * SEASON_DAYS, ph = (S.t % (sd * 4)) / sd; // 0..4
   return smooth(2.85, 3.05, ph) * (1 - smooth(3.9, 4, ph));
 }
