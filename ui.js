@@ -434,16 +434,28 @@ function openResearch() {
   const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'research';
   renderResearch(true);
 }
+// research screen as a tech tree (45.G6): chapters are columns, cards show what they unlock,
+// lines join a research to the ones that need it, and a fresh research pops
+let resJust = null;
+function researchIcons(r) {
+  const ks = Object.keys(KINDS).filter(k => KINDS[k].req === r.id && THUMB[k]).slice(0, 3);
+  if (ks.length) return ks.map(k => `<img src="${THUMB[k]}" alt="" title="${KINDS[k].name}">`).join('');
+  const g = Object.keys(GOODS).find(g => r.id === g || r.name.toLowerCase().includes(GOODS[g].name.toLowerCase()));
+  if (g) return `<i class="gd big" data-g="${g}"></i>`;
+  return `<span class="ri">${/truck|lorr/i.test(r.name) ? '🚚' : /train|rail/i.test(r.name) ? '🚂' : /ship|ferr|boat|barge/i.test(r.name) ? '⛴' : /plane|air|jet/i.test(r.name) ? '✈' : /road|tunnel|bridge|highway/i.test(r.name) ? '🛣' : '⚙'}</span>`;
+}
 function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
-  let h = `<div class="sheet panel"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b>. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div><div class="eras">`;
+  const done = RESEARCH.filter(r => S.research[r.id]).length;
+  let h = `<div class="sheet panel rsheet"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b> · ${done} of ${RESEARCH.length} done. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div>`;
+  h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div><div class="rtree"><svg class="rlines"></svg>`;
   CHAPTERS.forEach((C, ci) => {
     if (!RESEARCH.some(r => r.ch === ci + 1)) return;
-    const lock = ci + 1 > S.chapter && !isFree();
-    h += `<div class="era ${lock ? 'lockd' : ''}"><h3 title="${C.name}">${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
+    const lock = ci + 1 > S.chapter && !isFree(), cur = ci + 1 === S.chapter && !isFree();
+    h += `<div class="era ${lock ? 'lockd' : ''} ${cur ? 'cur' : ''}"><h3><b>${ci + 1}</b> ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
     for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
       const st = researchState(r);
-      h += `<div class="rc ${st.st}"><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span style="color:var(--accent-d);font-size:13px">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
+      h += `<div class="rc ${st.st} ${resJust === r.id ? 'just' : ''}" data-rid="${r.id}"${r.needs ? ` data-needs="${r.needs}"` : ''}><span class="badge"></span><div class="rico">${researchIcons(r)}</div><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span class="cost">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
       if (st.st === 'ready') h += `<button class="btn" data-r="${r.id}">Research</button>`;
       else if (st.st === 'poor') h += `<button class="btn" disabled>Need ${fmt(r.cost - S.money)} more</button>`;
       else if (st.st === 'locked') h += `<button class="btn" disabled>🔒 ${st.why}</button>`;
@@ -452,7 +464,33 @@ function renderResearch(force) {
     h += `</div>`;
   });
   h += `</div></div>`;
-  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+  if (m._h !== h) {
+    const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null;
+    m.innerHTML = h; m._h = h;
+    const t2 = m.querySelector('.rtree');
+    if (sx != null) t2.scrollLeft = sx;
+    else { const c = t2.querySelector('.era.cur'); if (c) t2.scrollLeft = Math.max(0, c.offsetLeft - 20); }
+    drawResearchLines(); setTimeout(drawResearchLines, 320); // again once the sheet's pop-in animation is over
+  }
+}
+// curved lines from each research to the ones that need it, in the tree's own coordinates
+function drawResearchLines() {
+  const tree = document.querySelector('#modal .rtree'); if (!tree) return;
+  const svg = tree.querySelector('.rlines'), T = tree.getBoundingClientRect();
+  svg.setAttribute('width', tree.scrollWidth); svg.setAttribute('height', tree.scrollHeight);
+  let p = '';
+  tree.querySelectorAll('.rc[data-needs]').forEach(c => {
+    const a = tree.querySelector(`.rc[data-rid="${c.dataset.needs}"]`); if (!a) return;
+    const A = a.getBoundingClientRect(), B = c.getBoundingClientRect();
+    const same = Math.abs(A.left - B.left) < 5;
+    // only neighbours get a line; one across several chapters would cut through the cards between
+    if (!same && B.left - A.right > A.width * 1.6) { if (c.querySelector('.rneed')) return; c.querySelector('.n span').insertAdjacentHTML('beforeend', ` <i class="rneed" title="Needs ${RBYID[c.dataset.needs].name}">← ${RBYID[c.dataset.needs].name}</i>`); return; }
+    const x1 = (same ? A.left + 14 : A.right) - T.left + tree.scrollLeft, y1 = (same ? A.bottom - 6 : A.top + 26) - T.top + tree.scrollTop;
+    const x2 = (same ? B.left + 14 : B.left) - T.left + tree.scrollLeft, y2 = (same ? B.top + 6 : B.top + 26) - T.top + tree.scrollTop;
+    const cls = S.research[c.dataset.needs] ? 'on' : '';
+    p += same ? `<path class="${cls}" d="M${x1} ${y1} C${x1 - 16} ${(y1 + y2) / 2} ${x2 - 16} ${(y1 + y2) / 2} ${x2} ${y2}"/>` : `<path class="${cls}" d="M${x1} ${y1} C${x1 + 30} ${y1} ${x2 - 30} ${y2} ${x2} ${y2}"/>`;
+  });
+  svg.innerHTML = p;
 }
 const isBlocking = () => { const k = $('modal').dataset.kind; return !$('modal').classList.contains('hidden') && (k === 'over'); };
 // ---------- ledger ----------
@@ -549,7 +587,7 @@ function initModal() {
     if (a && a.dataset.act === 'newc') { const m = $('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startNew(); return; }
     if (a && (a.dataset.act === 'free0' || a.dataset.act === 'free1')) { closeModal(); setSpeed(1); startNew('free', a.dataset.act === 'free1'); return; }
     if (a && a.dataset.act === 'tofree') { closeModal(); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); return; }
-    const r = e.target.closest('[data-r]'); if (r) { doResearch(r.dataset.r); renderResearch(true); refreshDock(); updateHint(); }
+    const r = e.target.closest('[data-r]'); if (r) { if (doResearch(r.dataset.r)) { resJust = r.dataset.r; setTimeout(() => { resJust = null; }, 1200); } renderResearch(true); refreshDock(); updateHint(); }
   });
   $('contracts').addEventListener('click', e => {
     const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
