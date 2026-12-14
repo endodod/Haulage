@@ -494,6 +494,7 @@ function needs(b) {
         const n = Math.min(free, 15 * b.lvl - (b.store[g] || 0) - (b.resIn[g] || 0));
         if (n >= 1) o.push({ b, g, n: Math.floor(n), prio: 1, fill: (b.store[g] || 0) / (15 * b.lvl) });
       }
+      hubNeeds(b, o); // transfer hub: stock up for the lines leaving this network (point 50)
       o.push({ b, g: '*', n: Math.floor(free), prio: 0, fill: 0 });
     }
   }
@@ -516,7 +517,7 @@ function netBuildings(net) {
 const EXPRESS_BONUS = 6000;
 function findJob(fromTile, net, dep) {
   if (net < 0) return null;
-  const cap = truckCap(), srcs = [], byG = new Map(), wild = [], skip = dep && dep.skip, exp = dep && dep.express;
+  const cap = truckCap(), srcs = [], byG = new Map(), wild = [], skip = dep && dep.skip, exp = dep && dep.express, only = depOnlySet(dep);
   const list = netBuildings(net);
   for (const b of list) { for (const o of offers(b)) if (!skip || !skip[o.g]) srcs.push(o); }
   if (!srcs.length) return null;
@@ -530,6 +531,7 @@ function findJob(fromTile, net, dep) {
     for (let ki = 0; ki < nA + nB; ki++) {
       const k = ki < nA ? sinks[ki] : wild[ki - nA];
       if (k.b === s.b) continue;
+      if (only && !only.has(s.b.id) && !only.has(k.b.id)) continue; // depot service area (point 50)
       if (k.g === '*') { if (!s.surplus || s.b.kind === 'warehouse' || k.b.mode[s.g] === 0) continue; }
       else if (k.g !== s.g) continue;
       const d2 = field(k.b)[s.b.ent]; if (d2 < 0) continue;
@@ -541,7 +543,7 @@ function findJob(fromTile, net, dep) {
       const waited = S.t - (k.b.lastSrv[k.g] != null ? k.b.lastSrv[k.g] : k.b.born), port = isPort(k.b.kind);
       const age = k.g === '*' ? 0 : Math.min(port ? 1400 : 500, waited * (port ? 12 : 6));
       if (s.b.kind === 'warehouse' && k.b.kind === 'warehouse') continue;
-      const sc = k.prio * 1000 + (k.b.prio || 0) * 700 + (s.b.prio || 0) * 120 + (1 - k.fill) * 350 + age + amt * 18 - (d1 + d2) * 2 + (s.surplus ? 25 : 0) + (exp === s.g ? EXPRESS_BONUS : 0);
+      const sc = k.prio * 1000 + (k.b.prio || 0) * 700 + (s.b.prio || 0) * 120 + (1 - k.fill) * 350 + age + amt * 18 - (d1 + d2) * 2 + (s.surplus ? 25 : 0) + (exp === s.g ? EXPRESS_BONUS : 0) + hubBonus(s, k);
       if (sc > bs) { bs = sc; best = { src: s.b.id, dst: k.b.id, g: s.g, n: amt }; }
     }
   }
@@ -1822,7 +1824,7 @@ function tick(dt) {
   congestTick();
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
-  beltTick(dt); fuelTick();
+  beltTick(dt); fuelTick(); logisticsTick(dt);
   econTick(dt);
   const d = dayNum(); if (d !== S.day) { S.day = d; dayTick(); }
   const se = seasonIdx(); if (se !== S.season) { const f = S.season; S.season = se; seasonChange(f, se); }
@@ -1848,7 +1850,7 @@ function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, hw,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data);
@@ -1874,7 +1876,7 @@ function deserialize(data) {
       const b = addBuilding(d.kind, d.x, d.y, d.dir, true);
       idmap.set(d.id, b);
       Object.assign(b, { lvl: d.lvl, out: d.out || 0, inp: d.inp || {}, store: d.store || {}, sendQ: d.sendQ || {}, recv: d.recv || {}, spent: d.spent || 0, made: d.made || 0, prog: d.prog || 0, busy: !!d.busy,
-        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0, express: d.express || null, fuel: d.fuel || 0 });
+        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0, express: d.express || null, fuel: d.fuel || 0, only: d.only || null, hub: d.hub || 0 });
       if (d.kind === 'town') {
         const T = TOWNS[d.town]; b.town = d.town; b.pts = d.pts || 0; b.stock = d.stock || {};
         b.plots = [];

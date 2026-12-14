@@ -402,7 +402,7 @@ From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-st
 
 Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
 
-## 50. Logistics tools for big networks `[~]` claude/project-thread-esbt24 (transport thread)
+## ~~50. Logistics tools for big networks~~ `[x]` Done (logistics.js): a depot's **service area** (depot panel → Choose buildings; its trucks only take jobs to or from those, shown with a dashed outline), **transfer hubs** (warehouse panel → Make this a transfer hub: it stocks what the lines leaving its roads ask for and its stock goes to stations first), and a **fleet panel** (key F or Menu → Fleet: trucks out, how busy over the last ~25 s, Idle / OK / Overloaded, jump to the depot). Test in `tools/playtest/transport.js`. Balance (for 12): hub bonus 300 and the overloaded rule (over 90% busy, no truck home, work waiting) are first guesses.
 
 As the networks grow, give the player tools to manage them: depot assignments (a depot serves only chosen goods or buildings), transfer hubs (a warehouse that sorts goods between road networks and links), and a fleet panel showing idle and overloaded depots. Part of the difficulty ramp in point 12.
 
