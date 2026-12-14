@@ -512,6 +512,9 @@ In road mode, Alt-drag (or a toggle in the road card) makes a road one-way in th
 ## 73. Traffic goals and a road score `[ ]`
 A small goal per chapter from chapter 3 on, like "no junction with a queue of 4+ trucks for 3 days" or "average truck speed above 80% in Ashford", and a road score in the statistics screen (average truck speed, worst junctions, time lost to traffic per day). Gives the network-design side its own reward, and point 12 a number to balance against.
 
+## 75. Full event log `[ ]` (user request 2026-12-14)
+A complete, expandable log of everything that happened, opened from the top bar or a key: every toast (events, hazards, contracts, goals, town level-ups and declines, bandits, breakdowns, rival moves, research, money warnings) kept with day and time, grouped by day, newest first. Each entry expands to its details and has a "Show" button that jumps the camera to the place. Filters by type and region, a search box, kept in the save (capped, e.g. the last 500 entries). Builds on `S.log`, which already exists.
+
 ## 74. Mobile playability `[ ]` DO LAST: only start when everything else in this file is done (user request 2026-12-14)
 Make the game playable on phones and tablets: touch controls for every action (tap to select and place, drag to pan and build roads, pinch to zoom, long-press instead of right-click to cancel, a rotate button instead of `R`), no hover-only information (tooltips on tap), a layout for small and portrait screens (dock, goals card, panels and modals that fit and scroll), bigger touch targets, and acceptable speed on mobile GPUs. Test with Playwright's phone and tablet emulation.
 
