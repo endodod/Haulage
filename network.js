@@ -137,7 +137,8 @@ const congestAt = i => congest && i >= 0 ? congest[i] : 0;
 function congestMult(tr) {
   const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
   const n = congestAt(i);
-  return n <= CONGEST_FREE ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - CONGEST_FREE));
+  const free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0);
+  return n <= free ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - free));
 }
 // a highway plan: the road plan plus the upgrade of every tile that isn't a highway yet
 function planHighway(s, g) {
@@ -205,7 +206,7 @@ function trainFuelOk(L, here) {
   v.nofuel = trainTank(v) < 1 ? 1 : 0;
   return true;
 }
-function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(0, trainTank(L.veh) - 1); }
+function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(0, trainTank(L.veh) - 1 - (typeof condOn === 'function' && condOn('fuel') && Math.random() < .5 ? 1 : 0)); }
 function fuelTick() {
   if (!fuelOn() || S.fuelNote) return;
   S.fuelNote = 1;

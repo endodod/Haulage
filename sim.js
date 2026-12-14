@@ -18,7 +18,7 @@ const tileOpen = i => regionOpen(W.reg[i]);
 const dayNum = () => Math.floor(S.t / DAY) + 1;
 const seasonIdx = () => S.winter ? 3 : Math.floor(S.t / DAY / SEASON_DAYS) % 4; // S.winter: the Endless Winter challenge
 const isWinter = () => seasonIdx() === 3;
-const priceMult = () => .8 + S.rep / 250;
+const priceMult = () => (.8 + S.rep / 250) * (typeof condOn === 'function' && condOn('lean') ? .85 : 1);
 const townOpen = b => regionOpen(TOWNS[b.town].reg);
 const prodCap = b => LV.cap[b.lvl - 1];
 const inCap = b => 6 + 3 * (b.lvl - 1);
@@ -1292,7 +1292,7 @@ const AGE_OLD = 30, BREAK_LEN = DAY / 24 * 3, RENEW_TRUCK = 60;
 const RENEW_LINK = { rail: 300, river: 250, sea: 400, cable: 200, airship: 350, air: 500, pipe: 0 };
 const vehAge = o => Math.max(0, (S.t - (o.born || 0)) / DAY);
 // breakdowns per day of driving: none before 30 days, then slowly more often
-const breakRate = age => age < AGE_OLD ? 0 : Math.min(2, .4 + .04 * (age - AGE_OLD));
+const breakRate = age => { const old = AGE_OLD - (typeof condOn === 'function' && condOn('worn') ? 10 : 0); return age < old ? 0 : Math.min(2, .4 + .04 * (age - old)); };
 function ageTick() {
   for (const tr of S.trucks) {
     if (tr.state !== 'move' || tr.broke > S.t) continue;
@@ -1457,7 +1457,7 @@ function makeEvent(force) {
 }
 function eventTick() {
   for (let i = S.events.length - 1; i >= 0; i--) if (S.t >= S.events[i].until) S.events.splice(i, 1);
-  if (S.t >= S.nextEvent) { S.nextEvent = S.t + DAY * (2.5 + Math.random() * 2.5) / curDiff().events; if (S.bld.some(b => b.kind === 'town' && b.served)) makeEvent(); }
+  if (S.t >= S.nextEvent) { S.nextEvent = S.t + DAY * (2.5 + Math.random() * 2.5) / curDiff().events * (typeof condOn === 'function' && condOn('restless') ? .5 : 1); if (S.bld.some(b => b.kind === 'town' && b.served)) makeEvent(); }
 }
 
 // ---------------- reputation ----------------
@@ -1793,6 +1793,7 @@ function completeChapter() {
   S.chapSum.push({ ch: S.chapter, days: Math.round((S.t - S.chT0) / DAY * 10) / 10, money: Math.round(S.money), stars: stars, del: totalDel() - (S.chs.del0 || 0), rep: Math.round(S.rep), spoil: S.stats.spoiled - (S.chs.spoil0 || 0) });
   if (S.chapter >= CHAPTERS.length) { S.won = 1; HOOK.sound('level'); HOOK.victory(); saveGame(); return; }
   S.chapter++; S.chT0 = S.t; S.deadline = CHAPTERS[S.chapter - 1].days; S.cdone = [];
+  if (typeof condRoll === 'function') condRoll(); // point 55 (harder.js)
   S.chs = { spoil0: S.stats.spoiled, del0: totalDel(), failed: 0, missed: 0 };
   roadsChanged();
   HOOK.sound('level'); HOOK.chapter(S.chapter, bonus, stars);
@@ -1862,7 +1863,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);

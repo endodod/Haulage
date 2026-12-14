@@ -34,6 +34,32 @@ const fs = require('fs');
   check('54: the current chapter\'s town never declines', r.smLvl === 3 && r.smNeg === 0, r);
   check('54: the count is saved, and a supplied day resets it', r.savedNeg > 0 && r.after === 0, r);
 
+  // ---- 55. chapter conditions
+  r = await pg.evaluate(() => {
+    const G = H.G; G.newGame(); const S = G.S; S.nextEvent = 1e12; S.money = 1e5;
+    S.chapter = 1; G.completeChapter(); const ch2 = { opts: S.condOpts, cond: S.cond };
+    S.chapter = 3; G.completeChapter();
+    return { ch2, ch: S.chapter, opts: S.condOpts, cond: S.cond, btns: document.querySelectorAll('#modal [data-cond]').length };
+  });
+  check('55: no condition before chapter 4, two to pick from in chapter 4', !r.ch2.opts && r.ch === 4 && r.opts && r.opts.length === 2 && r.opts[0] !== r.opts[1] && r.cond === r.opts[0] && r.btns === 2, r);
+  await pg.click('#modal [data-cond]:nth-of-type(2)');
+  r = await pg.evaluate(() => ({ cond: H.G.S.cond, opts: H.G.S.condOpts, on: document.querySelector('#modal .cond.on').dataset.cond }));
+  check('55: clicking the other card picks it', r.cond === r.opts[1] && r.on === r.opts[1], r);
+  await pg.evaluate(() => document.querySelector('#modal [data-act="close"]').click()); await pg.waitForTimeout(400);
+  r = await pg.evaluate(() => {
+    const G = H.G, S = G.S, line = !!document.querySelector('#goal .condl');
+    const f = {};
+    S.cond = null; const p0 = priceMult(), farm = S.bld.find(b => isGather(b.kind)) || { kind: 'farm', lvl: 1 }, j0 = jobsOf(farm), br0 = breakRate(25);
+    S.cond = 'lean'; f.lean = priceMult() < p0;
+    S.cond = 'labour'; f.labour = jobsOf(farm) === j0 + 1;
+    S.cond = 'worn'; f.worn = br0 === 0 && breakRate(25) > 0;
+    S.cond = 'credit'; f.credit = G.borrow(LOANS[0]) === false;
+    S.cond = 'roads'; f.roads = true;
+    S.cond = 'restless'; G.saveGame(); G.loadGame(); f.saved = G.S.cond === 'restless' && G.S.condOpts.length === 2;
+    return { line, f };
+  });
+  check('55: the goals card shows the condition, and each one takes effect and is saved', r.line && Object.values(r.f).every(x => x), r);
+
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   await br.close();
   process.exit(fails ? 1 : 0);

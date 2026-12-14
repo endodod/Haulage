@@ -77,7 +77,7 @@ function drawParkTile(g, x0, y0, t) {
 const WORK_R = 40;
 const workersOf = t => b0(t) ? 0 : 6 + 6 * t.lvl;   // a town's workforce
 const b0 = t => !!t.site || !townOpen(t);
-const jobsOf = b => (isGather(b.kind) ? 2 : 3) + (b.lvl - 1);
+const jobsOf = b => (isGather(b.kind) ? 2 : 3) + (b.lvl - 1) + (typeof condOn === 'function' && condOn('labour') ? 1 : 0);
 const needsStaff = b => isGather(b.kind) || isMake(b.kind);
 let staffT = 0;
 // hand out workers: buildings nearest a town are staffed first
@@ -156,6 +156,7 @@ function marketSell(b, g, n, tr) {
 // ---------------- 20. loans ----------------
 const LOANS = [2000, 5000, 10000], LOAN_MAX = 20000, LOAN_RATE = .01;
 function borrow(n) {
+  if (typeof condOn === 'function' && condOn('credit')) { HOOK.toast('🏦 <b>Tight credit:</b> the bank gives no new loans this chapter.', 'bad'); return false; }
   if (!LOANS.includes(n) || (S.debt || 0) + n > LOAN_MAX || S.over) return false;
   S.debt = (S.debt || 0) + n; S.money += n;
   HOOK.toast(`Borrowed ${fmt(n)}. Interest is now ${fmt(interestPerDay())} a day (${(loanRateAt(S.debt - 1) * 100).toFixed(1).replace('.0', '')}% on the top part) until you pay it back.`, ''); HOOK.sound('coin');

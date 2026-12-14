@@ -404,6 +404,7 @@ function renderGoal() {
     const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
     h = `<div class="k"><span>${S.chal ? 'Challenge' : `Chapter ${S.chapter} of ${CHAPTERS.length}`} · ${C.name}</span><span class="${urgent ? 'late' : ''}">${left > 0 ? Math.ceil(left) + ' days left' : 'overdue'}</span></div>`;
     h += `<div class="row" style="margin:4px 0 8px">${bar(doneN / C.goals.length, 'g')}<span class="v">${doneN} / ${C.goals.length}</span></div>`;
+    if (typeof condLineHTML === 'function') h += condLineHTML();
     const firstOpen = C.goals.findIndex((_, i) => !S.cdone[i]);
     h += '<div class="gl">' + C.goals.map((G, i) => {
       const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
@@ -574,7 +575,7 @@ function openWelcome(oldSave) {
 }
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
-  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${typeof condChoiceHTML === 'function' ? condChoiceHTML() : ''}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
   $('modal')._pan = chapterView(C.reg);
   refreshDock();
 };
@@ -603,6 +604,7 @@ function initModal() {
     if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
+    { const c = e.target.closest('[data-cond]'); if (c && typeof condPick === 'function' && condPick(c.dataset.cond)) { document.querySelectorAll('#modal [data-cond]').forEach(x => x.classList.toggle('on', x === c)); HOOK.sound('click'); return; } }
     if (a && extrasAct(a)) return; // challenges, replay (extras.js)
     if (a && a.dataset.act === 'borrow') { borrow(+a.dataset.n); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'repay') { repay(); renderLedger(); renderTop(); return; }

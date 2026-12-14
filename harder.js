@@ -37,3 +37,33 @@ function neglectNote(b) {
 // ---------------- save / load ----------------
 function harderSave(b) { return b.neg ? { neg: b.neg } : {}; }
 function harderLoad(b, d) { if (d.neg) b.neg = d.neg; }
+
+// ---------------- 55. chapter conditions ----------------
+// From chapter 4, each chapter offers two conditions on its opening screen; the player keeps one for the whole chapter.
+const COND_FROM_CH = 4;
+const CONDS = {
+  fuel: { name: 'Fuel shortage', icon: '⛽', desc: 'Trains burn half again as much coal.' },
+  labour: { name: 'Labour shortage', icon: '👷', desc: 'Every gatherer and workshop needs one more worker.' },
+  credit: { name: 'Tight credit', icon: '🏦', desc: 'The bank gives no new loans this chapter.' },
+  restless: { name: 'Restless year', icon: '🌩', desc: 'Events and hazards come about twice as often.' },
+  roads: { name: 'Busy roads', icon: '🚧', desc: 'Roads jam up with fewer trucks on them.' },
+  lean: { name: 'Lean times', icon: '🪙', desc: 'Towns pay 15% less for everything.' },
+  worn: { name: 'Worn fleet', icon: '🔧', desc: 'Vehicles start breaking down 10 days sooner.' },
+};
+const condOn = id => !!S && S.cond === id && !isFree() && !S.chal;
+function condRoll() {
+  S.cond = null; S.condOpts = null;
+  if (isFree() || S.chal || S.chapter < COND_FROM_CH) return;
+  // only hardships that can bite now (trains burn coal only from a later chapter)
+  const ids = Object.keys(CONDS).filter(id => id !== 'fuel' || (typeof fuelOn === 'function' && fuelOn())), a = ids.splice((Math.random() * ids.length) | 0, 1)[0], b = ids[(Math.random() * ids.length) | 0];
+  S.condOpts = [a, b]; S.cond = a;
+}
+function condPick(id) { if (S.condOpts && S.condOpts.includes(id)) { S.cond = id; HOOK.changed(); return true; } return false; }
+function condChoiceHTML() {
+  if (!S.condOpts) return '';
+  return `<div class="conds"><div class="ck">This chapter's hardship · pick one</div>${S.condOpts.map(id => { const C = CONDS[id]; return `<button class="cond ${S.cond === id ? 'on' : ''}" data-cond="${id}"><b>${C.icon} ${C.name}</b><span>${C.desc}</span></button>`; }).join('')}</div>`;
+}
+function condLineHTML() {
+  if (!S.cond || !CONDS[S.cond] || isFree() || S.chal) return '';
+  const C = CONDS[S.cond]; return `<div class="condl" title="${C.desc}">${C.icon} ${C.name}: ${C.desc}</div>`;
+}
