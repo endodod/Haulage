@@ -132,7 +132,7 @@ const wearOn = () => isFree() || S.chapter >= WEAR_FROM_CH;
 const crewR = b => CREW_R + 2 * (b.lvl - 1);
 let wearT = 0, wornSet = new Set();
 function wearTick(dt) {
-  if (!S.wear) S.wear = {};
+  if (!S.wear) { S.wear = {}; wornSet.clear(); }
   wearT += dt; if (wearT < 1) return; const step = wearT; wearT = 0;
   if (wearOn()) for (const tr of S.trucks) {
     if (tr.state !== 'move' || !tr.v) continue;
@@ -161,8 +161,10 @@ function crewStatus(b) {
 }
 // worn road tiles get cracks and potholes on the map
 function drawWear(g) {
+  if (!S.wear) { wornSet.clear(); return; } // a new or loaded game: don't draw the last game's potholes
   if (!wornSet.size || cam.z < .3) return;
   for (const i of wornSet) {
+    if (!S.wear[i]) continue;
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS, w = S.wear[i] || 0, a = Math.min(1, (w - WEAR_SLOW * .6) / (WEAR_MAX - WEAR_SLOW * .6));
     const tx = i % MW, ty = (i / MW) | 0; if (typeof VIS !== 'undefined' && (tx < VIS.tx0 || tx > VIS.tx1 || ty < VIS.ty0 || ty > VIS.ty1)) continue;
     g.fillStyle = `rgba(120,96,70,${.25 + .45 * a})`;
@@ -210,7 +212,9 @@ function banditTick(dt) {
     if (Math.random() >= BAND_RATE * step / DAY) continue;
     const n = Math.ceil(tr.cargo.n / 2); tr.cargo.n -= n;
     S.stats.robbed = (S.stats.robbed || 0) + n; S.stats.lost = (S.stats.lost || 0) + n;
-    HOOK.float(tr.x, tr.y - 12, `Robbed! −${n}`, '#c0392b', 'money'); HOOK.sound('hazard');
+    HOOK.float(tr.x, tr.y - 12, `Robbed! −${n}`, '#c0392b', 'money');
+    if (S.t - (S.banditToastT || -1e9) < DAY) continue; // at most one toast a day; the float still shows
+    S.banditToastT = S.t; HOOK.sound('hazard');
     HOOK.toast(`🗡 <b>Bandits</b> stopped a truck far from any town and took ${n} ${GOODS[tr.cargo.g].name.toLowerCase()}.${S.banditNote ? '' : ' Build a <b>Watch Post</b> (Logistics) to guard roads around it.'}`, 'bad');
     S.banditNote = 1;
   }
@@ -227,4 +231,24 @@ function drawWatch(g, b, t, x0, y0) {
   g.fillStyle = '#a5876a'; rr(g, x0 + 9, y0 + 6, 16, 6, 1.5); g.fill();
   g.fillStyle = '#7d6a58'; g.beginPath(); g.moveTo(x0 + 7, y0 + 7); g.lineTo(x0 + 17, y0 + 1); g.lineTo(x0 + 27, y0 + 7); g.fill();
   g.fillStyle = '#c75b4a'; g.fillRect(x0 + 16.5, y0 - 6, 1.2, 7); g.beginPath(); g.moveTo(x0 + 17.7, y0 - 6); g.lineTo(x0 + 17.7 + 5 + Math.sin(t * 3) * 1, y0 - 4); g.lineTo(x0 + 17.7, y0 - 2); g.fill();
+}
+
+// ---------------- review fixes (review 3 in FEATURES.md) ----------------
+// problems list: worn roads that no Road Crew covers, grouped by region; jumps to the nearest building
+function harderProblems() {
+  const out = [];
+  if (!S.wear) return out;
+  const crews = S.bld.filter(b => b.kind === 'roadcrew'), byReg = {};
+  for (const k in S.wear) {
+    const w = S.wear[k]; if (w < WEAR_SLOW) continue;
+    const i = +k, x = i % MW, y = (i / MW) | 0;
+    if (crews.some(c => Math.abs(x - c.x - 1) <= crewR(c) && Math.abs(y - c.y - 1) <= crewR(c))) continue;
+    const r = W.reg[i], o = byReg[r] || (byReg[r] = { n: 0, i, w: 0 }); o.n++; if (w > o.w) { o.w = w; o.i = i; }
+  }
+  for (const r in byReg) {
+    const o = byReg[r], x = o.i % MW, y = (o.i / MW) | 0;
+    let best = null, bd = 1e9; for (const b of S.bld) { const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
+    if (best) out.push({ id: best.id, sev: 1, ico: '🛠', t: `Worn roads · ${REGIONS[r] ? REGIONS[r].name : 'region ' + r}`, m: `${o.n} worn road tile${o.n > 1 ? 's' : ''} slow your trucks and no Road Crew covers them` });
+  }
+  return out;
 }

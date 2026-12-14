@@ -1399,6 +1399,7 @@ function buildingStatus(b) {
   if (b.state === 'full') return { t: 'warn', msg: 'Storage full — nobody needs this yet', icon: 'full' };
   if (isMake(b.kind) && b.state === 'idle') {
     const K = KINDS[b.kind], miss = Object.keys(K.inp).filter(g => (b.inp[g] || 0) < K.inp[g]);
+    if (!miss.length) return { t: 'ok', msg: 'Inputs arrived: starting the next batch' }; // delivered since its last update
     return { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(' & '), icon: 'want', g: miss };
   }
   if (KINDS[b.kind].seasonal && isWinter() && !S.research.greenhouse) return { t: 'ok', msg: 'Working at half speed (winter)' };

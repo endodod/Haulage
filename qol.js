@@ -158,7 +158,8 @@ function collectProblems() {
   for (const b of S.bld) {
     if (b.kind === 'town') {
       if (!townOpen(b) || !b.served) continue;
-      const miss = townWants(b).filter(g => !(b.stock[g] > 0));
+      const fa = typeof fashionOf === 'function' && fashionOf(b);
+      const miss = townWants(b).filter(g => !(b.stock[g] > 0) && (g !== fa || b.got[g])); // an in-fashion good isn't a problem until you start supplying it
       const ng = typeof neglectNote === 'function' ? neglectNote(b) : '';
       if (ng) out.push({ id: b.id, sev: 2, ico: '🏚', t: TOWNS[b.town].name, m: ng });
       else if (miss.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + miss.map(g => GOODS[g].name).join(', ') });
@@ -175,6 +176,7 @@ function collectProblems() {
       out.push({ id: b.id, sev: st.t === 'bad' ? 2 : 1, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
     }
   }
+  if (typeof harderProblems === 'function') out.push(...harderProblems()); // point 58: worn roads
   return out.sort((a, b) => b.sev - a.sev);
 }
 let probOpen = false, probT = 0, probList = [];

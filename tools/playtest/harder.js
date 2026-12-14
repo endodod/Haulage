@@ -6,7 +6,7 @@ const fs = require('fs');
   const br = await chromium.launch();
   const pg = await br.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
-  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
   pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await pg.goto('http://localhost:8765/index.html');
   await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
@@ -138,6 +138,34 @@ const fs = require('fs');
     return { far, early, robbed, nearTown, guarded, afterWatch, st: w && G.buildingStatus(w).msg, stat: S.stats.robbed, note: S.banditNote };
   });
   check('59: from chapter 7 trucks on remote roads get robbed, a Watch Post stops it', r.far >= 0 && r.early === 6 && r.robbed === 3 && r.nearTown && r.guarded && r.afterWatch === 6 && /Guarding/.test(r.st) && r.stat === 3 && r.note === 1, r);
+
+  // ---- review fixes
+  r = await pg.evaluate(() => {
+    const { G, gat, nearT, road, T } = H; G.newGame(); const S = G.S; S.nextEvent = 1e12; S.money = 1e6; S.chapter = 8; S.deadline = 999;
+    const mb = T('millbrook'), f = gat('farm', 'millbrook'), d = nearT('depot', 'millbrook', 4, 4); road(f, d); road(d, mb);
+    // worn roads with no crew show up once per region
+    S.wear = {}; let n = 0; for (let i = 0; i < MW * MH && n < 5; i++) if (S.road[i] && Math.max(Math.abs(i % MW - d.x), Math.abs(((i / MW) | 0) - d.y)) < 6) { S.wear[i] = 90; n++; }
+    const worn = collectProblems().filter(p => p.ico === '🛠').length;
+    const c = H.near('roadcrew', d.x + 1, d.y + 1); const wornAfter = collectProblems().filter(p => p.ico === '🛠').length;
+    // an in-fashion good isn't listed as short until the town has had it
+    mb.lvl = 3; mb.served = 1; mb.fash = 'jewellery'; mb.stock = {}; mb.got = { bread: 1 };
+    const listed = collectProblems().some(p => p.id === mb.id && /Jewellery/.test(p.m));
+    // a workshop whose inputs just arrived isn't "Waiting for" nothing
+    const bk = nearT('bakery', 'millbrook', -5, 4); bk.state = 'idle'; bk.inp = { wheat: 9 };
+    const st = G.buildingStatus(bk).msg;
+    // bandit toasts are throttled
+    let toasts = 0; const o = HOOK.toast; HOOK.toast = (...a) => { toasts++; };
+    const trs = []; for (let k = 0; k < 6; k++) { const tr = { state: 'move', x: 0, y: 0, cargo: { g: 'iron', n: 6 }, v: 1 }; trs.push(tr); }
+    let far = -1; for (let i = 0; i < MW * MH && far < 0; i++) if (S.road[i] && remoteRoad(i)) far = i;
+    if (far < 0) { const x = 20, y = 150; for (let i = 0; i < MW * MH && far < 0; i++) { if (W.ter[i] !== LAND) continue; const p = G.planRoad(i, i + 3); if (p.ok) { G.buildRoad(p); if (remoteRoad(i)) far = i; } } }
+    for (const tr of trs) { tr.x = (far % MW + .5) * TS; tr.y = (((far / MW) | 0) + .5) * TS; S.trucks.push(tr); }
+    for (let k = 0; k < 600; k++) { S.t += 1; banditTick(1); }
+    HOOK.toast = o; for (const tr of trs) S.trucks.splice(S.trucks.indexOf(tr), 1);
+    return { worn, wornAfter, listed, st, toasts, robbed: S.stats.robbed || 0 };
+  });
+  check('review: worn roads without a crew are listed under problems, and drop off once covered', r.worn >= 1 && r.wornAfter === 0, r);
+  check('review: an unsupplied fashion isn\'t a problem, a workshop with inputs isn\'t "waiting for" nothing', !r.listed && !/Waiting for/.test(r.st), r);
+  check('review: bandit toasts are throttled', r.robbed > 6 && r.toasts <= 11, r);
 
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   await br.close();

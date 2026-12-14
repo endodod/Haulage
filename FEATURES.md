@@ -44,6 +44,15 @@ User request: when placing a building, tiles reserved for a town should be visib
 - ~~Text under the pinned welcome/chapter button peeked out below it~~: the button's backdrop now covers the card's bottom padding.
 - Checked and fine: every chapter start view shows its town below the goals card; goal titles, letters and day counts for chapters 2–10; victory screen; ledger with a loan; problems list; rival toasts.
 
+## ~~Review 3: points 54–59 together with the rest of the game~~ `[x]` done on `claude/project-thread-x3r6po` (no new mechanics). Ran the 10-chapter campaign bot before and after 54–59: same path, both end at 0 reputation from chapter 4 on because the bot can't keep old towns stocked (that's point 12's work, not caused by 54–59; no town shrank in either run). Then 15 days of free play with a rival and all research. Fixed:
+- ~~Starting a new game (or loading one) after a game with worn roads crashed every frame~~ (`drawWear` kept the last game's worn tiles).
+- ~~Worn roads were invisible in the problems list~~: one entry per region with worn tiles no Road Crew covers, jumping to the nearest building (`harderProblems`).
+- ~~A town's in-fashion good showed as "Short of …" before you ever supplied it~~: listed only once the town has had it.
+- ~~Bandit toasts could pile up with many trucks on remote roads~~: one toast a day at most, the "Robbed!" float still shows.
+- ~~A workshop whose inputs had just arrived said "Waiting for " with nothing after it~~ (old bug): now "Inputs arrived: starting the next batch".
+- Ledger losses now show goods taken by bandits and towns shrunk from neglect.
+- Note for point 12: the fashion want and neglect both lean on the same daily shortage check, so a bot that can't keep old towns stocked loses reputation faster; tune together.
+
 ## ~~1. Statistics screen~~ `[x]` done on `claude/project-thread-n352xe` (workstream E)
 
 **Goal.** A full statistics screen that shows how the company is doing over time, beyond the small 30-day ledger.
