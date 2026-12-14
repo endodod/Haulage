@@ -186,7 +186,7 @@ const fs = require('fs');
   await fresh();
   r = await pg.evaluate(() => {
     const { G, nearIn, run } = H, S = G.S;
-    S.chapter = 10; S.research = { pipelines: 1 };
+    S.chapter = 10; S.research = { pipelines: 1, coldstore: 1 };
     const A = nearIn('pump', 100, 80, 1), B = nearIn('pump', 112, 84, 1);
     const p = G.planLink('pipe', A, B), L = G.buildLink('pipe', A, B, p);
     const railFree = L.tiles.every(i => !S.rail[i]);
@@ -197,7 +197,7 @@ const fs = require('fs');
     const L2 = G.S.links[0];
     return { ok: p.ok, cost: p.cost, railFree, st, saved: L2 && L2.type === 'pipe', status: G.buildingStatus(G.S.bld.find(b => b.kind === 'pump')).msg, ext: planExtend(L2, BY.get(L2.b), A).reason };
   });
-  check('pipelines: liquids flow both ways without a vehicle, other goods stay, saved', r.ok && r.railFree && r.st.milkAtB >= 8 && r.st.wineAtA >= 6 && r.st.breadLeft === 5 && r.saved, r);
+  check('pipelines: liquids flow both ways without a vehicle, other goods stay, saved', r.ok && r.railFree && r.st.milkAtB >= 10 && r.st.wineAtA >= 6 && r.st.breadLeft === 5 && r.saved, r);
 
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
