@@ -763,6 +763,7 @@ function deliver(b, g, n, tr) {
     add(S.stats.del, g, n); add(S.stats.town, tid, n); add(S.stats.tg, tid + ':' + g, n); S.today.del += n; add(S.today.g, g, n); add(S.today.tw, tid, n);
     for (const c of S.contracts) if (c.town === tid && c.g === g && c.got < c.n) c.got = Math.min(c.n, c.got + n);
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
+    if (HOOK.deliver) HOOK.deliver(b, g, n);
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
     while (b.lvl < T.wants.length && b.pts >= LVL_PTS[b.lvl - 1]) {
