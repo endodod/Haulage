@@ -121,6 +121,45 @@ const fs = require('fs');
   });
   check('belts: a farm feeds a bakery with no trucks; saved; removed with the building', r.noRes.includes('research') && r.ok && r.len <= 6 && !!r.far && (r.fed.made + r.fed.bread + r.fed.wheatIn) > 2 && !r.st.includes('depot') && r.saved && r.after === 0 && r.freed, r);
 
+  // ---- 8. multi-stop lines
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, nearT, gat, road, run, T } = H, S = G.S;
+    S.chapter = 6; S.research = { rail: 1 };
+    const mb = T('millbrook'), wh = T('woolhaven'), sb = T('stonebridge');
+    const A = nearIn('station', 120, 60, 1), B = nearIn('station', 150, 70, 2), C = nearIn('station', 196, 76, 6);
+    road(A, mb); road(B, wh); road(C, sb);
+    road(nearT('depot', 'millbrook', 2, 4), mb); road(nearT('depot', 'woolhaven', -6, 4), wh); road(nearT('depot', 'stonebridge', -6, 4), sb);
+    road(gat('farm', 'millbrook'), mb); road(gat('farm', 'millbrook'), mb); road(nearT('bakery', 'millbrook', 4, -3), mb); road(nearT('bakery', 'millbrook', -4, -3), mb);
+    const L = G.buildLink('rail', A, B, G.planLink('rail', A, B));
+    const noRes = planExtend(L, B, C).reason;
+    S.research.multistop = 1;
+    const p = planExtend(L, B, C), up0 = G.upkeepPerDay();
+    const ok = extendLink(L, B, C, p);
+    const up1 = G.upkeepPerDay();
+    A.sendQ.bread = 40;
+    let seenMid = 0;
+    for (let k = 0; k < 300; k++) { run(1); if (L.veh.state === 'wait' && L.veh.at === 1) seenMid++; }
+    const got = { wh: S.stats.tg['woolhaven:bread'] || 0, sb: S.stats.tg['stonebridge:bread'] || 0 };
+    G.saveGame(); G.loadGame();
+    const S2 = G.S, L2 = S2.links[0];
+    const loaded = { stops: L2.stops.length, stopS: L2.stopS.map(Math.round), poly: Math.round(L2.poly.total) };
+    // remove the middle stop: the line joins its neighbours
+    const B2 = S2.bld.find(b => b.id === L2.stops[1]);
+    const why = removeStop(L2, B2);
+    const afterRm = { stops: L2.stops.length, bLinked: B2.link };
+    // add a stop in front of the first one
+    const D = nearIn('station', 112, 56, 1); road(D, H.T('millbrook'));
+    const A2 = S2.bld.find(b => b.id === L2.stops[0]);
+    const okF = extendLink(L2, A2, D, planExtend(L2, A2, D));
+    const sb0 = S2.stats.tg['stonebridge:bread'] || 0;
+    D.sendQ.bread = 30;
+    run(300);
+    return { noRes, ok, upkeep: [up0, up1], seenMid, got, loaded, why, afterRm, okF, front: L2.stops[0] === D.id, sbMore: (S2.stats.tg['stonebridge:bread'] || 0) - sb0, s: Math.round(L2.veh.s), total: Math.round(L2.poly.total) };
+  });
+  check('multi-stop: needs research; a 3-stop line serves both far towns and stops in the middle', r.noRes.includes('Multi-stop') && r.ok && r.upkeep[1] > r.upkeep[0] && r.seenMid > 0 && r.got.wh > 0 && r.got.sb > 0, r);
+  check('multi-stop: saved with all stops; removing a middle stop and adding one at the front keep it running', r.loaded.stops === 3 && r.why === '' && r.afterRm.stops === 2 && !r.afterRm.bLinked && r.okF && r.front && r.sbMore > 0 && r.s >= 0 && r.s <= r.total, r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

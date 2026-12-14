@@ -391,7 +391,7 @@ function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha) {
 }
 function drawTrain(g, L, t) {
   const v = L.veh, p = L.poly;
-  const movingFwd = v.state === 'go' ? v.end === 0 : v.end === 1; // facing toward B?
+  const movingFwd = vehFwd(v); // facing toward B?
   const sgn = movingFwd ? 1 : -1;
   const cargoList = []; for (const gname in v.cargo) for (let k = 0; k < v.cargo[gname]; k++) cargoList.push(GOODS[gname].c);
   for (let k = 3; k >= 0; k--) {
@@ -415,9 +415,9 @@ function drawTrain(g, L, t) {
 function drawPlane(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI);
-  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 120, edge) : 0;
   const sc = .9 + alt * .45;
   g.save(); g.translate(x + 10 * alt, y + 14 * alt); g.rotate(ang); g.scale(sc, sc);
@@ -432,9 +432,9 @@ function drawPlane(g, L, t) {
 function drawAirship(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const flip = goingB ? 1 : -1;
-  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 90, edge) : 0, bob = Math.sin(t * 1.3 + L.id) * 1.5 * alt;
   const ang = Math.atan2(Math.sin(a), Math.cos(a)) * .15 * flip;
   g.fillStyle = 'rgba(40,35,25,.16)'; g.beginPath(); g.ellipse(x + 14 * alt, y + 20 * alt, 18, 6, 0, 0, 7); g.fill();
@@ -451,7 +451,7 @@ function drawShip(g, L, t) {
   if (L.type === 'river') { drawBarge(g, L, t); return; }
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 2 + L.id) * .06;
   if (v.state === 'go') for (let k = 1; k <= 3; k++) {
     const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 9);
@@ -472,7 +472,7 @@ function drawShip(g, L, t) {
 function drawBarge(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 1.6 + L.id) * .03;
   if (v.state === 'go') for (let k = 1; k <= 2; k++) {
     const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 10);
@@ -630,7 +630,7 @@ function drawAirRoutes(g, t) {
   for (const L of S.links) {
     if (L.type !== 'air' && L.type !== 'airship') continue;
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5 / Math.max(.6, cam.z); g.setLineDash([10, 10]); g.lineDashOffset = -t * 12;
-    g.beginPath(); g.moveTo(L.poly.X[0], L.poly.Y[0]); g.lineTo(L.poly.X[1], L.poly.Y[1]); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    g.beginPath(); L.poly.X.forEach((x, i) => i ? g.lineTo(x, L.poly.Y[i]) : g.moveTo(x, L.poly.Y[i])); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
   }
 }
 

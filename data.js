@@ -163,6 +163,7 @@ const RESEARCH = [
   { id: 'tunnels', ch: 4, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
   { id: 'cable', ch: 5, name: 'Cable Cars', cost: 2500, desc: 'Unlocks Cable Car stations to climb the cliffs.' },
   { id: 'dairy', ch: 5, name: 'Dairy Farming', cost: 2200, desc: 'Unlocks the Dairy and the Creamery.' },
+  { id: 'multistop', ch: 5, name: 'Multi-stop Lines', cost: 2600, desc: 'Trains, barges, ferries, airships and planes can serve 3 or more stops. Add stops one by one from either end of a line.' },
   { id: 'plough', ch: 5, name: 'Snow Ploughs', cost: 2800, desc: 'Winter no longer slows trucks down.' },
   { id: 'lamps', ch: 5, name: 'Lamp Making', cost: 2400, desc: 'Unlocks the Lampworks. Long upland nights need lanterns.' },
   { id: 'greenhouse', ch: 5, name: 'Greenhouses', cost: 3200, desc: 'Farms, vineyards and sheep work at full speed in winter.' },
