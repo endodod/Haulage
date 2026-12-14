@@ -473,7 +473,7 @@ function closeModal() {
   if (m.dataset.kind === 'over') return;
   const k = m.dataset.kind;
   m.classList.add('hidden'); m._h = ''; m.dataset.kind = '';
-  if (k === 'chapter' && m._pan) { const [x, y] = m._pan; cam.x = x * TS; cam.y = y * TS; cam.tz = .8; clampCam(); m._pan = null; }
+  if (k === 'chapter' && m._pan) { const [x, y] = m._pan; glideTo(x * TS, y * TS, .8); m._pan = null; }
 }
 function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
@@ -487,7 +487,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -549,9 +549,10 @@ function initMini() {
   const c = $('minicv'); MINIBASE = document.createElement('canvas'); MINIBASE.width = c.width; MINIBASE.height = c.height;
   { const g = MINIBASE.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(TERRAIN.low, 0, 0, c.width, c.height); }
   let down = false;
-  const go = e => { const r = c.getBoundingClientRect(); cam.x = (e.clientX - r.left) / r.width * MW * TS; cam.y = (e.clientY - r.top) / r.height * MH * TS; clampCam(); };
-  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); go(e); });
-  c.addEventListener('pointermove', e => { if (down) go(e); });
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * MW * TS, (e.clientY - r.top) / r.height * MH * TS]; };
+  const go = e => { const [x, y] = at(e); cam.x = x; cam.y = y; cam.gx = null; clampCam(); };
+  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = at(e); glideTo(x, y); });
+  c.addEventListener('pointermove', e => { if (down && e.buttons) go(e); });
   c.addEventListener('pointerup', () => down = false);
 }
 function drawMini() {
@@ -607,10 +608,22 @@ function clampCam() {
 }
 const ZMIN = .2, ZMAX = 2.6;
 function zoomAt(sx, sy, factor) {
-  cam.tz = clamp(cam.tz * factor, photoOn ? .08 : ZMIN, photoOn ? 5 : ZMAX);
+  cam.tz = clamp(cam.tz * factor, photoOn ? .08 : ZMIN, photoOn ? 5 : ZMAX); cam.gx = null;
   const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.sx = sx; cam.sy = sy;
 }
+// smooth camera glide (45.F4): eased pan to a target; any pan by hand cancels it
+function glideTo(x, y, z) { cam.gx = x; cam.gy = y; cam.lx = cam.x; cam.ly = cam.y; if (z) cam.tz = clamp(z, ZMIN, ZMAX); cam.ax = null; }
 function stepCam(dt) {
+  if (cam.gx != null) {
+    if (KEYS.has('a') || KEYS.has('d') || KEYS.has('w') || KEYS.has('s') || KEYS.has('arrowleft') || KEYS.has('arrowright') || KEYS.has('arrowup') || KEYS.has('arrowdown')) cam.gx = null;
+    // someone moved the camera directly since the last step (a pan, a jump): stop gliding
+    else if (cam.lx != null && (cam.x !== cam.lx || cam.y !== cam.ly)) cam.gx = null;
+    else {
+      const k = 1 - Math.exp(-dt * 7); cam.x = lerp(cam.x, cam.gx, k); cam.y = lerp(cam.y, cam.gy, k); clampCam();
+      cam.lx = cam.x; cam.ly = cam.y;
+      if (Math.hypot(cam.x - cam.gx, cam.y - cam.gy) < 1) { cam.x = cam.gx; cam.y = cam.gy; cam.gx = null; clampCam(); }
+    }
+  }
   if (Math.abs(cam.z - cam.tz) > .0005) {
     cam.z = lerp(cam.z, cam.tz, 1 - Math.exp(-dt * 14));
     if (cam.ax != null) { cam.x = cam.ax - (cam.sx - VW / 2) / cam.z; cam.y = cam.ay - (cam.sy - VH / 2) / cam.z; }
@@ -680,7 +693,7 @@ function initInput() {
         return;
       }
       if (drag.moved || drag.pan) {
-        cam.x = drag.cx - (e.clientX - drag.sx) / cam.z; cam.y = drag.cy - (e.clientY - drag.sy) / cam.z; cam.ax = null; clampCam();
+        cam.x = drag.cx - (e.clientX - drag.sx) / cam.z; cam.y = drag.cy - (e.clientY - drag.sy) / cam.z; cam.ax = null; cam.gx = null; clampCam();
         cv.style.cursor = 'grabbing';
       }
       return;
@@ -750,6 +763,7 @@ function initInput() {
     else if (k === 'l') openLedger();
     else if (k === 't') openStats();
     else if (k === 'o') toggleSupply();
+    else if (k === 'm') toggleMapView();
     else if (k === 'p') togglePhoto();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }

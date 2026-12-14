@@ -360,17 +360,17 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.E1 `[x]` **Build/demolish juice.** Building drops in with a squash-and-stretch, dust ring on placement, debris puff on demolish. Where: `HOOK.float` / `addFX` types, `drawBuilding` scale. Size S. _Done: new buildings drop in with a squash-and-settle and a dust ring; demolished ones burst into debris and dust (`watchBuildings` in `render.js`, render-side, so loads and retries make no effects)._
 - 45.E2 `[x]` **Delivery sparkle.** When a town gets a delivery, a small burst of the good's colour above the town. Where: `addFX` new type, triggered from `sim.js` delivery hook. Size S. _Done: `HOOK.deliver` (one line in `sim.js` town selling) sprays sparkles in the good's colour above the town._
 - 45.E3 `[x]` **Level-up celebration.** Town level up: confetti burst and a ring pulse. Where: `addFX`, `drawFX`. Size S. _Done: town level-up gives confetti and two golden ring pulses._
-- 45.E4 `[ ]` **Road placement preview** animates along the drag path, red where blocked. Where: `drawGhosts`. Size S.
-- 45.E5 `[ ]` **Selection outline.** Selected building gets a soft animated glow outline instead of a plain box. Where: `drawGhosts` / selection draw. Size S.
-- 45.E6 `[ ]` **Route highlight.** Hovering a depot or link draws the routes its trucks drive, with moving dashes. Where: new pass in `render()`, data from `S.trucks` / links. Size M.
+- ~~45.E4 **Road placement preview** animates along the drag path, red where blocked. Where: `drawGhosts`. Size S.~~ `[x]` Done: white dashes march along the planned road; a blocked plan draws a red dashed line to the cursor and marks the target tile.
+- ~~45.E5 **Selection outline.** Selected building gets a soft animated glow outline instead of a plain box. Where: `drawGhosts` / selection draw. Size S.~~ `[x]` Done: the selected building gets a pulsing golden glow (`drawGhosts`).
+- ~~45.E6 **Route highlight.** Hovering a depot or link draws the routes its trucks drive, with moving dashes. Where: new pass in `render()`, data from `S.trucks` / links. Size M.~~ `[x]` Done: hovering a depot or a linked station (no tool in hand) shows its routes like selecting it does; route lines now carry moving white dashes for the direction of travel (`hoverRouteBld`, `strokePts` in qol.js).
 
 **45F. Camera and map views**
 
-- 45.F1 `[ ]` **Minimap** in a corner with camera box, click to jump. The 1-px-per-tile `low` canvas already exists. Where: `ui.js` + small canvas in `index.html`; uses `TERRAIN.low`. Size M.
-- 45.F2 `[ ]` **Zoomed-out map mode.** Below a zoom level, switch to clean flat icons for buildings and town names (looks tidier than tiny sprites). Where: `render()` branch on `cam.z`. Size M.
-- 45.F3 `[ ]` **Overlay views**: supply (towns coloured by shortage), traffic heat on roads, region borders. Toggle with a key. Where: new `drawDataOverlay` in `render.js`, key in `ui.js`. Size M.
-- 45.F4 `[ ]` **Smooth camera glide** when jumping to a building or region (eased pan + zoom). Where: `cam` handling in `render.js` / `ui.js`. Size S.
-- 45.F5 `[ ]` **Locked region look.** Locked regions are a flat grey tint; make them a soft fog/parchment with a dashed border and the chapter number. Where: `drawOverlays`, `drawRegionLabels`. Size S.
+- ~~45.F1 **Minimap** in a corner with camera box, click to jump. The 1-px-per-tile `low` canvas already exists. Where: `ui.js` + small canvas in `index.html`; uses `TERRAIN.low`. Size M.~~ `[x]` Done earlier: the minimap (bottom left) has the camera box and click/drag to jump; a click now glides there.
+- ~~45.F2 **Zoomed-out map mode.** Below a zoom level, switch to clean flat icons for buildings and town names (looks tidier than tiny sprites). Where: `render()` branch on `cam.z`. Size M.~~ `[x]` Done: below zoom 0.34 buildings are flat rounded tiles in their roof colour with a dot of what they make; stalled ones are greyed (`drawBuildingIcons`).
+- ~~45.F3 **Overlay views**: supply (towns coloured by shortage), traffic heat on roads, region borders. Toggle with a key. Where: new `drawDataOverlay` in `render.js`, key in `ui.js`. Size M.~~ `[x]` Done: the supply view (O) already existed; M now cycles a road traffic heat view (busy roads glow red, fades over minutes, `TRAFFIC` in network.js) and a region border view.
+- ~~45.F4 **Smooth camera glide** when jumping to a building or region (eased pan + zoom). Where: `cam` handling in `render.js` / `ui.js`. Size S.~~ `[x]` Done: `glideTo` eases the camera to a target; used by focus buttons, problem list, minimap click and the chapter-start pan. Any direct pan cancels it.
+- ~~45.F5 **Locked region look.** Locked regions are a flat grey tint; make them a soft fog/parchment with a dashed border and the chapter number. Where: `drawOverlays`, `drawRegionLabels`. Size S.~~ `[x]` Done: locked land is a mottled parchment fog with a dashed border where it meets open land; labels already show the chapter.
 
 **45G. UI look**
 
