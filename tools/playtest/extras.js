@@ -94,6 +94,15 @@ const fs = require('fs');
   });
   check('35: winning a challenge shows its screen; running out of time ends it', r.won === 1 && r.modal && r.over === 1, r);
 
+  // point 11: difficulty grows by chapter
+  r = await pg.evaluate(() => {
+    const G = H.G; G.newGame(); const S = G.S, t = S.bld.find(b => b.kind === 'town');
+    const c1 = townCons(t), u1 = upkeepPerDay(); S.chapter = 10; const c10 = townCons(t), u10 = upkeepPerDay();
+    const kg = CHAPTERS[9].goals.find(G => /goods to Kingsport/.test(G.t)), titles = kg.n > 60 && kg.t.includes(String(kg.n));
+    S.chapter = 1; return { c1, c10, u1, u10, titles, d1: CHAPTERS[0].diff.cons, cap: CHAPTERS[9].diff.penCap };
+  });
+  check('11: chapter 10 towns eat more, upkeep and penalty cap rise, goal titles match', r.c10 > r.c1 * 1.4 && r.u10 >= r.u1 && r.d1 === 1 && r.cap === 5 && r.titles, r);
+
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   console.log(fails ? fails + ' failed' : 'all passed');
   await br.close();

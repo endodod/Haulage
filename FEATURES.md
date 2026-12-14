@@ -119,7 +119,7 @@ One agent per chain is fine; they share `data.js`, so merge one at a time. See `
 - ~~10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.~~ `[x]` Research *Post Office* (ch. 7). Towns of level 2+ write mail; every open town takes mail from the others (also across lines); $10 a letter.
 - ~~10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.~~ `[x]` From chapter 10 (and in free play) towns of level 3+ make waste; a town at 30 waste costs 1 reputation a day. Recycling Plant (3 waste → bricks), research *Recycling* (ch. 10).
 
-## 11. Difficulty scaling `[ ]`
+## ~~11. Difficulty scaling~~ `[x]` done on `claude/project-thread-kiii4e` (workstream B). Each chapter in `CHAPTERS` gets `diff` from `defaultDiff(ch, days)` in `sim.js` unless it sets its own values: town use +6%/chapter, upkeep +5%, events +6% more often, shortage penalty cap 3 → 5, winter coal +4%, early star needs days/6 to spare (5 → 7), count goals of 10+ grow +3%/chapter (rounded to 5, title follows, so Kingsport in ch. 10 wants 75). Free play uses chapter 5 values. The chapter screen says how much harder it is. Not done: longer winters (seasons are global). Test in `tools/playtest/extras.js`. Numbers to tune in point 12.
 
 Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing goals (about 20 × 1.35^(chapter − 1)), higher town consumption and upkeep, harsher events, longer winters, scaled star margins. Details in `docs/HANDOFF.md`, section 4. Depends on: 3–10.
 

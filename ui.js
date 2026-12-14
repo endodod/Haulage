@@ -388,6 +388,8 @@ function renderGoal() {
 }
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
 const totalStars = () => S.stars.reduce((a, st) => a + (st ? st.reduce((x, y) => x + y, 0) : 0), 0);
+// point 11: say how much harder this chapter is than the first
+const diffNoteHTML = C => { const d = C.diff; if (!d || d.cons <= 1) return ''; const pc = x => Math.round((x - 1) * 100); return ` Towns now use goods ${pc(d.cons)}% faster, upkeep is ${pc(d.upkeep)}% higher and an early star needs ${d.early} days to spare.`; };
 const starsHTML = st => st ? st.map((x, i) => `<span class="star ${x ? 'on' : ''}" title="${STAR_NAMES[i]}">★</span>`).join('') : '<span class="muted">—</span>';
 
 // ---------- contracts ----------
@@ -490,7 +492,7 @@ function openWelcome(oldSave) {
 }
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
-  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
   $('modal')._pan = [REGIONS[C.reg].cx, REGIONS[C.reg].cy];
   refreshDock();
 };
