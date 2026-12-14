@@ -14,7 +14,8 @@ const fs = require('fs');
   await pg.addScriptTag({ content: fs.readFileSync(__dirname + '/lib.js', 'utf8') });
   let fails = 0;
   const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
-  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); G.S.money = 1e6; });
+  // random events (a rockfall in the Quarry Hills, a storm) would make the checks flaky: switch them off
+  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); G.S.money = 1e6; G.S.nextEvent = 1e12; });
 
   // ---- 32. express goods per depot
   await fresh();
@@ -137,7 +138,7 @@ const fs = require('fs');
     const p = planExtend(L, B, C), up0 = G.upkeepPerDay();
     const ok = extendLink(L, B, C, p);
     const up1 = G.upkeepPerDay();
-    A.sendQ.bread = 40;
+    A.sendQ.bread = 40; for (const x of [A, B, C]) x.fuel = 999; // chapter 6: trains burn coal
     let seenMid = 0;
     for (let k = 0; k < 300; k++) { run(1); if (L.veh.state === 'wait' && L.veh.at === 1) seenMid++; }
     const got = { wh: S.stats.tg['woolhaven:bread'] || 0, sb: S.stats.tg['stonebridge:bread'] || 0 };
@@ -153,7 +154,7 @@ const fs = require('fs');
     const A2 = S2.bld.find(b => b.id === L2.stops[0]);
     const okF = extendLink(L2, A2, D, planExtend(L2, A2, D));
     const sb0 = S2.stats.tg['stonebridge:bread'] || 0;
-    D.sendQ.bread = 30;
+    D.sendQ.bread = 30; D.fuel = 999;
     run(300);
     return { noRes, ok, upkeep: [up0, up1], seenMid, got, loaded, why, afterRm, okF, front: L2.stops[0] === D.id, sbMore: (S2.stats.tg['stonebridge:bread'] || 0) - sb0, s: Math.round(L2.veh.s), total: Math.round(L2.poly.total) };
   });
@@ -198,6 +199,34 @@ const fs = require('fs');
     return { ok: p.ok, cost: p.cost, railFree, st, saved: L2 && L2.type === 'pipe', status: G.buildingStatus(G.S.bld.find(b => b.kind === 'pump')).msg, ext: planExtend(L2, BY.get(L2.b), A).reason };
   });
   check('pipelines: liquids flow both ways without a vehicle, other goods stay, saved', r.ok && r.railFree && r.st.milkAtB >= 10 && r.st.wineAtA >= 6 && r.st.breadLeft === 5 && r.saved, r);
+
+  // ---- 29. train fuel
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, nearT, gat, road, run, T } = H, S = G.S;
+    S.chapter = 2; S.research = { rail: 1, metallurgy: 1 };
+    const wh = T('woolhaven'), mb = T('millbrook');
+    const A = nearIn('station', 120, 60, 1), B = nearIn('station', 140, 60, 2);
+    road(A, mb); road(B, wh); road(nearT('depot', 'woolhaven', -6, 4), wh); road(nearT('depot', 'millbrook', 2, 4), mb);
+    const L = G.buildLink('rail', A, B, G.planLink('rail', A, B));
+    A.sendQ = { bread: 30 };
+    run(20);
+    const offRuns = L.veh.state === 'go' || sum(B.recv) > 0, offNeed = G.S.bld.includes(B) && needs(B).some(k => k.g === 'coal');
+    // chapter 5: fuel on; empty tender, no coal anywhere -> stuck
+    S.chapter = 5; L.veh.tank = 0; L.veh.state = 'wait'; L.veh.timer = 0; A.sendQ = { bread: 30 }; B.sendQ = {};
+    const s0 = L.veh.s; run(10);
+    const stuck = L.veh.state === 'wait' && L.veh.nofuel === 1 && G.buildingStatus(A).msg.includes('coal');
+    const wantsCoal = needs(A).some(k => k.g === 'coal');
+    // a coal mine on Woolhaven's side: trucks bring coal to B; give A some directly
+    road(H.gat('colliery', 'woolhaven'), wh);
+    deliver(A, 'coal', 3, null);
+    const aFuel = A.fuel;
+    run(240);
+    G.saveGame(); G.loadGame();
+    const B2 = G.S.bld.find(b => b.kind === 'station' && b.x === B.x && b.y === B.y);
+    return { offRuns, offNeed, stuck, wantsCoal, aFuel, moved: L.veh.s !== s0, bFuel: Math.round(B.fuel || 0), tank: L.veh.tank, savedFuel: Math.round(B2.fuel || 0), note: G.S.fuelNote };
+  });
+  check('train fuel: off before chapter 5; then an empty train waits for coal, stations ask for it, coal gets it going, saved', r.offRuns && !r.offNeed && r.stuck && r.wantsCoal && r.aFuel === 3 && r.moved && r.bFuel > 0 && r.savedFuel === r.bFuel && r.note === 1, r);
 
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');

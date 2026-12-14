@@ -3,6 +3,7 @@
 // 7. Conveyor belts: a short building-to-building link with no vehicle.
 // 28. Road congestion and highways.
 // 9. Pipelines: a link type ('pipe') between two Pipeline Pumps with no vehicle.
+// 29. Train fuel: from chapter 5 trains burn coal.
 // sim.js calls into this file through a few small hooks (look for "belt" there).
 
 // ---------------- 7. conveyor belts ----------------
@@ -178,4 +179,29 @@ function pipeFlow(L, dt) {
     while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t }; }
   });
   v.state = (v.flow[0] && S.t - v.flow[0].t < 3) || (v.flow[1] && S.t - v.flow[1].t < 3) ? 'go' : 'wait';
+}
+
+// ---------------- 29. train fuel ----------------
+// From chapter 5 (CHAPTERS[].fuel) and in free play, each train trip burns 1 coal. Trains carry a small
+// tender (TANK trips) and fill it at any stop that has coal; rail stations ask trucks for coal.
+const FUEL_CAP = 8, TANK = 4;
+const fuelOn = () => isFree() || !!(CHAPTERS[S.chapter - 1] && CHAPTERS[S.chapter - 1].fuel);
+const burnsFuel = b => b && b.link && KINDS[b.kind].link === 'rail' && fuelOn();
+const fuelNeed = b => burnsFuel(b) ? Math.max(0, FUEL_CAP - (b.fuel || 0)) : 0;
+// coal delivered to a station tops up its fuel first; returns how much was used
+function fuelTake(b, n) { const f = Math.min(n, fuelNeed(b)); if (f > 0) b.fuel = (b.fuel || 0) + f; return f; }
+const trainTank = v => v.tank == null ? TANK : v.tank;
+function trainFuelOk(L, here) {
+  const v = L.veh;
+  if (L.type !== 'rail' || !fuelOn()) { v.nofuel = 0; return true; }
+  const t = trainTank(v), f = Math.min(TANK - t, Math.floor(here.fuel || 0));
+  if (f > 0) { here.fuel -= f; v.tank = t + f; }
+  v.nofuel = trainTank(v) < 1 ? 1 : 0;
+  return !v.nofuel;
+}
+function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(0, trainTank(L.veh) - 1); }
+function fuelTick() {
+  if (!fuelOn() || S.fuelNote) return;
+  S.fuelNote = 1;
+  if (S.links.some(L => L.type === 'rail')) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations.', 'big');
 }

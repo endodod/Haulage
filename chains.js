@@ -162,7 +162,7 @@ function importTick() {
 // stop when all their tiles are used up; forests and shoals (`regrow`) refill while their
 // building rests (works under a third of the day) or is gone.
 const RES_TILE = 150, RES_GROW_TILE = 60, REGROW_DAY = 12;
-const digs = b => { const K = KINDS[b.kind]; return !!(K.dep && (K.deplete || K.regrow)); };
+const digs = b => { const K = KINDS[b.kind]; return !!(K && K.dep && (K.deplete || K.regrow)); };
 const tileRes = i => W.dep[i] === 3 || W.dep[i] === 5 ? RES_GROW_TILE : RES_TILE;
 function depTiles(b) {
   const K = KINDS[b.kind], out = [];
