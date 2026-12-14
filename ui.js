@@ -192,6 +192,17 @@ function renderInspector(force) {
       return `<div class="tl"><span class="sw" style="background:${b.color}"></span>${s}</div>`;
     }).join('') + `</div></div>`;
     if (b.net < 0) h += `<p class="muted">Connect the entrance to a road.</p>`;
+    else {
+      const seen = new Set();
+      for (const o of netBuildings(b.net)) {
+        if (isGather(o.kind) || isMake(o.kind)) seen.add(KINDS[o.kind].out);
+        if (isMake(o.kind)) for (const g in KINDS[o.kind].inp) seen.add(g);
+        if (o.kind === 'warehouse') for (const g in o.store) seen.add(g);
+        if (isPort(o.kind)) for (const g in o.recv) seen.add(g);
+      }
+      const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
+      if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
+    }
   } else if (b.kind === 'warehouse') {
     const keys = Object.keys(GOODS).filter(g => b.store[g] >= 1 || b.mode[g] != null || S.stats.made[g] > 0);
     h += `<div class="sec"><h4>Stored · ${Math.floor(sum(b.store))} / ${whCap(b)}</h4>`;
@@ -206,7 +217,10 @@ function renderInspector(force) {
     if (b.link) {
       const L = S.links.find(l => l.id === b.link), o = BY.get(L.a === b.id ? L.b : L.a);
       const req = Object.keys(b.req), sq = Object.keys(b.sendQ).filter(g => b.sendQ[g] >= 1), rv = Object.keys(b.recv).filter(g => b.recv[g] >= 1);
-      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">Linked to the ${LINK_END[lt]} near ${nearTown(o)}. ${LINK_VEH[lt]} carries ${linkCap(L)}. Upkeep ${fmt(UPKEEP[lt])}/day.</div></div>`;
+      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">Linked to the ${LINK_END[lt]} near ${nearTown(o)}. ${LINK_VEH[lt]} carries ${linkCap(L)}${b.lvl !== o.lvl ? ' (limited by the lower-level end — upgrade both)' : ''}. Upkeep ${fmt(UPKEEP[lt])}/day.</div></div>`;
+      const v = L.veh, at = BY.get(v.end ? L.b : L.a), to = BY.get(v.end ? L.a : L.b), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
+      const where = v.state === 'go' ? `on the way to ${to === b ? 'this ' + LINK_END[lt] : nearTown(to)}` : `loading at ${at === b ? 'this ' + LINK_END[lt] : nearTown(at)}`;
+      h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
       h += `<div class="sec"><h4>The other side needs</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
       if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
@@ -222,6 +236,20 @@ function renderInspector(force) {
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
     h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}<span class="v">${fmt(PRICE[g])}</span></div>`).join('') + `</div>`;
     if (b.lvl < maxL) { const nw = T.wants[b.lvl].filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
+    if (T.id === 'frostholm' && townOpen(b)) { const r = frostReserve(); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
+    const fe = S.events.filter(e => e.type === 'festival' && e.town === T.id);
+    if (fe.length) h += `<div class="sec evbox">🎉 <b>Festival!</b> ${GOODS[fe[0].g].name} sells for 50% more here today and goes three times as fast.</div>`;
+    const L = LANDMARKS[T.id], ls = landmarkState(b);
+    if (L && ls.st !== 'none') {
+      h += `<div class="sec"><h4>Landmark · ${L.name}${ls.st === 'done' ? ' ★' : ''}</h4><p class="muted" style="margin:0 0 6px">${L.desc}</p>`;
+      if (ls.st === 'done') h += `<p class="muted">Built. ${T.name} pays ${Math.round((LM_PRICE - 1) * 100)}% more and grows ${Math.round((LM_GROWTH - 1) * 100)}% faster.</p>`;
+      else if (ls.st === 'building') h += Object.entries(L.goods).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.lm.got[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.lm.got[g] || 0)}/${n}</span></div>`).join('') + `<p class="muted">Trucks deliver materials once the town’s own shelves are half full.</p>`;
+      else {
+        h += `<p class="muted">Costs ${fmt(L.cost)} plus ${Object.entries(L.goods).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ')}. When done: +${Math.round((LM_PRICE - 1) * 100)}% prices, +${Math.round((LM_GROWTH - 1) * 100)}% growth, +${LM_REP} reputation.</p>`;
+        h += ls.st === 'ready' ? `<button class="btn" data-act="lm">Start building · ${fmt(L.cost)}</button>` : `<button class="btn" disabled>${ls.st === 'locked' ? '🔒 ' + ls.why : 'Need ' + fmt(L.cost - S.money) + ' more'}</button>`;
+      }
+      h += `</div>`;
+    }
     const cs = S.contracts.filter(c => c.town === T.id);
     if (cs.length) h += `<div class="sec"><h4>Contracts</h4>${cs.map(c => `<div class="row">${gdot(c.g)}<span style="flex:1">${GOODS[c.g].name}</span>${bar(c.got / c.n)}<span class="v">${c.got}/${c.n}</span></div>`).join('')}</div>`;
     h += `<p class="muted">${S.stats.town[T.id] || 0} goods delivered so far. Prices ×${priceMult().toFixed(2)} at your reputation.</p>`;
@@ -237,7 +265,7 @@ function renderInspector(force) {
       let eff = '';
       if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks`;
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
-      else if (isPort(b.kind)) eff = `${{ rail: 'Trains', sea: 'Ferries', cable: 'Gondolas', air: 'Planes' }[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}%`;
+      else if (isPort(b.kind)) eff = `${{ rail: 'Trains', sea: 'Ferries', cable: 'Gondolas', air: 'Planes' }[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
       h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%</p><button class="btn" data-act="up" ${S.money < c ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
     } else h += `<div class="up"><p><b>Max level.</b> This one is as good as it gets.</p></div>`;
@@ -266,6 +294,8 @@ function initInspector() {
     } else if (act === 'link') { setMode('link'); UIS.linkType = KINDS[b.kind].link; UIS.linkFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'mode') { b.mode[a.dataset.g] = +a.dataset.m; HOOK.sound('click'); }
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
+    else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else b.skip[a.dataset.g] = 1; if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
     else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
     renderInspector(true);
   });
@@ -276,8 +306,18 @@ let goalCollapsed = false;
 function renderGoal() {
   const el = $('goal');
   let h;
-  if (S.won) h = `<div class="k"><span>Campaign complete</span><span>★★★</span></div><div class="t">The whole realm is thriving 🎉</div><div class="h">Keep playing freely — every town can still grow.</div>`;
-  else {
+  if (S.won) h = `<div class="k"><span>${isFree() ? 'Free play complete' : 'Campaign complete'}</span><span>${starStr(totalStars())}</span></div><div class="t">The whole realm is thriving 🎉</div><div class="h">${isFree() ? 'Every town is grown and every landmark stands. Keep going as long as you like.' : 'Keep playing, or switch to free play from the menu for new goals.'}</div>`;
+  else if (isFree()) {
+    const doneN = FREE_GOALS.filter((_, i) => S.cdone[i]).length;
+    h = `<div class="k"><span>Free play${S.rival ? ' · rival: ' + RIVAL : ''}</span><span>no deadline</span></div>`;
+    h += `<div class="row" style="margin:4px 0 8px">${bar(doneN / FREE_GOALS.length, 'g')}<span class="v">${doneN} / ${FREE_GOALS.length}</span></div>`;
+    const firstOpen = FREE_GOALS.findIndex((_, i) => !S.cdone[i]);
+    h += '<div class="gl">' + FREE_GOALS.map((G, i) => {
+      const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
+      if (goalCollapsed && i !== firstOpen) return '';
+      return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
+    }).join('') + '</div>';
+  } else {
     const C = CHAPTERS[S.chapter - 1], left = chapterDaysLeft(), urgent = left < 5;
     const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
     h = `<div class="k"><span>Chapter ${S.chapter} of ${CHAPTERS.length} · ${C.name}</span><span class="${urgent ? 'late' : ''}">${left > 0 ? Math.ceil(left) + ' days left' : 'overdue'}</span></div>`;
@@ -289,9 +329,13 @@ function renderGoal() {
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done && G.n > 1 ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
     }).join('') + '</div>';
   }
+  if (S.events.length) h += `<div class="evs">${S.events.map(e => `<span class="ev" title="${eventText(e).replace(/"/g, '')}">${EVENT_INFO[e.type].icon} ${e.type === 'festival' ? 'Festival in ' + townName(e.town) : EVENT_INFO[e.type].name} · ${Math.max(1, Math.round((e.until - S.t) / DAY * 24))} h</span>`).join('')}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
   el.classList.toggle('collapsed', goalCollapsed);
 }
+const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
+const totalStars = () => S.stars.reduce((a, st) => a + (st ? st.reduce((x, y) => x + y, 0) : 0), 0);
+const starsHTML = st => st ? st.map((x, i) => `<span class="star ${x ? 'on' : ''}" title="${STAR_NAMES[i]}">★</span>`).join('') : '<span class="muted">—</span>';
 
 // ---------- contracts ----------
 function renderContracts() {
@@ -301,10 +345,10 @@ function renderContracts() {
   let h = '<h4>Contracts</h4>';
   for (const c of S.contracts) {
     const left = (c.due - S.t) / DAY;
-    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span></div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h'} left</span><span class="rw">+${fmt(c.reward)} · +5 rep</span></div></div>`;
+    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span></div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h'} left</span><span class="rw">+${fmt(c.reward)} · +5 rep</span></div>${S.rival && c.rvRate ? `<div class="row rv"><span class="rn">${RIVAL}</span>${bar((c.rv || 0) / c.n)}<span class="v">${Math.floor(c.rv || 0)}/${c.n}</span></div>` : ''}</div>`;
   }
   for (const o of S.offers) {
-    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span></div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div><div class="fine">Failing costs 7 reputation.</div></div>`;
+    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span></div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div><div class="fine">Failing costs 7 reputation.${S.rival && o.rivalAt ? ` ${RIVAL} will grab it in ${Math.max(1, Math.round((o.rivalAt - S.t) / DAY * 24))} h.` : ''}</div></div>`;
   }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
@@ -318,8 +362,8 @@ function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
   let h = `<div class="sheet panel"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b>. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div><div class="eras">`;
   CHAPTERS.forEach((C, ci) => {
-    const lock = ci + 1 > S.chapter;
-    h += `<div class="era ${lock ? 'lockd' : ''}"><h3>${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}</h3>`;
+    const lock = ci + 1 > S.chapter && !isFree();
+    h += `<div class="era ${lock ? 'lockd' : ''}"><h3>${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
     for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
       const st = researchState(r);
       h += `<div class="rc ${st.st}"><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span style="color:var(--accent-d);font-size:13px">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
@@ -334,6 +378,39 @@ function renderResearch(force) {
   if (m._h !== h) { m.innerHTML = h; m._h = h; }
 }
 const isBlocking = () => { const k = $('modal').dataset.kind; return !$('modal').classList.contains('hidden') && (k === 'over'); };
+// ---------- ledger ----------
+function openLedger() { const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'ledger'; m._h = ''; renderLedger(); }
+function renderLedger() {
+  const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'ledger') return;
+  const H = S.hist.slice(-30), mx = Math.max(1, ...H.map(d => Math.max(d.inc, d.upk)));
+  const W = 560, Hh = 120, bw = W / 30;
+  let chart = `<svg viewBox="0 0 ${W} ${Hh + 18}" class="lchart" role="img" aria-label="Income and upkeep per day">`;
+  H.forEach((d, i) => {
+    const x = i * bw, hi = d.inc / mx * Hh, hu = d.upk / mx * Hh;
+    chart += `<rect x="${x + 2}" y="${Hh - hi}" width="${bw * .55 - 2}" height="${hi}" rx="2" fill="#58a87a"><title>Day ${d.d}: earned ${fmt(d.inc)}</title></rect>`;
+    chart += `<rect x="${x + bw * .55}" y="${Hh - hu}" width="${bw * .35}" height="${hu}" rx="2" fill="#e0765a"><title>Day ${d.d}: upkeep ${fmt(d.upk)}</title></rect>`;
+    if (i % 5 === 0) chart += `<text x="${x + 2}" y="${Hh + 14}" class="tx">Day ${d.d}</text>`;
+  });
+  chart += `</svg>`;
+  if (!H.length) chart = '<p class="muted">The ledger fills in at the end of each day.</p>';
+  const towns = S.bld.filter(b => b.kind === 'town');
+  const rows = towns.map(b => {
+    const T = TOWNS[b.town], open = townOpen(b), miss = open ? townWants(b).filter(g => !(b.stock[g] > 0)) : [];
+    return `<tr class="${open ? '' : 'lk'}"><td><b>${T.name}</b>${lmDone(b) ? ' <span class="stars"><span class="star on">★</span></span>' : ''}</td><td>L${b.lvl}/${T.wants.length}</td><td class="n">${(S.stats.town[T.id] || 0).toLocaleString('en-US')}</td><td>${!open ? '🔒' : !b.served ? '<span class="muted">not served yet</span>' : miss.length ? miss.map(g => gdot(g) + GOODS[g].name).join(' ') : '<span class="ok">all in stock</span>'}</td></tr>`;
+  }).join('');
+  const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + d[k], 0);
+  const sb = S.stats.spoilBy || {};
+  const top = Object.entries(S.stats.del).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  let h = `<div class="sheet panel ledger"><div class="ih"><div><h2>Ledger</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day</div></div><button class="x" data-act="close">×</button></div>`;
+  h += `<div class="lg"><div class="lcard wide"><h4>Last 30 days <span class="key"><i style="background:#58a87a"></i>earned <i style="background:#e0765a"></i>upkeep</span></h4>${chart}</div>`;
+  h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div></div>`;
+  h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div><div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
+  h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
+  h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
+  if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / 15</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
+  h += `</div></div>`;
+  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+}
 function closeModal() {
   const m = $('modal');
   if (m.dataset.kind === 'over') return;
@@ -353,12 +430,12 @@ function openWelcome() {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
 }
-HOOK.chapter = (n, bonus) => {
+HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
-  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div><h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
   $('modal')._pan = [REGIONS[C.reg].cx, REGIONS[C.reg].cy];
   refreshDock();
 };
@@ -370,17 +447,27 @@ HOOK.gameOver = why => {
 };
 HOOK.victory = () => {
   const total = Object.values(S.stats.del).reduce((a, b) => a + b, 0);
-  showModal('victory', `<div class="sheet panel welcome"><div class="kick">Campaign complete</div><h2>The realm is thriving 🎉</h2><div class="sub">All five regions are linked by your roads, rails, ferries, cable cars and planes.</div>
+  const free = isFree();
+  const starTable = free ? '' : `<div class="steps">${CHAPTERS.map((C, i) => `<div class="step"><b class="n">${i + 1}</b><div style="flex:1"><b>${C.name}</b></div><div class="stars">${starsHTML(S.stars[i])}</div></div>`).join('')}</div>`;
+  showModal('victory', `<div class="sheet panel welcome"><div class="kick">${free ? 'Free play complete' : 'Campaign complete · ' + totalStars() + ' / 15 stars'}</div><h2>The realm is thriving 🎉</h2><div class="sub">${free ? 'Every town is fully grown and all seven landmarks stand.' : 'All five regions are linked by your roads, rails, ferries, cable cars and planes.'}</div>
+  ${starTable}
   <div class="steps"><div class="step"><b class="n">★</b><div><b>${total.toLocaleString('en-US')}</b> goods delivered in <b>${S.day}</b> days · reputation <b>${Math.round(S.rep)}</b> · ${S.stats.contractsDone} contracts fulfilled · ${S.stats.spoiled} goods spoiled</div></div></div>
-  <button class="btn" data-act="close" style="height:48px;font-size:16px">Keep playing</button></div>`);
+  <div class="r3">${free ? '' : '<button class="btn" data-act="tofree">Continue in free play</button>'}<button class="btn ${free ? '' : 'ghost'}" data-act="close" style="height:44px">Keep playing</button></div></div>`);
 };
+function openFreeMenu() {
+  showModal('free', `<div class="sheet panel welcome"><h2>Free play</h2><div class="sub">The whole map is open from day one, every research topic is available and there are no deadlines. Grow every town to its top level and raise all seven landmarks. This replaces your current game.</div>
+  <div class="steps"><div class="step"><b class="n">⚑</b><div><b>Rival hauler.</b> ${RIVAL} competes for contracts: they snap up offers you leave lying around and race you to deliver accepted ones. Contracts pay 25% more to make up for it.</div></div></div>
+  <div class="r3"><button class="btn" data-act="free0">Free play</button><button class="btn" data-act="free1">Free play with a rival</button><button class="btn ghost" data-act="close">Cancel</button></div></div>`);
+}
 function initModal() {
   $('modal').addEventListener('click', e => {
-    if (e.target.id === 'modal') { if ($('modal').dataset.kind === 'research') closeModal(); return; }
+    if (e.target.id === 'modal') { if (['research', 'ledger'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
     if (a && a.dataset.act === 'newc') { const m = $('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startNew(); return; }
+    if (a && (a.dataset.act === 'free0' || a.dataset.act === 'free1')) { closeModal(); setSpeed(1); startNew('free', a.dataset.act === 'free1'); return; }
+    if (a && a.dataset.act === 'tofree') { closeModal(); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); return; }
     const r = e.target.closest('[data-r]'); if (r) { doResearch(r.dataset.r); renderResearch(true); refreshDock(); updateHint(); }
   });
   $('contracts').addEventListener('click', e => {
@@ -391,7 +478,7 @@ function initModal() {
 }
 function focusChapter() {
   const C = CHAPTERS[S.chapter - 1];
-  if (S.chapter === 1) { const m = townById('millbrook'); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
+  if (S.chapter === 1 || isFree()) { const m = townById('millbrook'); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
   else { cam.x = REGIONS[C.reg].cx * TS; cam.y = REGIONS[C.reg].cy * TS; cam.z = cam.tz = .8; }
   clampCam();
 }
@@ -595,6 +682,7 @@ function initInput() {
     else if (k === '3') toggleCat('logi');
     else if (k === 'r') { if (UIS.mode === 'build') { UIS.dir = (UIS.dir + (e.shiftKey ? 3 : 1)) % 4; HOOK.sound('click'); } }
     else if (k === 'u') openResearch();
+    else if (k === 'l') openLedger();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
@@ -688,7 +776,9 @@ function initUI() {
   $('topL').addEventListener('pointermove', e => showTip(topTip(), e.clientX, e.clientY + 10));
   $('topL').addEventListener('pointerleave', hideTip);
   $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');
-  let armNew = 0;
+  let armNew = 0, armRetry = 0;
+  $('btnLedger').onclick = () => { HOOK.sound('click'); openLedger(); };
+  $('btnMenu').addEventListener('click', () => { $('mRetry').classList.toggle('hidden', isFree()); $('mToFree').classList.toggle('hidden', isFree() || !S.won); });
   $('menu').onclick = e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'mHelp') { $('menu').classList.add('hidden'); openWelcome(); }
@@ -698,14 +788,22 @@ function initUI() {
       if (!armNew) { armNew = 1; $('mNew').textContent = 'Click again to restart'; setTimeout(() => { armNew = 0; $('mNew').textContent = 'New campaign'; }, 2500); }
       else { armNew = 0; $('mNew').textContent = 'New campaign'; $('menu').classList.add('hidden'); startNew(); }
     }
-    else if (id === 'mRetry') { $('menu').classList.add('hidden'); retryChapter(); FX.length = 0; select(null); setMode('select'); saveGame(); focusChapter(); HOOK.toast(`Restarted chapter ${S.chapter}`, 'big'); }
+    else if (id === 'mRetry') {
+      if (!armRetry) { armRetry = 1; $('mRetry').textContent = 'Click again to restart'; setTimeout(() => { armRetry = 0; $('mRetry').textContent = 'Restart chapter'; }, 2500); return; }
+      armRetry = 0; $('mRetry').textContent = 'Restart chapter';
+      $('menu').classList.add('hidden'); retryChapter(); FX.length = 0; select(null); setMode('select'); saveGame(); focusChapter(); HOOK.toast(`Restarted chapter ${S.chapter}`, 'big');
+    }
+    else if (id === 'mFree') { $('menu').classList.add('hidden'); openFreeMenu(); }
+    else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }
+    else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); });
 }
-function startNew() {
-  clearSaves(); newGame(); select(null); setMode('select'); FX.length = 0;
+function startNew(mode, rival) {
+  clearSaves(); newGame(mode, rival); select(null); setMode('select'); FX.length = 0;
   focusChapter();
-  saveGame();
-  openWelcome();
+  saveGame(); saveCheckpoint();
+  if (mode === 'free') HOOK.toast(`<b>Free play${rival ? ' with ' + RIVAL : ''}.</b> Everything is open — start wherever you like.`, 'big');
+  else openWelcome();
 }

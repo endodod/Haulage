@@ -107,6 +107,7 @@ function genWorld() {
   // harbour coast
   blob(20, 92, 3, 9); blob(60, 92, 2.6, 9); blob(30, 82, 3, 5, 1); blob(62, 82, 2.6, 5, 1);
   blob(16, 87, 2.2, 2); blob(55, 88, 2.5, 1); blob(66, 94, 2.4, 3);
+  blob(49, 94.5, 2.4, 11); blob(11.5, 92, 2.2, 11);
   // uplands
   blob(36, 12, 3.4, 10); blob(88, 12, 3, 10); blob(73, 8, 2.4, 8); blob(20, 10, 3.5, 3); blob(102, 8, 3, 3); blob(48, 6, 2, 7);
   // archipelago
@@ -147,7 +148,7 @@ function renderTerrain() {
   const g = c.getContext('2d');
   const img = g.createImageData(cw, ch), D = img.data;
   const N = MW * MH, landV = new Float32Array(N), hillV = new Float32Array(N), mtnV = new Float32Array(N), clV = new Float32Array(N), upV = new Float32Array(N);
-  const depV = []; for (let t = 0; t <= 10; t++) depV.push(new Float32Array(N));
+  const depV = []; for (let t = 0; t <= 11; t++) depV.push(new Float32Array(N));
   for (let i = 0; i < N; i++) {
     const t = W.ter[i];
     landV[i] = t === WATER ? 0 : 1; hillV[i] = t === HILL || t === MTN ? 1 : 0; mtnV[i] = t === MTN ? 1 : 0; clV[i] = t === CLIFF ? 1 : 0;
@@ -222,6 +223,7 @@ function renderTerrain() {
           else if (dt === 6) { const row = (py % 8) < 3, dot = (px % 6) < 3; cr = 192; cg = 208; cb = 130; if (row && dot) { cr = 150; cg = 104; cb = 176; } }
           else if (dt === 7) { cr = 168; cg = 150; cb = 150; if (h < .12) { cr = 132; cg = 96; cb = 90; } else if (h < .2) { cr = 196; cg = 184; cb = 180; } }
           else if (dt === 8) { cr = 120; cg = 116; cb = 112; if (h < .2) { cr = 70; cg = 66; cb = 66; } }
+          else if (dt === 11) { const pan = ((px >> 3) + (py >> 3)) % 2 === 0, edge = (px % 8) < 1 || (py % 8) < 1; cr = pan ? 238 : 228; cg = pan ? 242 : 236; cb = pan ? 246 : 240; if (edge) { cr = 200; cg = 196; cb = 186; } }
           else if (dt === 9) { const s = Math.sin(px * .25 + Math.sin(py * .15) * 3) > .6; cr = s ? 232 : 244; cg = s ? 210 : 226; cb = s ? 160 : 182; }
           else { cr = 196; cg = 230; cb = 170; if (h < .03) { cr = 255; cg = 236; cb = 120; } else if (h < .045) { cr = 255; cg = 255; cb = 255; } }
           if (F < .56) { cr *= .9; cg *= .9; cb *= .9; }

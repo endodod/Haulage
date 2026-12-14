@@ -30,7 +30,19 @@ One large map, five regions, each locked until its chapter starts. Every chapter
 
 **You can lose.** Reputation (start 60, max 100) drops when towns you supply run short, contracts fail, you end a day in debt, or you miss a chapter deadline (−20, plus 8 extra days). At 0 the company folds; you can retry the chapter from its checkpoint or start a new campaign.
 
+Each chapter is rated with up to three stars: **Early** (5+ days to spare), **Reliable** (no failed contracts) and **Fresh** (spoilage under 3% of deliveries). Each star adds $500 to the chapter bonus.
+
 Other systems: seasons (winter slows farms, stops dairies, slows trucks), perishable fish and milk, warehouses with per-good Off / Surplus / Stock modes, delivery priorities, daily upkeep, town contracts, research per chapter, and per-building upgrades.
+
+## More to do
+
+- **Landmarks.** Every town has one: the Great Windmill, Market Hall, Clock Tower, Lighthouse, Hot Springs Bathhouse, Bell Tower and Royal Palace. Once a town is big enough, pay to start building, and your trucks deliver the materials. A finished landmark makes its town pay 20% more and grow 25% faster, and gives +10 reputation.
+- **Events.** Every few days something happens: a festival in a town (one good sells out three times as fast and pays 50% more), a storm that keeps ferries in port, a bumper harvest, or a cave-in at a mine or pit.
+- **More production chains.** Salt flats on the Harbour Coast feed a Salt Works; the Curing House turns fish and salt into salted fish that never spoils. Also Pottery (clay), Paper Mill (logs) and Lampworks (glass + iron → lanterns). Every town now has a level 4, and Kingsport a level 5.
+- **Free play.** From the menu, or after finishing the campaign: the whole map open, all research available and no deadlines. The goals are to bring every town to its top level, build all seven landmarks and fulfil 25 contracts. You can play with a rival, **Bramble & Sons**: they grab contract offers you leave sitting and race you to deliver the ones you accept. Contracts pay more to make up for it.
+- **Ledger** (`L`): income and upkeep for the last 30 days, deliveries and shortages per town, spoilage by where it happened, goods lost in transit, and your chapter stars.
+- **Depot goods filter.** In a depot's panel, switch goods off so its trucks leave them to other depots.
+- **Winter warning.** The day before winter, a toast tells you how much coal Frostholm has in reserve against what it will burn. Frostholm's panel shows the same reserve at any time.
 
 ## Controls
 
@@ -43,6 +55,8 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `R` | Rotate entrance while placing |
 | `X` | Remove tool |
 | `U` | Research |
+| `L` | Ledger |
+| `H` | How to play |
 | `Space` | Pause |
 | Right-click / `Esc` | Cancel |
 
@@ -53,9 +67,9 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `index.html` | Page, CSS and UI markup |
 | `data.js` | Goods, buildings, research, towns, regions, constants |
 | `world.js` | Seeded map generation and terrain rendering |
-| `sim.js` | Simulation: roads, trucks and dispatch, rail/sea/cable/air links, production, seasons, spoilage, reputation, contracts, chapters, save/load |
+| `sim.js` | Simulation: roads, trucks and dispatch, rail/sea/cable/air links, production, seasons, spoilage, landmarks, events, reputation, contracts and the rival, chapters and stars, free play, save/load |
 | `render.js` | Canvas drawing: buildings, vehicles, overlays, labels |
-| `ui.js` | Dock, inspector, chapter card, contracts, modals, minimap, input |
+| `ui.js` | Dock, inspector, chapter card, contracts, ledger, modals, minimap, input |
 | `main.js` | Boot and game loop |
 
 ## Playtest scripts
@@ -68,6 +82,7 @@ node regions.js            # region barriers: roads, rails, ferries, cable cars
 node chapter1-balance.js   # chapter 1 on starting money
 node campaign.js           # scripted run through all five chapters
 node ui-flows.js           # linking, warehouse modes, contracts, game over, retry, victory, reload
+node fixes-and-content.js  # regressions (parallel lines, save/load of lines, lost cargo) + new content
 ```
 
 They need the `playwright` package and a Chromium browser available to it. Screenshots they write are git-ignored.
