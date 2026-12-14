@@ -1332,6 +1332,33 @@ function drawBelts(g, t) {
     strokeBelt(g, mkPoly(UIS.beltPlan.tiles.length > 1 ? UIS.beltPlan.tiles.map(c) : [c(UIS.beltPlan.tiles[0]), c(UIS.beltPlan.tiles[0]).map(v => v + .1)]), UIS.beltPlan.ok);
   }
 }
+// point 46: while placing a building, town land (kept free for houses) is tinted red with an outline,
+// so you see where you can't build before trying
+function drawTownLand(g) {
+  const x0 = Math.max(0, Math.floor(VIS.tx0)), y0 = Math.max(0, Math.floor(VIS.ty0)), x1 = Math.min(MW - 1, Math.ceil(VIS.tx1)), y1 = Math.min(MH - 1, Math.ceil(VIS.ty1));
+  const town = (x, y) => inb(x, y) && W.town[idx(x, y)] >= 0 && W.ter[idx(x, y)] !== WATER;
+  if (!drawTownLand.pat) {
+    const p = document.createElement('canvas'); p.width = p.height = 16; const pg = p.getContext('2d');
+    pg.fillStyle = 'rgba(238,78,66,.16)'; pg.fillRect(0, 0, 16, 16);
+    pg.strokeStyle = 'rgba(214,60,50,.45)'; pg.lineWidth = 3; pg.beginPath(); for (const o of [-16, 0, 16]) { pg.moveTo(o, 16); pg.lineTo(o + 16, 0); } pg.stroke();
+    drawTownLand.pat = g.createPattern(p, 'repeat');
+  }
+  g.fillStyle = drawTownLand.pat;
+  g.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (town(x, y)) g.rect(x * TS, y * TS, TS, TS);
+  g.fill();
+  g.strokeStyle = 'rgba(205,70,60,.75)'; g.lineWidth = 2 / Math.max(.5, cam.z); g.setLineDash([6, 5]);
+  g.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!town(x, y)) continue;
+    const X = x * TS, Y = y * TS;
+    if (!town(x, y - 1)) { g.moveTo(X, Y); g.lineTo(X + TS, Y); }
+    if (!town(x, y + 1)) { g.moveTo(X, Y + TS); g.lineTo(X + TS, Y + TS); }
+    if (!town(x - 1, y)) { g.moveTo(X, Y); g.lineTo(X, Y + TS); }
+    if (!town(x + 1, y)) { g.moveTo(X + TS, Y); g.lineTo(X + TS, Y + TS); }
+  }
+  g.stroke(); g.setLineDash([]);
+}
 function drawGhosts(g, t) {
   const m = UIS.mode;
   if (m === 'build' && UIS.hover) {
@@ -1346,6 +1373,7 @@ function drawGhosts(g, t) {
       for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) if (inb(xx, yy) && W.dep[idx(xx, yy)] === K.dep && seenAt(idx(xx, yy))) tileRect(g, idx(xx, yy), 'rgba(255,214,90,.35)', 'rgba(220,160,30,.8)');
     }
     drawPollution(g);
+    drawTownLand(g);
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
     drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);

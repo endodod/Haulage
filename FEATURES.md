@@ -16,7 +16,7 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ## High priority
 
-## 46. Mark town-reserved tiles when placing a building `[~]` HIGH PRIORITY (in progress on `claude/project-thread-x3r6po`)
+## ~~46. Mark town-reserved tiles when placing a building~~ `[x]` HIGH PRIORITY, done: while a build or copy tool is active, town land on screen gets red diagonal hatching with a dashed red outline (`drawTownLand` in `render.js`); the ghost's own tiles still turn red where they're blocked.
 
 User request: when placing a building, tiles reserved for a town should be visibly marked (a light red tint), because today the only hint is the error text after trying. While a building or copy tool is active, tint the town-reserved tiles near the cursor red, and make the ghost's own blocked tiles red where they hit them. Where: `drawGhosts` in `render.js`; the reservation rule is in `canPlace` (`sim.js`). Done when town land is visible as soon as a build tool is picked.
 

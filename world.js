@@ -239,7 +239,7 @@ function makeTerrain() {
       // 45.A6: tufts and the odd flower on open grass
       if (!(dt && F > .5) && M < .3 && C < .3 && sand < .05 && U < .5 && hv < .3) {
         const hh = hash2(Math.floor(px / 2) + 913, Math.floor(py / 2) + 71);
-        if (hh < .006) { const fc = hash2(Math.floor(px / 2), Math.floor(py / 2)); if (fc < .4) { r = 255; gg = 252; b = 240; } else if (fc < .7) { r = 250; gg = 214; b = 90; } else { r = 240; gg = 160; b = 190; } }
+        if (hh < .0035) { const fc = hash2(Math.floor(px / 2), Math.floor(py / 2)); if (fc < .4) { r = 255; gg = 252; b = 240; } else if (fc < .7) { r = 250; gg = 214; b = 90; } else { r = 240; gg = 160; b = 190; } }
         else if (hh < .04) { r *= .9; gg *= .95; b *= .86; }
       }
     }
