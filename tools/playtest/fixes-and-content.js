@@ -86,6 +86,7 @@ const fs = require('fs');
     localStorage.clear();
     const { G, nearT, gat, road, run, T } = H;
     G.newGame('free', false); const S = G.S;
+    S.nextEvent = 1e12; // random events (rockfalls, storms) made this flaky
     S.money = 1e6; for (const r of ['curing', 'cuisine', 'pottery', 'papermaking', 'lamps', 'glassmaking', 'metallurgy']) S.research[r] = 1;
     const sm = T('saltmere');
     const sw = gat('saltworks', 'saltmere'), f1 = gat('fishery', 'saltmere'), cu = nearT('curing', 'saltmere', 6, 3), dp = nearT('depot', 'saltmere', 3, 5);
@@ -135,11 +136,13 @@ const fs = require('fs');
   // ---- 10. rival takes neglected offers
   r = await pg.evaluate(() => {
     const { G, run } = H; G.enterFreePlay(true); const S = G.S;
-    S.offers = [{ id: S.nextId++, town: 'saltmere', g: 'bread', n: 5, days: 4, reward: 100, exp: S.t + 999, rivalAt: S.t + 2 }];
+    const id = S.nextId++, won0 = S.rival.won || 0;
+    S.offers = [{ id, town: 'saltmere', g: 'bread', n: 5, days: 4, reward: 100, exp: S.t + 999, rivalAt: S.t + 2 }];
     run(4);
-    return { offers: S.offers.length, rivalWon: S.rival.won };
+    // only our offer counts: a new random offer may show up meanwhile
+    return { ours: S.offers.some(o => o.id === id), rivalWon: (S.rival.won || 0) - won0 };
   });
-  check('rival snaps up an offer left lying around', r.offers === 0 && r.rivalWon === 1, r);
+  check('rival snaps up an offer left lying around', !r.ours && r.rivalWon >= 1, r);
 
   // ---- 11. stars on chapter completion (campaign)
   r = await pg.evaluate(() => {

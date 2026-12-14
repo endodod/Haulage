@@ -249,12 +249,12 @@ function renderInspector(force) {
     }
   } else if (b.kind === 'town' && b.site) h += siteHTML(b);
   else if (b.kind === 'town') {
-    const T = TOWNS[b.town], maxL = T.wants.length;
-    if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}</h4><div class="row">${bar(b.pts / LVL_PTS[b.lvl - 1], 'g')}<span class="v">${b.pts} / ${LVL_PTS[b.lvl - 1]}</span></div></div>`;
+    const T = TOWNS[b.town], maxL = townMaxLvl(b);
+    if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}${b.lvl >= T.wants.length ? ' · endless' : ''}</h4><div class="row">${bar(b.pts / lvlPts(b.lvl), 'g')}<span class="v">${Math.floor(b.pts)} / ${lvlPts(b.lvl)}</span></div></div>`;
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
     h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}${priceCell(b, g)}</div>`).join('') + `</div>`;
     h += econTownHTML(b);
-    if (b.lvl < maxL) { const nw = T.wants[b.lvl].filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
+    if (b.lvl < maxL) { const nw = townWantsAt(T, b.lvl + 1).filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
     if (T.cold && townOpen(b)) { const r = frostReserve(b); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
     const fe = S.events.filter(e => e.type === 'festival' && e.town === T.id);
     h += rivalTownHtml(b);
@@ -298,7 +298,9 @@ function renderInspector(force) {
       else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
       const blk = chainsUpBlock(b);
-      h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
+      const sp = b.lvl === 2 && specsFor(b);
+      if (sp) h += `<div class="up"><p><b>Level 3:</b> ${eff} · upkeep +50% · pick a speciality</p>${Object.entries(sp).map(([k, o]) => `<button class="btn" style="margin-top:4px" data-act="up" data-spec="${k}" ${S.money < c || blk ? 'disabled' : ''}>${o.name}: ${o.desc} <small>${fmt(c)}</small></button>`).join('')}</div>`;
+      else h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
     } else h += `<div class="up"><p><b>Max level.</b> This one is as good as it gets.</p></div>`;
     h += `<div class="sec"><button class="btn danger ${armDemolish ? 'armed' : ''}" data-act="demolish">${armDemolish ? 'Click again to demolish' : 'Demolish'} <small>+${fmt(b.spent * .5)}</small></button></div>`;
   }
@@ -318,7 +320,7 @@ function initInspector() {
     const b = BY.get(UIS.sel); if (!b) return;
     const act = a.dataset.act;
     if (act === 'close') select(null);
-    else if (act === 'up') { if (upgradeBuilding(b)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
+    else if (act === 'up') { if (upgradeBuilding(b, a.dataset.spec)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
     else if (act === 'demolish') {
       if (!armDemolish) { armDemolish = 1; setTimeout(() => { armDemolish = 0; }, 2500); }
       else { const r = removeBuilding(b); HOOK.toast(`Demolished · +${fmt(r)}`); select(null); return; }
@@ -436,7 +438,7 @@ function renderLedger() {
   const towns = S.bld.filter(b => b.kind === 'town');
   const rows = towns.map(b => {
     const T = TOWNS[b.town], open = townOpen(b), miss = open ? townWants(b).filter(g => !(b.stock[g] > 0)) : [];
-    return `<tr class="${open ? '' : 'lk'}"><td><b>${T.name}</b>${lmDone(b) ? ' <span class="stars"><span class="star on">★</span></span>' : ''}</td><td>L${b.lvl}/${T.wants.length}</td><td class="n">${(S.stats.town[T.id] || 0).toLocaleString('en-US')}</td><td>${!open ? '🔒' : !b.served ? '<span class="muted">not served yet</span>' : miss.length ? miss.map(g => gdot(g) + GOODS[g].name).join(' ') : '<span class="ok">all in stock</span>'}</td></tr>`;
+    return `<tr class="${open ? '' : 'lk'}"><td><b>${T.name}</b>${lmDone(b) ? ' <span class="stars"><span class="star on">★</span></span>' : ''}</td><td>L${b.lvl}/${townMaxLvl(b)}</td><td class="n">${(S.stats.town[T.id] || 0).toLocaleString('en-US')}</td><td>${!open ? '🔒' : !b.served ? '<span class="muted">not served yet</span>' : miss.length ? miss.map(g => gdot(g) + GOODS[g].name).join(' ') : '<span class="ok">all in stock</span>'}</td></tr>`;
   }).join('');
   const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + (d[k] || 0), 0);
   const sb = S.stats.spoilBy || {};

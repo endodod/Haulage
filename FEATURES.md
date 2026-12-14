@@ -161,7 +161,7 @@ Done when: each event fires in its region only, shows a toast, has a visible eff
 
 Kingsport's harbour (a harbour within N tiles of Kingsport) buys any good. Prices per good change every week (random walk, 60–160% of `PRICE`, or a base price for raw goods). A small "Market" panel lists this week's prices. Depends on: 3. Done when: goods delivered to that harbour are sold at the weekly price and the panel shows it.
 
-## 17. Deposit depletion and regrowth `[ ]`
+## ~~17. Deposit depletion and regrowth~~ `[x]` 150 loads per deposit tile (a 2 × 2 mine on 3 tiles = 450), forests and shoals 60 per tile and regrow 12 per tile per day while their building rests (works under a third of the day) or is gone. Reserve shown in the building panel; `S.dug` in the save. Numbers to tune in point 12.
 
 Mines, quarries, clay pits and salt works have a reserve per deposit (for example 300 loads); at 0 the building stops ("Depleted"). Forests and shoals regrow when their building is removed or rested. Show the reserve in the building panel. Done when: a mine runs dry in a playtest and a forest refills.
 
@@ -209,11 +209,11 @@ Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, 
 - ~~25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.~~ `[x]` Peat bogs in the Lakelands, Peat Cutter, research *Peat Cutting* (ch. 3). Cold towns ask for peat; 1 peat warms like 0.6 coal.
 - ~~25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.~~ `[x]` Every 2–4 days a ship lands 8–14 spices or tea at the market harbour; trucks take them to towns (Kingsport level 5, Saltmere and Woolhaven level 4).
 
-## 26. Building specialisation at level 3 `[ ]`
+## ~~26. Building specialisation at level 3~~ `[x]` Two buttons at level 2 → 3. Big +50%, Fine +30% sale price (carried on the truck; a workshop fed fine goods makes fine goods), Fast +40%, Efficient. Upgrading without a choice (the bot) picks Big / Fast.
 
 Upgrading to level 3 offers one of two perks per category: gatherers *Big* (+50% output) or *Fine* (output sells for +30%); workshops *Fast* or *Efficient* (one input fewer per 3 crafts). Stored as `b.spec`.
 
-## 27. Adjacency bonus `[ ]`
+## ~~27. Adjacency bonus~~ `[x]` "Short haul" in the Bonuses section of the panel; also counts by-products (beehive wax next to a candle maker).
 
 A workshop whose input building touches it works 15% faster ("short haul"). One check in the production tick (`sim.js` around line 970). Show the bonus in the building panel.
 
@@ -275,9 +275,11 @@ A short note from a town's mayor at each chapter start and when a landmark is bu
 
 A second, bigger landmark per town at level 4 using the new goods (rope, clocks, books). Depends on: 25.
 
-## 39. Endless free play `[ ]`
+## ~~39. Endless free play~~ `[x]` done on `claude/project-thread-esbt24`
 
 After chapter 10 (and in free play), towns level past 4 with growing wants, and village sites (point 19) keep appearing. Depends on: 19.
+
+Done: in free play (and after winning the campaign) towns keep growing up to level 12. Each level past a town's top adds one more wanted good from a fixed per-town list of luxuries (`endlessExtra`), and needs 60% more growth points than the last. Ten more hand-placed village sites appear once the first nine are used. Campaign towns still stop at their top level. Code in `endless.js`. Playtest: `tools/playtest/transport.js`.
 
 ### Quality of life
 
@@ -405,10 +407,11 @@ Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) ne
 Found while building; fix or tune these as their own points.
 
 - ~~Bug: `tools/playtest/transport.js` multi-stop check failed about 1 run in 3.~~ `[x]` Cause: a random rockfall in the Quarry Hills blocked the road to the far station. The playtest now switches random events off.
-- Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed once in 4 runs (saltfish 0) on main after 25a–25i; likely random events or the new chains taking the fish. Not caused by transport changes; worth switching events off in that test too.
-- Balance (for 12): train fuel can stall rail lines that have no coal on any stop's roads, for example a line inside the Valley, as soon as chapter 5 starts. The campaign bot has to feed coal (or charcoal) to its stations, and the chapter 5 intro could mention it.
+- ~~Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed about 1 run in 4.~~ `[x]` Random events are now off in that test. The "rival snaps up an offer" test in the same file (flaky about half the time) now only checks its own offer, since a new random offer can appear meanwhile.
+- ~~Bug: train fuel stalled rail lines that have no coal on any stop's roads (for example a line inside the Valley) as soon as chapter 5 starts.~~ `[x]` A train with an empty tender no longer stops: it crawls at 40% speed (`NOFUEL_SPEED` in network.js) until it finds coal, and the station still shows the warning. Balance (for 12): check 40% is a strong enough push to bring coal.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
+- Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
 - Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
