@@ -515,9 +515,19 @@ function drawCable(g, L, t) {
   let k = 0; for (const gname in v.cargo) { g.fillStyle = GOODS[gname].c; rr(g, -6 + k * 4.2, 15, 3.6, 3.6, 1); g.fill(); if (++k > 2) break; }
   g.restore();
 }
+// is link L's route (plus a margin for vehicles and cables) inside the visible tile window?
+function linkVis(L) {
+  const p = L.poly; if (!p) return true;
+  if (!L._bb || L._bb.p !== p) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < p.X.length; i++) { const x = p.X[i], y = p.Y[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    L._bb = { p, x0: x0 / TS - 3, y0: y0 / TS - 3, x1: x1 / TS + 3, y1: y1 / TS + 3 };
+  }
+  const b = L._bb; return b.x1 >= VIS.tx0 && b.y1 >= VIS.ty0 && b.x0 <= VIS.tx1 && b.y0 <= VIS.ty1;
+}
 function drawSeaRoutes(g, t) {
   for (const L of S.links) {
-    if (L.type !== 'sea' && L.type !== 'river') continue;
+    if (L.type !== 'sea' && L.type !== 'river' || !linkVis(L)) continue;
     if (!L.sp) { L.sp = new Path2D(); L.poly.X.forEach((x, i) => i ? L.sp.lineTo(x, L.poly.Y[i]) : L.sp.moveTo(x, L.poly.Y[i])); }
     g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.setLineDash([3, 9]); g.lineCap = 'round'; g.lineDashOffset = -t * 6; g.stroke(L.sp); g.setLineDash([]); g.lineDashOffset = 0;
   }
@@ -612,7 +622,7 @@ function drawPortal(g, x, y, a) {
 }
 function drawRails(g) {
   for (const L of S.links) {
-    if (L.type !== 'rail') continue;
+    if (L.type !== 'rail' || !linkVis(L)) continue;
     if (!L.rp) L.rp = railPath(L.poly);
     strokeRail(g, L.rp.p, 1);
     for (const [x, y, a] of L.rp.portals) drawPortal(g, x, y, a);
@@ -628,7 +638,7 @@ function strokeRail(g, p, a) {
 }
 function drawAirRoutes(g, t) {
   for (const L of S.links) {
-    if (L.type !== 'air' && L.type !== 'airship') continue;
+    if (L.type !== 'air' && L.type !== 'airship' || !linkVis(L)) continue;
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5 / Math.max(.6, cam.z); g.setLineDash([10, 10]); g.lineDashOffset = -t * 12;
     g.beginPath(); g.moveTo(L.poly.X[0], L.poly.Y[0]); g.lineTo(L.poly.X[1], L.poly.Y[1]); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
   }
@@ -1022,7 +1032,20 @@ function drawGhosts(g, t) {
 }
 
 // ---------------- frame ----------------
+// debug readout (F3): frame rate, time spent in render(), zoom
+const PERF = { on: false, fps: 60, ms: 0 };
+window.addEventListener('keydown', e => { if (e.key === 'F3') { PERF.on = !PERF.on; e.preventDefault(); } });
+function drawPerf(rdt, ms) {
+  PERF.fps = lerp(PERF.fps, 1 / Math.max(rdt, 1e-3), .08); PERF.ms = lerp(PERF.ms, ms, .08);
+  if (!PERF.on) return;
+  const txt = `${PERF.fps.toFixed(0)} fps · render ${PERF.ms.toFixed(1)} ms · zoom ${cam.z.toFixed(2)} · ${comps.size} composites`;
+  ctx.font = '800 12px Nunito, sans-serif'; ctx.textAlign = 'left';
+  const w = ctx.measureText(txt).width + 16;
+  ctx.fillStyle = 'rgba(40,35,30,.72)'; rr(ctx, VW - w - 12, VH - 34, w, 22, 8); ctx.fill();
+  ctx.fillStyle = PERF.fps < 40 ? '#ffb4a0' : '#e9f5d8'; ctx.fillText(txt, VW - w - 4, VH - 19);
+}
 function render(t, rdt) {
+  const perfT0 = performance.now();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#70bed6'; ctx.fillRect(0, 0, cv.width, cv.height);
   const z = cam.z * DPR;
@@ -1041,7 +1064,7 @@ function render(t, rdt) {
   drawOverlays(ctx);
   drawFog(ctx);
   drawSeaRoutes(ctx, t);
-  for (const L of S.links) if (L.type === 'sea' || L.type === 'river') drawShip(ctx, L, t);
+  for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
@@ -1052,19 +1075,19 @@ function render(t, rdt) {
   // trees are specks below this zoom; the big map has thousands of them
   if (cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);
   for (const tr of S.trucks) {
-    if (tr.state === 'home') continue;
+    if (tr.state === 'home' || tr.x < tx0 * TS || tr.x > tx1 * TS || tr.y < ty0 * TS || tr.y > ty1 * TS) continue;
     const dep = BY.get(tr.depot);
     drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha);
     if (tr.broke > S.t && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
   }
-  for (const L of S.links) if (L.type === 'rail') drawTrain(ctx, L, t);
+  for (const L of S.links) if (L.type === 'rail' && linkVis(L)) drawTrain(ctx, L, t);
   drawFX(ctx);
   if (UIS.overlay === 'supply') drawSupplyWorld(ctx);
   drawRoutes(ctx, t);
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
-  for (const L of S.links) if (L.type === 'cable') drawCable(ctx, L, t);
-  for (const L of S.links) if (L.type === 'air') drawPlane(ctx, L, t); else if (L.type === 'airship') drawAirship(ctx, L, t);
+  for (const L of S.links) if (L.type === 'cable' && linkVis(L)) drawCable(ctx, L, t);
+  for (const L of S.links) if (!linkVis(L)) continue; else if (L.type === 'air') drawPlane(ctx, L, t); else if (L.type === 'airship') drawAirship(ctx, L, t);
   drawNight(ctx, tx0, ty0, tx1, ty1, t);
   // screen-space overlays
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1079,4 +1102,5 @@ function render(t, rdt) {
   if (UIS.overlay === 'supply') drawSupplyScreen();
   drawRegionLabels();
   drawFXText();
+  drawPerf(rdt || 1 / 60, performance.now() - perfT0);
 }
