@@ -118,7 +118,7 @@ function refreshDock() {
   const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat);
   const html = kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
-    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights' })[k] : '';
+    const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? 'on ' + DEP[K.dep].name.toLowerCase() : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights' })[k] : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
   }).join('');
   if (f._h !== html) { f.innerHTML = html; f._h = html; }
@@ -144,8 +144,8 @@ function updateHint() {
   h.innerHTML = s; h.classList.toggle('hidden', !s);
 }
 
-const LINK_END = { rail: 'station', sea: 'harbour', cable: 'cable car station', air: 'airfield' };
-const LINK_VEH = { rail: 'Train', sea: 'Ferry', cable: 'Gondola', air: 'Plane' };
+const LINK_END = { rail: 'station', river: 'river dock', sea: 'harbour', cable: 'cable car station', air: 'airfield' };
+const LINK_VEH = { rail: 'Train', river: 'Barge', sea: 'Ferry', cable: 'Gondola', air: 'Plane' };
 // ---------- inspector ----------
 let inspHover = false, armDemolish = 0;
 function select(id) {
@@ -226,7 +226,7 @@ function renderInspector(force) {
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
       h += `<div class="sec"><button class="btn ghost" data-act="unlink">Remove ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
     } else {
-      const txt = { rail: 'Lay rails to another station. Rails tunnel through mountains and bridge short stretches of water, but can’t climb cliffs.', sea: 'Open a ferry route to another harbour. Ferries are slow but carry a lot.', cable: 'String a cable to another cable car station up to 16 tiles away — straight over cliffs.', air: 'Link this airfield to another one. Planes fly anywhere, fast.' }[lt];
+      const txt = { rail: 'Lay rails to another station. Rails tunnel through mountains and bridge short stretches of water, but can’t climb cliffs.', sea: 'Open a ferry route to another harbour. Ferries are slow but carry a lot.', river: 'Open a barge line to another river dock on the same waters. Barges are slow and cheap and sail under bridges.', cable: 'String a cable to another cable car station up to 16 tiles away — straight over cliffs.', air: 'Link this airfield to another one. Planes fly anywhere, fast.' }[lt];
       h += `<div class="sec"><p class="muted">${txt} Each side forwards whatever the other side’s network needs.</p>
         <button class="btn" data-act="link">Build ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
     }
@@ -362,6 +362,7 @@ function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
   let h = `<div class="sheet panel"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b>. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div><div class="eras">`;
   CHAPTERS.forEach((C, ci) => {
+    if (!RESEARCH.some(r => r.ch === ci + 1)) return;
     const lock = ci + 1 > S.chapter && !isFree();
     h += `<div class="era ${lock ? 'lockd' : ''}"><h3>${ci + 1} · ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
     for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
@@ -407,7 +408,7 @@ function renderLedger() {
   h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div><div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
   h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
   h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
-  if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / 15</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
+  if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / ${CHAPTERS.length * 3}</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
   h += `</div></div>`;
   if (m._h !== h) { m.innerHTML = h; m._h = h; }
 }
@@ -422,10 +423,10 @@ function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidde
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
 function openWelcome(oldSave) {
   const C = CHAPTERS[0];
-  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}<div class="sub">A campaign in five chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
+  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
   <div class="steps">
    <div class="step"><b class="n">1</b><div><b>Gather & produce.</b> Place farms, pits and camps on resource patches; workshops turn raw goods into what towns want.</div></div>
-   <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, ferries, cable cars and planes.</div></div>
+   <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, barges, ferries, cable cars and planes.</div></div>
    <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts, debt and missed chapter deadlines cost reputation. At zero you lose the company.</div></div>
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
@@ -449,7 +450,7 @@ HOOK.victory = () => {
   const total = Object.values(S.stats.del).reduce((a, b) => a + b, 0);
   const free = isFree();
   const starTable = free ? '' : `<div class="steps">${CHAPTERS.map((C, i) => `<div class="step"><b class="n">${i + 1}</b><div style="flex:1"><b>${C.name}</b></div><div class="stars">${starsHTML(S.stars[i])}</div></div>`).join('')}</div>`;
-  showModal('victory', `<div class="sheet panel welcome"><div class="kick">${free ? 'Free play complete' : 'Campaign complete · ' + totalStars() + ' / 15 stars'}</div><h2>The realm is thriving 🎉</h2><div class="sub">${free ? 'Every town is fully grown and all seven landmarks stand.' : 'All five regions are linked by your roads, rails, ferries, cable cars and planes.'}</div>
+  showModal('victory', `<div class="sheet panel welcome"><div class="kick">${free ? 'Free play complete' : 'Campaign complete · ' + totalStars() + ' / ' + CHAPTERS.length * 3 + ' stars'}</div><h2>The realm is thriving 🎉</h2><div class="sub">${free ? 'Every town is fully grown and all ' + TOWNS.length + ' landmarks stand.' : 'All ten regions are linked by your roads, rails, barges, ferries, cable cars and planes.'}</div>
   ${starTable}
   <div class="steps"><div class="step"><b class="n">★</b><div><b>${total.toLocaleString('en-US')}</b> goods delivered in <b>${S.day}</b> days · reputation <b>${Math.round(S.rep)}</b> · ${S.stats.contractsDone} contracts fulfilled · ${S.stats.spoiled} goods spoiled</div></div></div>
   <div class="r3">${free ? '' : '<button class="btn" data-act="tofree">Continue in free play</button>'}<button class="btn ${free ? '' : 'ghost'}" data-act="close" style="height:44px">Keep playing</button></div></div>`);
@@ -502,7 +503,7 @@ function drawMini() {
   for (let i = 0; i < MW * MH; i++) if (S.road[i]) g.fillRect((i % MW) * k, ((i / MW) | 0) * k, k + .3, k + .3);
   g.lineWidth = 1.2;
   for (const L of S.links) {
-    g.strokeStyle = L.type === 'rail' ? '#6e6862' : L.type === 'sea' ? 'rgba(255,255,255,.9)' : L.type === 'cable' ? '#c75b4a' : '#7f8fd6';
+    g.strokeStyle = L.type === 'rail' ? '#6e6862' : L.type === 'sea' ? 'rgba(255,255,255,.9)' : L.type === 'river' ? '#e9f2df' : L.type === 'cable' ? '#c75b4a' : '#7f8fd6';
     g.beginPath(); g.moveTo(L.poly.X[0] * sx, L.poly.Y[0] * sy);
     for (let i = 1; i < L.poly.X.length; i += 3) g.lineTo(L.poly.X[i] * sx, L.poly.Y[i] * sy);
     g.lineTo(L.poly.X[L.poly.X.length - 1] * sx, L.poly.Y[L.poly.Y.length - 1] * sy); g.stroke();

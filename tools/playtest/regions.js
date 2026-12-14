@@ -34,6 +34,13 @@ const fs = require('fs');
     const c1 = nearIn('cablecar', 100, 43, 1, 12), c2 = nearIn('cablecar', 100, 31, 5, 12);
     check('cable cars placed', !!(c1 && c2), true);
     if (c1 && c2) check('cable valley-uplands', G.planCable(c1, c2).ok, true);
+    // barges: docks on either bank of the lake chain between the valley and the Lakelands
+    S.research.barges = 1;
+    const d1 = nearIn('dock', 70, 70, 1, 14), d2 = nearIn('dock', 58, 70, 3, 14), d3 = nearIn('dock', 88, 70, 1, 12);
+    check('docks placed', !!(d1 && d2 && d3), true);
+    if (d1 && d2) check('barge valley-lakelands', G.planSea(d1, d2, true).ok, true);
+    if (d2 && d3) check('barge lakelands-valley river (no water link)', G.planSea(d2, d3, true).ok, false);
+    if (h1 && d1) check('no dock on the sea coast', G.canPlace('dock', h1.x, h1.y - 3, 0).reason !== '', true);
     // every town sits in its own region
     for (const T of TOWNS) check(`${T.id} in region ${T.reg}`, W.reg[idx(T.x, T.y)], T.reg);
     return out;

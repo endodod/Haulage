@@ -18,8 +18,7 @@ const fs = require('fs');
   await pg.screenshot({ path: 'v_chapter2.png' });
   console.log('modal kind', await ev(() => document.getElementById('modal').dataset.kind));
   await pg.click('[data-act="close"]');
-  await ev(() => { H.G.completeChapter(); });
-  await pg.click('[data-act="close"]');
+  for (let k = 0; k < 2; k++) { await ev(() => { H.G.completeChapter(); }); await pg.click('[data-act="close"]'); }
   console.log('chapter', await ev(() => H.G.S.chapter));
   // 2. harbours via UI: place with API, link via clicks
   const pos = await ev(() => {
@@ -65,7 +64,7 @@ const fs = require('fs');
   await pg.click('[data-act="retry"]'); await pg.waitForTimeout(400);
   console.log('after retry', await ev(() => JSON.stringify({ ch: H.G.S.chapter, rep: H.G.S.rep, over: H.G.S.over, links: H.G.S.links.length, speed: H.G.SPEED })));
   // 6. victory
-  await ev(() => { const G = H.G; G.S.chapter = 5; G.completeChapter(); });
+  await ev(() => { const G = H.G; G.S.chapter = G.CHAPTERS.length; G.completeChapter(); });
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: 'v_victory.png' });
   console.log('victory', await ev(() => document.getElementById('modal').dataset.kind + ' won=' + H.G.S.won));

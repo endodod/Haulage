@@ -94,6 +94,7 @@ const KINDS = {
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
   warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
   station: { name: 'Train Station', cat: 'logi', w: 2, h: 2, cost: 600, roof: '#d9a441', req: 'rail', link: 'rail', desc: 'Link two stations with rails. Rails tunnel through mountains.' },
+  dock: { name: 'River Dock', cat: 'logi', w: 2, h: 2, cost: 450, roof: '#5f9a6a', req: 'barges', link: 'river', coastal: 2, river: 1, desc: 'Build on a river or lake bank. Barges carry big loads slowly along rivers and lakes, under bridges.' },
   harbour: { name: 'Harbour', cat: 'logi', w: 2, h: 2, cost: 900, roof: '#3d7fb6', req: 'shipping', link: 'sea', coastal: 2, desc: 'Build on the shore. Ferries carry big loads slowly across the sea.' },
   cablecar: { name: 'Cable Car', cat: 'logi', w: 2, h: 2, cost: 700, roof: '#c75b4a', req: 'cable', link: 'cable', desc: 'Gondolas climb cliffs in a straight line (up to 16 tiles).' },
   airport: { name: 'Airfield', cat: 'logi', w: 3, h: 3, cost: 1500, roof: '#7f8fd6', req: 'aviation', link: 'air', desc: 'Planes fly anywhere, fast but costly.' },
@@ -103,7 +104,7 @@ const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7], wcap: [30, 
 const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
-const UPKEEP = { gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, harbour: 14, cablecar: 8, airport: 25, truck: 3, rail: 30, sea: 35, cable: 15, air: 60 };
+const UPKEEP = { gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, air: 60 };
 const upkeepOf = k => KINDS[k].cat === 'gather' ? UPKEEP.gather : KINDS[k].cat === 'make' ? UPKEEP.make : UPKEEP[k] || 0;
 
 // ---------- research (grouped by chapter) ----------
@@ -119,21 +120,22 @@ const RESEARCH = [
   { id: 'machinery', ch: 2, name: 'Machinery', cost: 1800, desc: 'Every workshop works 30% faster.' },
   { id: 'papermaking', ch: 2, name: 'Papermaking', cost: 1500, desc: 'Unlocks the Paper Mill.' },
   { id: 'trucks3', ch: 2, name: 'Lorries', cost: 2000, needs: 'trucks2', desc: 'Trucks carry 8.' },
-  { id: 'shipping', ch: 3, name: 'Shipping', cost: 2200, desc: 'Unlocks Harbours and ferry routes.' },
-  { id: 'glassmaking', ch: 3, name: 'Glassmaking', cost: 1800, desc: 'Unlocks the Sand Quarry and the Glassworks.' },
-  { id: 'coldstore', ch: 3, name: 'Cold Storage', cost: 2000, desc: 'Fish and milk no longer spoil inside warehouses.' },
-  { id: 'express', ch: 3, name: 'Express Trains', cost: 2400, needs: 'rail', desc: 'Trains run 50% faster and carry 50% more.' },
-  { id: 'curing', ch: 3, name: 'Salt Curing', cost: 1600, desc: 'Unlocks the Salt Works and the Curing House. Salted fish never spoils.' },
-  { id: 'tunnels', ch: 3, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
-  { id: 'cable', ch: 4, name: 'Cable Cars', cost: 2500, desc: 'Unlocks Cable Car stations to climb the cliffs.' },
-  { id: 'dairy', ch: 4, name: 'Dairy Farming', cost: 2200, desc: 'Unlocks the Dairy and the Creamery.' },
-  { id: 'plough', ch: 4, name: 'Snow Ploughs', cost: 2800, desc: 'Winter no longer slows trucks down.' },
-  { id: 'lamps', ch: 4, name: 'Lamp Making', cost: 2400, desc: 'Unlocks the Lampworks. Long upland nights need lanterns.' },
-  { id: 'greenhouse', ch: 4, name: 'Greenhouses', cost: 3200, desc: 'Farms, vineyards and sheep work at full speed in winter.' },
-  { id: 'aviation', ch: 5, name: 'Aviation', cost: 4000, desc: 'Unlocks Airfields and flight routes.' },
-  { id: 'viticulture', ch: 5, name: 'Viticulture', cost: 2500, desc: 'Unlocks the Vineyard and the Winery.' },
-  { id: 'jets', ch: 5, name: 'Cargo Planes', cost: 3500, needs: 'aviation', desc: 'Planes carry twice as much.' },
-  { id: 'bigships', ch: 5, name: 'Steamships', cost: 3000, needs: 'shipping', desc: 'Ferries sail 60% faster.' },
+  { id: 'barges', ch: 3, name: 'River Barges', cost: 1400, desc: 'Unlocks River Docks. Barges carry big loads slowly along rivers and lakes.' },
+  { id: 'shipping', ch: 4, name: 'Shipping', cost: 2200, desc: 'Unlocks Harbours and ferry routes.' },
+  { id: 'glassmaking', ch: 4, name: 'Glassmaking', cost: 1800, desc: 'Unlocks the Sand Quarry and the Glassworks.' },
+  { id: 'coldstore', ch: 4, name: 'Cold Storage', cost: 2000, desc: 'Fish and milk no longer spoil inside warehouses.' },
+  { id: 'express', ch: 4, name: 'Express Trains', cost: 2400, needs: 'rail', desc: 'Trains run 50% faster and carry 50% more.' },
+  { id: 'curing', ch: 4, name: 'Salt Curing', cost: 1600, desc: 'Unlocks the Salt Works and the Curing House. Salted fish never spoils.' },
+  { id: 'tunnels', ch: 4, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
+  { id: 'cable', ch: 5, name: 'Cable Cars', cost: 2500, desc: 'Unlocks Cable Car stations to climb the cliffs.' },
+  { id: 'dairy', ch: 5, name: 'Dairy Farming', cost: 2200, desc: 'Unlocks the Dairy and the Creamery.' },
+  { id: 'plough', ch: 5, name: 'Snow Ploughs', cost: 2800, desc: 'Winter no longer slows trucks down.' },
+  { id: 'lamps', ch: 5, name: 'Lamp Making', cost: 2400, desc: 'Unlocks the Lampworks. Long upland nights need lanterns.' },
+  { id: 'greenhouse', ch: 5, name: 'Greenhouses', cost: 3200, desc: 'Farms, vineyards and sheep work at full speed in winter.' },
+  { id: 'aviation', ch: 9, name: 'Aviation', cost: 4000, desc: 'Unlocks Airfields and flight routes.' },
+  { id: 'viticulture', ch: 9, name: 'Viticulture', cost: 2500, desc: 'Unlocks the Vineyard and the Winery.' },
+  { id: 'jets', ch: 9, name: 'Cargo Planes', cost: 3500, needs: 'aviation', desc: 'Planes carry twice as much.' },
+  { id: 'bigships', ch: 9, name: 'Steamships', cost: 3000, needs: 'shipping', desc: 'Ferries sail 60% faster.' },
 ];
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
 
@@ -151,6 +153,14 @@ const TOWNS = [
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth', 'lanterns', 'saltfish']] },
   { id: 'vinerest', name: 'Vinerest', x: 148, y: 135, reg: 9, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
     wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'pottery', 'saltfish']] },
+  { id: 'fernwick', name: 'Fernwick', x: 24, y: 78, reg: 3, pal: ['#6fb08a', '#e9c46a', '#d9826a', '#8fb7d9'],
+    wants: [['bread', 'planks'], ['bread', 'planks', 'fish', 'pottery'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'furniture', 'tools']] },
+  { id: 'stonebridge', name: 'Stonebridge', x: 208, y: 80, reg: 6, pal: ['#a8988a', '#c9805a', '#7f9fb8', '#d9b45a'],
+    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'lanterns', 'furniture']] },
+  { id: 'honeyford', name: 'Honeyford', x: 210, y: 24, reg: 7, pal: ['#e9b84a', '#e88aa6', '#9ac46a', '#c98fd6'],
+    wants: [['bread', 'cloth'], ['bread', 'cloth', 'planks', 'cheese'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'wine', 'paper']] },
+  { id: 'silverdale', name: 'Silverdale', x: 30, y: 20, reg: 8, pal: ['#8f9fc4', '#c4c9d6', '#d98f6a', '#6f8f9e'], cold: 1,
+    wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish']] },
   { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
     wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish']] },
 ];
@@ -164,24 +174,28 @@ const LANDMARKS = {
   saltmere: { name: 'Lighthouse', cost: 7000, lvl: 3, goods: { bricks: 30, glass: 30 }, desc: 'Guides the ferries home through the strait.' },
   frostholm: { name: 'Hot Springs Bathhouse', cost: 7000, lvl: 3, goods: { planks: 30, coal: 40 }, desc: 'Warm water all winter long.' },
   vinerest: { name: 'Bell Tower', cost: 8000, lvl: 3, goods: { bricks: 30, furniture: 15 }, desc: 'Rings in every harvest.' },
+  fernwick: { name: 'Water Mill', cost: 5000, lvl: 3, goods: { bricks: 30, planks: 30 }, desc: 'Its wheel turns all year on the lake outflow.' },
+  stonebridge: { name: 'Great Bridge', cost: 8000, lvl: 3, goods: { bricks: 40, iron: 20 }, desc: 'Seven arches over the badlands gully.' },
+  honeyford: { name: 'Flower Hall', cost: 8000, lvl: 3, goods: { planks: 30, cloth: 20 }, desc: 'Where the heath holds its summer fair.' },
+  silverdale: { name: 'Observatory', cost: 9000, lvl: 3, goods: { glass: 30, tools: 20 }, desc: 'The clearest skies in the realm.' },
   kingsport: { name: 'Royal Palace', cost: 20000, lvl: 4, goods: { bricks: 50, glass: 40, furniture: 30, tools: 30 }, desc: 'The grandest building in the realm.' },
 };
 const LM_PRICE = 1.2, LM_GROWTH = 1.25, LM_REP = 10;
 
 // ---------- regions & chapters ----------
-// Region ids follow the planned 10-chapter order; `ch` is the chapter a region opens in
-// (0 = not part of the campaign yet). `lab` is where its name is painted on the map.
+// Region ids follow the chapter order; `ch` is the chapter a region opens in (0 = never, for
+// regions that aren't part of the campaign). `lab` is where its name is painted on the map.
 const REGIONS = {
   1: { name: 'The Valley', ch: 1, cx: 96, cy: 72, lab: [92, 44] },
   2: { name: 'Eastmoor', ch: 2, cx: 157, cy: 72, lab: [158, 84] },
-  3: { name: 'The Lakelands', ch: 0, cx: 32, cy: 76, lab: [32, 50] },
-  4: { name: 'The Harbour Coast', ch: 3, cx: 58, cy: 138, lab: [54, 152] },
-  5: { name: 'The Frost Uplands', ch: 4, cx: 114, cy: 18, lab: [116, 28] },
-  6: { name: 'The Quarry Hills', ch: 0, cx: 210, cy: 82, lab: [210, 96] },
-  7: { name: 'Bramble Heath', ch: 0, cx: 210, cy: 26, lab: [210, 40] },
-  8: { name: 'The Silver Peaks', ch: 0, cx: 32, cy: 20, lab: [32, 32] },
-  9: { name: 'The Archipelago', ch: 5, cx: 152, cy: 136, lab: [150, 124] },
-  10: { name: 'The Crown Coast', ch: 5, cx: 216, cy: 136, lab: [218, 150] },
+  3: { name: 'The Lakelands', ch: 3, cx: 32, cy: 76, lab: [32, 50] },
+  4: { name: 'The Harbour Coast', ch: 4, cx: 58, cy: 138, lab: [54, 152] },
+  5: { name: 'The Frost Uplands', ch: 5, cx: 114, cy: 18, lab: [116, 28] },
+  6: { name: 'The Quarry Hills', ch: 6, cx: 210, cy: 82, lab: [210, 96] },
+  7: { name: 'Bramble Heath', ch: 7, cx: 210, cy: 26, lab: [210, 40] },
+  8: { name: 'The Silver Peaks', ch: 8, cx: 32, cy: 20, lab: [32, 32] },
+  9: { name: 'The Archipelago', ch: 9, cx: 152, cy: 136, lab: [150, 124] },
+  10: { name: 'The Crown Coast', ch: 10, cx: 216, cy: 136, lab: [218, 150] },
 };
 const regionCh = r => r && REGIONS[r] ? REGIONS[r].ch || 99 : 0;
 const opensTxt = r => REGIONS[r] && REGIONS[r].ch ? 'opens in chapter ' + REGIONS[r].ch : 'opens later';
@@ -251,11 +265,14 @@ const MAP = {
     [154, 132, 2.4, 6], [158, 140, 2, 6], [143, 134, 2, 3], [150, 150, 3, 5, 1],
     // crown coast
     [226, 126, 3.5, 3], [207, 146, 2.4, 2], [229, 148, 2.5, 9], [206, 127, 3, 1], [196, 136, 2.6, 5, 1],
-    // lakelands, quarry hills, bramble heath, silver peaks (content arrives with their chapters)
-    [18, 72, 3.4, 1], [46, 64, 3, 3], [12, 100, 3.5, 3], [24, 60, 3, 5, 1], [50, 84, 2.2, 2],
-    [200, 66, 3, 3], [222, 92, 2.6, 7], [196, 100, 2.4, 2],
-    [204, 16, 3.4, 4], [224, 34, 3, 4], [196, 34, 3, 3], [228, 12, 2.4, 1],
-    [16, 14, 3.5, 3], [44, 10, 2.4, 7], [50, 28, 3, 10],
+    // lakelands
+    [14, 70, 3.4, 1], [36, 86, 2.8, 1], [46, 64, 3, 3], [12, 100, 3.5, 3], [24, 60, 3, 5, 1], [40, 96, 3.4, 5, 1], [50, 84, 2.2, 2], [30, 52, 2.2, 2],
+    // quarry hills
+    [200, 66, 3, 3], [222, 92, 2.6, 7], [196, 100, 2.4, 2], [216, 66, 2.4, 8], [226, 76, 2.8, 1], [194, 84, 2.4, 7],
+    // bramble heath
+    [204, 12, 3.4, 4], [224, 34, 3, 4], [196, 34, 3, 3], [228, 14, 2.6, 1], [194, 18, 2.6, 10], [222, 22, 2, 2],
+    // silver peaks
+    [16, 12, 3.5, 3], [46, 10, 2.4, 7], [50, 30, 3, 10], [18, 32, 2.4, 8], [40, 20, 2.4, 3],
   ],
   // open sea forced between regions that must not touch (water within w, nothing bridges it)
   channels: [

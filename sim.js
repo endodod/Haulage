@@ -142,8 +142,8 @@ function canPlace(kind, x, y, dir) {
   }
   if (K.coastal === 2) {
     let n = 0;
-    for (let yy = y - 1; yy <= y + K.h; yy++) for (let xx = x - 1; xx <= x + K.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER) n++;
-    if (!res.reason && n < 3) res.reason = 'Harbours must be built right on the shore';
+    for (let yy = y - 1; yy <= y + K.h; yy++) for (let xx = x - 1; xx <= x + K.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER && (!K.river || W.river[idx(xx, yy)])) n++;
+    if (!res.reason && n < 3) res.reason = K.river ? 'River docks must be built right on a river or lake bank' : 'Harbours must be built right on the shore';
   }
   if (K.dep) {
     res.n = inb(x, y) ? depCount(kind, x, y) : 0;
@@ -732,12 +732,12 @@ function finishLandmark(b) {
 // ---------------- links: rail, sea, cable, air ----------------
 function stationTile(b) { return idx(b.x + (b.w >> 1), b.y + (b.h >> 1)); }
 const ctrOf = b => [(b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS];
-const LINK_NAMES = { rail: 'Rail line', sea: 'Ferry route', cable: 'Cable car line', air: 'Flight route' };
+const LINK_NAMES = { rail: 'Rail line', river: 'Barge line', sea: 'Ferry route', cable: 'Cable car line', air: 'Flight route' };
 function planLink(type, a, b) {
   if (a === b) return { ok: false, reason: 'Pick a different one', cost: 0 };
   if (KINDS[a.kind].link !== type || KINDS[b.kind].link !== type) return { ok: false, reason: 'Both ends must be the same kind', cost: 0 };
   if (b.link) return { ok: false, reason: 'That one already has a line', cost: 0 };
-  const p = type === 'rail' ? planRail(a, b) : type === 'sea' ? planSea(a, b) : type === 'cable' ? planCable(a, b) : planAir(a, b);
+  const p = type === 'rail' ? planRail(a, b) : type === 'sea' ? planSea(a, b) : type === 'river' ? planSea(a, b, true) : type === 'cable' ? planCable(a, b) : planAir(a, b);
   if (p.ok && p.cost > S.money) { p.ok = false; p.reason = 'Not enough money'; }
   return p;
 }
@@ -783,18 +783,19 @@ function planRail(a, b) {
   pts.push(ctrOf(b));
   return { ok: true, reason: '', tiles, cost, poly: mkPoly(chaikin(pts, 3)) };
 }
-function shoreWater(b) {
+function shoreWater(b, river) {
   const out = [];
-  for (let yy = b.y - 1; yy <= b.y + b.h; yy++) for (let xx = b.x - 1; xx <= b.x + b.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER) out.push(idx(xx, yy));
+  for (let yy = b.y - 1; yy <= b.y + b.h; yy++) for (let xx = b.x - 1; xx <= b.x + b.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER && (!river || W.river[idx(xx, yy)])) out.push(idx(xx, yy));
   return out;
 }
-function planSea(a, b) {
-  const S0 = shoreWater(a), G = new Set(shoreWater(b));
-  if (!S0.length || !G.size) return { ok: false, reason: 'Harbours need open water', cost: 0 };
+// ferries sail any water; barges (river = true) only rivers and lakes, under bridges too
+function planSea(a, b, river) {
+  const S0 = shoreWater(a, river), G = new Set(shoreWater(b, river));
+  if (!S0.length || !G.size) return { ok: false, reason: river ? 'Docks need river water' : 'Harbours need open water', cost: 0 };
   const N = MW * MH, gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
   const [bx, by] = [b.x + b.w / 2, b.y + b.h / 2], heap = new Heap();
   const hf = i => Math.hypot(i % MW + .5 - bx, ((i / MW) | 0) + .5 - by) * .95;
-  const wet = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
+  const wet = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER && (!river || W.river[idx(x, y)]);
   for (const i of S0) { gs[i] = 0; heap.push(i, hf(i)); }
   let found = -1, it = 0;
   while (heap.size && it++ < 250000) {
@@ -811,12 +812,12 @@ function planSea(a, b) {
       if (ng < gs[k]) { gs[k] = ng; from[k] = i; heap.push(k, ng + hf(k)); }
     }
   }
-  if (found < 0) return { ok: false, reason: 'No sea route between these harbours', cost: 0 };
+  if (found < 0) return { ok: false, reason: river ? 'No river or lake joins these docks' : 'No sea route between these harbours', cost: 0 };
   const tiles = []; let c = found; while (c >= 0) { tiles.push(c); c = from[c]; } tiles.reverse();
   const pts = [ctrOf(a)];
   for (const t of tiles) pts.push([(t % MW + .5) * TS, (((t / MW) | 0) + .5) * TS]);
   pts.push(ctrOf(b));
-  const cost = r10(300 + tiles.length * 5);
+  const cost = r10(river ? 200 + tiles.length * 4 : 300 + tiles.length * 5);
   return { ok: true, reason: '', tiles: [], sea: tiles, cost, poly: mkPoly(chaikin(pts, 3)) };
 }
 function planCable(a, b) {
@@ -874,10 +875,10 @@ function removeLink(L) {
   for (const id of [L.a, L.b]) { const b = BY.get(id); if (b) { b.link = 0; b.req = {}; } }
   S.links.splice(S.links.indexOf(L), 1);
 }
-const LINK_OFF = { rail: 26, sea: 44, cable: 0, air: 0 };
+const LINK_OFF = { rail: 26, river: 34, sea: 44, cable: 0, air: 0 };
 const linkStop = (L, end) => { const off = Math.min(L.poly.total / 2, LINK_OFF[L.type]); return end ? L.poly.total - off : off; };
 const railStop = linkStop;
-const LINK_CAP = { rail: 12, air: 8, sea: 30, cable: 6 };
+const LINK_CAP = { rail: 12, air: 8, river: 24, sea: 30, cable: 6 };
 function linkCap(L) {
   const a = BY.get(L.a), b = BY.get(L.b), lv = Math.min(a.lvl, b.lvl);
   const m = L.type === 'rail' && S.research.express ? 1.5 : L.type === 'air' && S.research.jets ? 2 : 1;
@@ -885,7 +886,7 @@ function linkCap(L) {
 }
 function linkSpeed(L) {
   const t = L.type;
-  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : 2.5);
+  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : 2.5);
 }
 function updateLink(L, dt) {
   const v = L.veh, A = BY.get(L.a), B = BY.get(L.b);
@@ -896,18 +897,18 @@ function updateLink(L, dt) {
     if (L.type === 'sea' && eventOn('storm')) { v.timer = 1; return; }
     let room = linkCap(L) - sum(v.cargo);
     for (const g in here.sendQ) { const n = Math.min(room, Math.floor(here.sendQ[g])); if (n > 0) { add(v.cargo, g, n); add(here.sendQ, g, -n); room -= n; } }
-    if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; HOOK.sound(L.type === 'air' ? 'plane' : L.type === 'sea' ? 'ship' : 'train'); }
+    if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; HOOK.sound(L.type === 'air' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
     else v.timer = 1;
     return;
   }
   const target = linkStop(L, v.end ? 0 : 1);
   const dir = Math.sign(target - v.s), rem = Math.abs(target - v.s);
-  const acc = L.type === 'sea' ? 10 : L.type === 'cable' ? 20 : L.type === 'rail' ? 30 : 40;
+  const acc = L.type === 'sea' || L.type === 'river' ? 10 : L.type === 'cable' ? 20 : L.type === 'rail' ? 30 : 40;
   const vmax = Math.min(linkSpeed(L), Math.sqrt(2 * acc * rem) + 4);
   v.v = v.v < vmax ? Math.min(vmax, v.v + acc * dt) : vmax;
   v.s += dir * Math.min(rem, v.v * dt);
   if (Math.abs(target - v.s) < .05) {
-    v.s = target; v.end = 1 - v.end; v.state = 'wait'; v.timer = L.type === 'sea' ? 2.5 : 1.5; v.v = 0;
+    v.s = target; v.end = 1 - v.end; v.state = 'wait'; v.timer = L.type === 'sea' || L.type === 'river' ? 2.5 : 1.5; v.v = 0;
     for (const g in v.cargo) add(there.recv, g, v.cargo[g]);
     v.cargo = {};
   }
@@ -944,7 +945,7 @@ function linkDemand() {
       const v = L.veh, movingToY = v.state === 'go' && (v.end === 0) === (toY === 1);
       for (const g in need) {
         const D = need[g] - (sup[g] || 0) - (X.sendQ[g] || 0) - (Y.recv[g] || 0) - (movingToY ? (v.cargo[g] || 0) : 0);
-        if (D >= 1) X.req[g] = Math.min(L.type === 'sea' ? 40 : 24, Math.floor(D));
+        if (D >= 1) X.req[g] = Math.min(L.type === 'sea' ? 40 : L.type === 'river' ? 32 : 24, Math.floor(D));
       }
     }
   }
@@ -1270,6 +1271,15 @@ const CHAPTERS = [
       { t: 'Deliver 15 tools', h: 'Toolsmiths need iron and planks.', p: () => del('tools'), n: 15 },
       { t: 'Grow Woolhaven to level 3', h: 'Keep bread, bricks, planks and tools coming.', p: () => tl('woolhaven') >= 3 ? 1 : 0, n: 1 },
     ] },
+  { name: 'The Lakelands', days: 30, reg: 3,
+    intro: 'West of the valley, a chain of lakes cuts off the Lakelands and the mill town of Fernwick. No bridge reaches across — but river barges can sail the lakes and rivers. They are slow, cheap to run and carry a lot.',
+    goals: [
+      { t: 'Research River Barges', h: 'Open <b>Research</b> (U).', p: () => res('barges'), n: 1 },
+      { t: 'Run a barge line into the Lakelands', h: 'River Docks go on a river or lake bank. Link two of them from the dock’s panel.', p: () => linkInto('river', 3), n: 1 },
+      { t: 'Deliver 25 goods to Fernwick', h: 'The Lakelands need their own depot. Barges forward whatever the far bank asks for.', p: () => tgo('fernwick'), n: 25 },
+      { t: 'Deliver 15 pottery to Fernwick', h: 'Potteries turn 2 clay into pots. There’s clay by the lakes.', p: () => tg('fernwick', 'pottery'), n: 15 },
+      { t: 'Grow Fernwick to level 3', h: 'Keep bread, planks, fish and pottery coming.', p: () => tl('fernwick') >= 3 ? 1 : 0, n: 1 },
+    ] },
   { name: 'The Harbour Coast', days: 30, reg: 4,
     intro: 'South across the strait lies the Harbour Coast and the fishing town of Saltmere. No bridge can span that water — you’ll need harbours and ferries. Sand from the dunes makes glass, but glassworks burn coal from far away.',
     goals: [
@@ -1290,22 +1300,53 @@ const CHAPTERS = [
       { t: 'Get Frostholm through a winter', h: 'Winter is every 4th season. Stockpile coal in a warehouse beforehand.', p: () => S.stats.wintersOk, n: 1 },
       { t: 'Grow Frostholm to level 3', h: 'Bread and planks have to come up by cable car.', p: () => tl('frostholm') >= 3 ? 1 : 0, n: 1 },
     ] },
+  { name: 'The Quarry Hills', days: 32, reg: 6,
+    intro: 'Past a second ridge lie the Quarry Hills, rocky badlands around the mason town of Stonebridge. Its builders want bricks, tools and iron by the trainload.',
+    goals: [
+      { t: 'Run a rail line into the Quarry Hills', h: 'Rails tunnel through the ridge east of Woolhaven.', p: () => linkInto('rail', 6), n: 1 },
+      { t: 'Deliver 30 goods to Stonebridge', h: 'The hills need their own depot.', p: () => tgo('stonebridge'), n: 30 },
+      { t: 'Deliver 20 tools to Stonebridge', h: 'There’s ore and coal in the hills to smelt iron locally.', p: () => tg('stonebridge', 'tools'), n: 20 },
+      { t: 'Deliver 15 iron to Stonebridge', h: 'Smelters need 2 ore and 1 coal.', p: () => tg('stonebridge', 'iron'), n: 15 },
+      { t: 'Grow Stonebridge to level 3', h: 'Keep bread, bricks, planks and tools in stock.', p: () => tl('stonebridge') >= 3 ? 1 : 0, n: 1 },
+    ] },
+  { name: 'Bramble Heath', days: 32, reg: 7,
+    intro: 'North of the hills, Bramble Heath is meadows and flowers as far as you can see. Honeyford wants cloth and cheese for its summer fair.',
+    goals: [
+      { t: 'Deliver 30 goods to Honeyford', h: 'A road crosses the little river from the Quarry Hills.', p: () => tgo('honeyford'), n: 30 },
+      { t: 'Deliver 20 cloth to Honeyford', h: 'Sheep graze the heath meadows.', p: () => tg('honeyford', 'cloth'), n: 20 },
+      { t: 'Deliver 15 cheese to Honeyford', h: 'There’s pasture in the heath for a dairy.', p: () => tg('honeyford', 'cheese'), n: 15 },
+      { t: 'Grow Honeyford to level 3', h: 'Keep bread, cloth, planks and cheese in stock.', p: () => tl('honeyford') >= 3 ? 1 : 0, n: 1 },
+    ] },
+  { name: 'The Silver Peaks', days: 34, reg: 8,
+    intro: 'Across a deep gorge north of the Lakelands, Silverdale clings to the Silver Peaks. It’s the coldest place in the realm: keep it in coal through the winter.',
+    goals: [
+      { t: 'Cross the gorge into the Silver Peaks', h: 'A cable car spans the gorge.', p: () => linkInto('cable', 8), n: 1 },
+      { t: 'Deliver 40 coal to Silverdale', h: 'There’s a coal seam in the peaks.', p: () => tg('silverdale', 'coal'), n: 40 },
+      { t: 'Deliver 40 goods to Silverdale', h: 'Bread and planks have to come over the gorge.', p: () => tgo('silverdale'), n: 40 },
+      { t: 'Grow Silverdale to level 3', h: 'Keep coal, bread, planks and tools in stock.', p: () => tl('silverdale') >= 3 ? 1 : 0, n: 1 },
+    ] },
   { name: 'The Archipelago', days: 36, reg: 9,
-    intro: 'Out in the eastern sea lie the vine island of Vinerest and Kingsport, the capital. Ships are slow, planes are fast but pricey. Make the capital the grandest town on the map.',
+    intro: 'Out in the southern sea lies the vine island of Vinerest. Ships are slow, planes are fast but pricey. Make the island’s wine famous.',
     goals: [
       { t: 'Research Aviation', h: 'Open <b>Research</b> (U).', p: () => res('aviation'), n: 1 },
       { t: 'Deliver 20 goods to Vinerest', h: 'Ferry or fly goods out to the island.', p: () => tgo('vinerest'), n: 20 },
       { t: 'Make 25 wine', h: 'Research Viticulture. Vineyards grow on Vinerest’s purple slopes.', p: () => made('wine'), n: 25 },
+      { t: 'Grow Vinerest to level 3', h: 'Vinerest wants bread, cloth, bricks and furniture.', p: () => tl('vinerest') >= 3 ? 1 : 0, n: 1 },
+    ] },
+  { name: 'The Crown Coast', days: 40, reg: 10,
+    intro: 'Far to the south-east, Kingsport, the capital, waits on the Crown Coast. Make it the grandest town on the map, and bring every town in the realm up to level 3.',
+    goals: [
+      { t: 'Open a route to the Crown Coast', h: 'Ferries or planes: the coast is across the sea.', p: () => Math.max(linkInto('sea', 10), linkInto('air', 10)), n: 1 },
       { t: 'Deliver 60 goods to Kingsport', h: 'The capital wants almost everything.', p: () => tgo('kingsport'), n: 60 },
       { t: 'Grow Kingsport to level 4', h: 'Keep every good it wants in stock.', p: () => tl('kingsport') >= 4 ? 1 : 0, n: 1 },
-      { t: 'Every town at level 3', h: 'All seven towns must reach level 3.', p: () => S.bld.filter(b => b.kind === 'town' && b.lvl >= 3).length, n: 7 },
+      { t: 'Every town at level 3', h: `All ${TOWNS.length} towns must reach level 3.`, p: () => S.bld.filter(b => b.kind === 'town' && b.lvl >= 3).length, n: TOWNS.length },
     ] },
 ];
 CHAPTERS.forEach((C, ci) => C.goals.forEach(G => { G.r = 150 + 100 * (ci + 1); }));
 // free play: no chapters, just a realm to finish
 const FREE_GOALS = [
   { t: 'Every town at its top level', h: 'Each town has its own top level — Kingsport goes all the way to 5.', p: () => S.bld.filter(b => b.kind === 'town' && b.lvl >= TOWNS[b.town].wants.length).length, n: TOWNS.length },
-  { t: 'Build all seven landmarks', h: 'Open a town that reached level 3 and start its landmark.', p: () => S.bld.filter(b => b.kind === 'town' && lmDone(b)).length, n: TOWNS.length },
+  { t: `Build all ${TOWNS.length} landmarks`, h: 'Open a town that reached level 3 and start its landmark.', p: () => S.bld.filter(b => b.kind === 'town' && lmDone(b)).length, n: TOWNS.length },
   { t: 'Fulfil 25 contracts', h: 'Contracts pay well and build reputation.', p: () => S.stats.contractsDone, n: 25 },
 ];
 FREE_GOALS.forEach(G => { G.r = 2000; });

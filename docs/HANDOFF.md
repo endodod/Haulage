@@ -39,7 +39,7 @@ This file is for picking the work up in a fresh session. It records where the co
 
 Branch **`claude/project-thread-26ss8v`** (based on `claude/fixes-and-content`).
 
-**Step 1 (map engine) is done.** All playtests pass on it (`regions.js` was rewritten for the new barriers).
+**Step 1 (map engine) is done.** All playtests pass (`regions.js` was rewritten for the new barriers).
 - `MW`/`MH` are 240 × 160. The whole map is data in `MAP` (`data.js`): region shapes, ridges, cliffs, gorges, rivers and lakes, sea channels, no-bridge zones and deposits. `genWorld()` (`world.js`) just reads it.
 - Shapes and barriers are laid out in a gently **warped space** (`MAP.warp`), so straight lines in `MAP` come out wavy and every barrier still sits exactly on its border. Deposits use the same warped coordinates, so a shoal stays in its lake. Towns use plain tile coordinates.
 - A land tile belongs to the region whose noise-free shape it sits deepest in, so borders between overlapping shapes are the middle of the overlap. Put each barrier's line there.
@@ -50,6 +50,16 @@ Branch **`claude/project-thread-26ss8v`** (based on `claude/fixes-and-content`).
 - `cold: 1` in `TOWNS` replaces the Frostholm special cases (`coldTowns()`, `frostReserve(town)`). Saves are v4; an old v3 save shows "New map, new campaign" on the welcome screen and is dropped.
 - Distance fields are LRU-capped at 120. A* caps were raised.
 - Playtest helpers in `tools/playtest/lib.js`: `gat(kind, town)` places a gatherer on the nearest free deposit in the town's region, `nearT(kind, town, dx, dy)`, `nearIn(kind, x, y, region)`, `openAll()`. Tests no longer use raw map coordinates except for ports.
+
+**Step 2 (new regions, towns, chapters) is done, with placeholder goals.**
+- All ten regions are in the campaign (`REGIONS[r].ch` = region id). New towns: Fernwick (Lakelands), Stonebridge (Quarry Hills), Honeyford (Bramble Heath), Silverdale (Silver Peaks, `cold`). Each has a landmark. Their wants use existing goods for now.
+- `CHAPTERS` has ten entries. Research moved with its chapter (Harbour stuff is chapter 4, Frost 5, planes and wine 9). The research window skips chapters without research.
+- Chapters 6, 7, 8 and 10 use existing transport as placeholders: rail into the Quarry Hills, a road from there into Bramble Heath, a cable car over the gorge into the Silver Peaks, ferries or planes to the Crown Coast.
+
+**Step 3 started: river barges are in** (chapter 3, research `barges`).
+- `dock` (River Dock) is a `coastal: 2` port with `river: 1`: it must touch river or lake water (`W.river`). Link type `river`, planned by `planSea(a, b, true)`, which only sails `W.river` tiles (bridges don't block it). Capacity 24, slow, cheap upkeep. Drawn by `drawBarge()`.
+- `regions.js` checks a barge line across the lake chain and that a valley river dock can't reach the Lakelands.
+- `campaign.js` now plays all ten chapters. At this commit the bot finishes chapters 1, 3, 5 and 7 on its own; 2, 4, 6, 8, 9 and 10 need forcing (simple build orders, and the new chapters are unbalanced so far). Balance is step 5.
 
 **Known gaps for later steps:**
 - Cable cars still span any 16 tiles. Before the Silver Peaks open, the gorge must need airships: restrict cable cars to cliff crossings or make the gorge wider than 16.

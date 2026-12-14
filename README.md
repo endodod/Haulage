@@ -18,15 +18,22 @@ Then go to http://localhost:8765/. The game autosaves to `localStorage`.
 
 ## The campaign
 
-One large map, five regions, each locked until its chapter starts. Every chapter adds a new way to move goods, and roads can't cross between regions.
+One large map (240 × 160 tiles), ten regions, each locked until its chapter starts. Every region sits behind a barrier that roads can't cross.
 
-| Chapter | Region | New transport | Main goal | Days |
+| Chapter | Region | Barrier / new transport | Main goal | Days |
 |---|---|---|---|---|
 | 1 | The Valley | Trucks, bridges | Millbrook to level 3 | 30 |
 | 2 | Eastmoor (behind the ridge) | Trains (tunnel through mountains) | Iron, tools, Woolhaven level 3 | 28 |
-| 3 | Harbour Coast (across a strait) | Ferries | Glass, fish pie, warehouses | 30 |
-| 4 | Frost Uplands (above cliffs) | Cable cars | Coal through winter, cheese | 32 |
-| 5 | The Archipelago | Planes | Wine, Kingsport level 4, all towns level 3 | 36 |
+| 3 | The Lakelands (behind a chain of lakes) | River barges | Pottery, Fernwick level 3 | 30 |
+| 4 | Harbour Coast (across a strait) | Ferries | Glass, fish pie, warehouses | 30 |
+| 5 | Frost Uplands (above cliffs) | Cable cars | Coal through winter, cheese | 32 |
+| 6 | The Quarry Hills (behind a second ridge) | Trains | Tools and iron for Stonebridge | 32 |
+| 7 | Bramble Heath | Roads from the Quarry Hills | Cloth and cheese for Honeyford | 32 |
+| 8 | The Silver Peaks (across a gorge) | Cable cars | Coal for Silverdale | 34 |
+| 9 | The Archipelago | Planes | Wine, Vinerest level 3 | 36 |
+| 10 | The Crown Coast | Ferries or planes | Kingsport level 4, all towns level 3 | 40 |
+
+Chapters 6–8 and 10 still use existing transport; their own new transport (conveyor belts, refrigerated trucks, airships, pipelines) and chains are planned in [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
 **You can lose.** Reputation (start 60, max 100) drops when towns you supply run short, contracts fail, you end a day in debt, or you miss a chapter deadline (−20, plus 8 extra days). At 0 the company folds; you can retry the chapter from its checkpoint or start a new campaign.
 

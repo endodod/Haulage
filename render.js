@@ -172,6 +172,7 @@ function drawBuilding(g, b, t, ghost) {
       }
       break;
     }
+    case 'dock':
     case 'harbour': {
       const D = DIRS[b.dir];
       g.fillStyle = '#b48d68'; rr(g, x0 + 2, y0 + 2, W0 - 4, H0 - 4, 8); g.fill();
@@ -398,6 +399,7 @@ function drawPlane(g, L, t) {
   g.restore();
 }
 function drawShip(g, L, t) {
+  if (L.type === 'river') { drawBarge(g, L, t); return; }
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
   const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
@@ -416,6 +418,25 @@ function drawShip(g, L, t) {
   g.fillStyle = '#3d362f'; rr(g, -13.5, -2, 4, 4, 2); g.fill();
   g.restore();
   if (v.state === 'go' && Math.random() < .08) addFX({ type: 'smoke', x: x - Math.cos(ang) * 12, y: y - Math.sin(ang) * 12 - 4, vx: 2, vy: -7, r: 2.4, life: 1.6 });
+}
+// a long, flat barge with a little wheelhouse at the stern
+function drawBarge(g, L, t) {
+  const v = L.veh, p = L.poly;
+  const [x, y, a] = polyAt(p, v.s);
+  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 1.6 + L.id) * .03;
+  if (v.state === 'go') for (let k = 1; k <= 2; k++) {
+    const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 10);
+    g.fillStyle = `rgba(255,255,255,${.3 - k * .1})`; g.beginPath(); g.ellipse(wx, wy, 5 + k * 2, 3 + k, ang, 0, 7); g.fill();
+  }
+  g.save(); g.translate(x, y); g.rotate(ang + bob);
+  g.fillStyle = 'rgba(30,60,80,.2)'; g.beginPath(); g.ellipse(2, 3, 19, 7, 0, 0, 7); g.fill();
+  g.fillStyle = '#6b4b3a'; rr(g, -17, -6, 34, 12, 5); g.fill();
+  g.fillStyle = '#8f6a4e'; rr(g, -15, -4.5, 30, 9, 4); g.fill();
+  const list = []; for (const gname in v.cargo) for (let k = 0; k < Math.ceil(v.cargo[gname] / 3); k++) list.push(GOODS[gname].c);
+  for (let k = 0; k < Math.min(10, list.length); k++) { g.fillStyle = list[k]; rr(g, -7 + (k >> 1) * 4.2, -4 + (k & 1) * 4.2, 3.8, 3.8, 1); g.fill(); }
+  g.fillStyle = '#5f9a6a'; rr(g, -15, -3.5, 7, 7, 2); g.fill(); g.fillStyle = '#e9f2df'; rr(g, -10, -2, 1.5, 4, .7); g.fill();
+  g.restore();
 }
 function drawCable(g, L, t) {
   const p = L.poly, ax = p.X[0], ay = p.Y[0], bx = p.X[p.X.length - 1], by = p.Y[p.Y.length - 1];
@@ -447,7 +468,7 @@ function drawCable(g, L, t) {
 }
 function drawSeaRoutes(g, t) {
   for (const L of S.links) {
-    if (L.type !== 'sea') continue;
+    if (L.type !== 'sea' && L.type !== 'river') continue;
     if (!L.sp) { L.sp = new Path2D(); L.poly.X.forEach((x, i) => i ? L.sp.lineTo(x, L.poly.Y[i]) : L.sp.moveTo(x, L.poly.Y[i])); }
     g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 3; g.setLineDash([3, 9]); g.lineCap = 'round'; g.lineDashOffset = -t * 6; g.stroke(L.sp); g.setLineDash([]); g.lineDashOffset = 0;
   }
@@ -856,7 +877,7 @@ function drawGhosts(g, t) {
     const lp = UIS.linkPlan;
     if (lp && lp.poly) {
       if (lt === 'rail') { if (!lp.rp) lp.rp = railPath(lp.poly); strokeRail(g, lp.rp.p, .6); for (const [x, y, a] of lp.rp.portals) drawPortal(g, x, y, a); }
-      else if (lt === 'sea') { g.strokeStyle = lp.ok ? 'rgba(255,255,255,.9)' : 'rgba(230,90,80,.9)'; g.lineWidth = 3; g.setLineDash([4, 8]); g.lineCap = 'round'; g.beginPath(); lp.poly.X.forEach((x, i) => i ? g.lineTo(x, lp.poly.Y[i]) : g.moveTo(x, lp.poly.Y[i])); g.stroke(); g.setLineDash([]); }
+      else if (lt === 'sea' || lt === 'river') { g.strokeStyle = lp.ok ? 'rgba(255,255,255,.9)' : 'rgba(230,90,80,.9)'; g.lineWidth = 3; g.setLineDash([4, 8]); g.lineCap = 'round'; g.beginPath(); lp.poly.X.forEach((x, i) => i ? g.lineTo(x, lp.poly.Y[i]) : g.moveTo(x, lp.poly.Y[i])); g.stroke(); g.setLineDash([]); }
       else { g.strokeStyle = lp.ok ? 'rgba(255,255,255,.9)' : 'rgba(230,90,80,.9)'; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(lp.poly.X[0], lp.poly.Y[0]); g.lineTo(lp.poly.X[1], lp.poly.Y[1]); g.stroke(); g.setLineDash([]); }
     }
     if (lt === 'cable' && a) { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.setLineDash([4, 6]); g.beginPath(); g.arc((a.x + a.w / 2) * TS, (a.y + a.h / 2) * TS, 16 * TS, 0, 7); g.stroke(); g.setLineDash([]); }
@@ -887,7 +908,7 @@ function render(t, rdt) {
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
   drawSeaRoutes(ctx, t);
-  for (const L of S.links) if (L.type === 'sea') drawShip(ctx, L, t);
+  for (const L of S.links) if (L.type === 'sea' || L.type === 'river') drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
