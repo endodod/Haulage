@@ -311,7 +311,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45A. Terrain and water**
 
-- 45.A1 `[ ]` **Animated water.** Water is baked into the terrain chunks, so it never moves. Draw a cheap moving layer on top of visible water: drifting light glints and a slow shimmer, clipped to a water mask. Where: new `drawWater(g,t)` in `render.js`, called after `TERRAIN.draw`; water mask via `landMask` in `world.js`. Size M.
+- 45.A1 `[x]` **Animated water.** Water is baked into the terrain chunks, so it never moves. Draw a cheap moving layer on top of visible water: drifting light glints and a slow shimmer, clipped to a water mask. Where: new `drawWater(g,t)` in `render.js`, called after `TERRAIN.draw`; water mask via `landMask` in `world.js`. Size M. _Done: `drawWaterGlints` in `render.js`, sparkles on open water above zoom 0.3._
 - 45.A2 `[ ]` **Shore foam that breathes.** A thin white line along coasts that pulses in and out. Precompute the coast tile edges once. Where: `world.js` (coast edge list), `render.js` draw pass. Size M.
 - 45.A3 `[ ]` **Seasonal ground tint.** Only winter changes the land today. Add a warm golden autumn tint and a fresh spring green, faded in like the snow mask. Where: `drawOverlays` + `winterAmt`-style `seasonAmt()` in `render.js`. Size S.
 - 45.A4 `[ ]` **Ambient occlusion under buildings.** A soft dark blur around each building footprint so they sit in the ground instead of floating. Where: `drawBuilding` start, or a shadow pass before buildings in `render()`. Size S.
@@ -321,7 +321,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45B. Buildings and towns**
 
-- 45.B1 `[ ]` **Working animations.** Windmill sails turning, sawmill blade spinning, mine cart moving, smoke only when working (smoke already exists for some). Where: `drawBuilding` in `render.js` (it gets `t` already). Size M.
+- 45.B1 `[x]` **Working animations.** Windmill sails turning, sawmill blade spinning, mine cart moving, smoke only when working (smoke already exists for some). Where: `drawBuilding` in `render.js` (it gets `t` already). Size M. _Done: tractor on farms, axe at lumber camps, digger at clay pits, pick at quarries, rake at salt works, picker in vineyards, swinging fish, flickering kiln/smelter/glassworks fire, oven glow, toolsmith hammer with sparks, weaver loom, potter's wheel (sawmill blade, mine cart, paper mill wheel already moved)._
 - 45.B2 `[ ]` **Visible stockpiles.** Crates/sacks piling up beside a building as its output store fills, coloured by good. Shows at a glance where goods are stuck. Where: `drawBuilding`, reading `b.out`. Size S.
 - 45.B3 `[ ]` **Upgrade level visible.** Each building level adds something (extra chimney, flag, bigger roof, fence). Where: `drawBuilding` per kind, uses `b.lvl`. Size M.
 - 45.B4 `[ ]` **Town house variety.** Houses are one shape. Add 3–4 shapes (L-shape, two-storey, cottage with garden, shop with awning), picked from the plot seed; level 3+ towns get taller houses. Where: `drawHouse` in `render.js`. Size M.
@@ -341,7 +341,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 **45D. Lighting, weather and atmosphere**
 
 - 45.D1 `[ ]` **Day/night tint and warm window lights.** The render side of FEATURES #33: multiply-blended colour over the world, lit windows and street lamps in towns. Where: end of world pass in `render()`; `win()` gets a lit colour. Size M.
-- 45.D2 `[ ]` **Drifting cloud shadows.** Large soft blobs sliding slowly across the map. Very cheap, big mood gain. Where: screen-space pass in `render()`. Size S.
+- 45.D2 `[x]` **Drifting cloud shadows.** Large soft blobs sliding slowly across the map. Very cheap, big mood gain. Where: screen-space pass in `render()`. Size S. _Done: `drawCloudShadows` in `render.js`, 22 soft shadows drifting east._
 - 45.D3 `[ ]` **Fog in the uplands / morning mist** over water and valleys, light alpha noise. Where: screen-space pass, uses region at camera. Size S.
 - 45.D4 `[ ]` **Better storm.** Lightning flash every few seconds, wind-bent rain, darker sea. Where: `drawStorm`. Size S.
 - 45.D5 `[ ]` **Autumn leaves and spring petals** falling, like the snowfall. Where: new `drawLeaves` beside `drawSnowfall`. Size S.
@@ -374,10 +374,10 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45H. Performance (keeps the new effects smooth)**
 
-- 45.H0 `[ ]` **Fix lag on zoom in and out.** Do this first in 45: zooming stutters. Profile it (45.H3 helps), then check the likely causes: `TERRAIN.draw` swapping between mini and full chunks and painting new chunks inside the frame (12 ms budget), the full-map `lockMask` / `snowMask` drawn scaled every frame in `drawOverlays`, `roadCache.path` stroked for the whole map instead of the visible part, and thousands of trees near the 0.26 zoom cutoff. Done when a zoom from fully out to fully in stays smooth on the big map. Where: `render()`, `drawOverlays`, `drawRoads` in `render.js`; `makeTerrain().draw` in `world.js`. Size M.
-- 45.H1 `[ ]` **Cache static layers.** Trees and houses are redrawn every frame; bake them per chunk like the terrain and only redraw on change. Where: `render.js` + chunk cache like `makeTerrain`. Size L.
-- 45.H2 `[ ]` **Skip invisible links.** Ships, trains, cables are drawn even when off-screen; cull with the existing `vis()` check. Where: `render()`. Size S.
-- 45.H3 `[ ]` **FPS / draw-time readout** behind a debug key, to measure the above. Where: `main.js` loop. Size S.
+- 45.H0 `[x]` **Fix lag on zoom in and out.** Do this first in 45: zooming stutters. Profile it (45.H3 helps), then check the likely causes: `TERRAIN.draw` swapping between mini and full chunks and painting new chunks inside the frame (12 ms budget), the full-map `lockMask` / `snowMask` drawn scaled every frame in `drawOverlays`, `roadCache.path` stroked for the whole map instead of the visible part, and thousands of trees near the 0.26 zoom cutoff. Done when a zoom from fully out to fully in stays smooth on the big map. Where: `render()`, `drawOverlays`, `drawRoads` in `render.js`; `makeTerrain().draw` in `world.js`. Size M. _Done: terrain is painted at 3 resolutions (5/10/20 px per tile) and zoomed-out views use the small ones; below zoom 0.6 each chunk is drawn from one composite image with its trees, region lock and survey fog baked in; masks only draw their visible part; terrain paints less per frame while zooming. Test browser: 36–52 ms → 6–12 ms per frame at every zoom._
+- 45.H1 `[x]` **Cache static layers.** Trees and houses are redrawn every frame; bake them per chunk like the terrain and only redraw on change. Where: `render.js` + chunk cache like `makeTerrain`. Size L. _Done for trees, lock and fog (see H0); houses are still drawn live, they were cheap in profiling._
+- 45.H2 `[x]` **Skip invisible links.** Ships, trains, cables are drawn even when off-screen; cull with the existing `vis()` check. Where: `render()`. Size S. _Done: links whose route is off-screen and off-screen trucks are skipped._
+- 45.H3 `[x]` **FPS / draw-time readout** behind a debug key, to measure the above. Where: `main.js` loop. Size S. _Done: F3 shows fps, render ms, zoom and composite count (bottom right)._
 
 
 ---

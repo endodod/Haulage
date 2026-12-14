@@ -160,15 +160,18 @@ function drawSurvey(g, b, t, x0, y0) {
 }
 // haze over open land that hasn't been surveyed (deposits under it can't be built on)
 let fogMask = null, fogV = -1;
-function drawFog(g) {
-  if (!S.seen) return;
+function updateFogMask() {
+  if (!S.seen) { fogMask = null; fogV = -1; return; }
   const v = seenV * 1000 + S.chapter + (isFree() ? 500 : 0);
   if (fogV !== v) {
     fogV = v;
     fogMask = landMask(i => W.reg[i] && regionOpen(W.reg[i]) && !S.seen[i] && W.town[i] < 0 ? [226, 219, 200, W.ter[i] === WATER ? 120 : 205] : [0, 0, 0, 0]);
   }
-  g.imageSmoothingEnabled = true;
-  g.drawImage(fogMask, 0, 0, MW * TS, MH * TS);
+}
+function drawFog(g) {
+  if (!S.seen || compOn) return; // zoomed out, it is part of the terrain composites
+  updateFogMask();
+  drawMask(g, fogMask);
 }
 
 // ---------------- day and night (point 33) ----------------
