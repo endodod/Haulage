@@ -973,6 +973,7 @@ function render(t, rdt) {
     if (tr.state === 'home') continue;
     const dep = BY.get(tr.depot);
     drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha);
+    if (tr.broke > S.t && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
   }
   for (const L of S.links) if (L.type === 'rail') drawTrain(ctx, L, t);
   drawFX(ctx);

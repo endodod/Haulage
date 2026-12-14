@@ -189,8 +189,11 @@ function renderInspector(force) {
         else if (j && src) s = `Picking up ${GOODS[j.g].name} at ${nm(src)}`;
         else s = 'Driving home';
       }
+      if (t.broke > S.t) s = '🔧 Broken down · ' + s;
       return `<div class="tl"><span class="sw" style="background:${b.color}"></span>${s}</div>`;
     }).join('') + `</div></div>`;
+    { const age = trs.length ? Math.max(...trs.map(vehAge)) : 0, c = renewTruckCost(b);
+      h += `<div class="sec"><h4>Fleet age · ${Math.floor(age)} days</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'Old trucks break down now and then, more often as they age.' : `Trucks start breaking down after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renew" ${S.money < c ? 'disabled' : ''}>Renew all trucks · ${fmt(c)}</button></div>`; }
     if (b.net < 0) h += `<p class="muted">Connect the entrance to a road.</p>`;
     else {
       const seen = new Set();
@@ -223,6 +226,7 @@ function renderInspector(force) {
       const v = L.veh, at = BY.get(v.end ? L.b : L.a), to = BY.get(v.end ? L.a : L.b), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
       const where = v.state === 'go' ? `on the way to ${to === b ? 'this ' + LINK_END[lt] : nearTown(to)}` : `loading at ${at === b ? 'this ' + LINK_END[lt] : nearTown(at)}`;
       h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
+      if (RENEW_LINK[L.type]) { const age = vehAge(v); h += `<div class="sec"><h4>${LINK_VEH[lt]} age · ${Math.floor(age)} days${v.broke > S.t ? ' · 🔧 broken down' : ''}</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'It breaks down now and then, more often as it ages.' : `Breakdowns start after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renewveh" ${S.money < RENEW_LINK[L.type] ? 'disabled' : ''}>Renew ${LINK_VEH[lt].toLowerCase()} · ${fmt(RENEW_LINK[L.type])}</button></div>`; }
       h += `<div class="sec"><h4>The other side needs</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
       if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
@@ -299,6 +303,8 @@ function initInspector() {
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
     else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
+    else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
+    else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
     else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
     renderInspector(true);
