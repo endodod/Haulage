@@ -1472,6 +1472,13 @@ function drawGhosts(g, t) {
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2.5; g.setLineDash([6, 5]); rr(g, b.x * TS + 1, b.y * TS + 1, b.w * TS - 2, b.h * TS - 2, 10); g.stroke(); g.setLineDash([]);
     }
   }
+  // a depot's service area (point 50): its chosen buildings get a dashed outline in the depot colour
+  { const d = BY.get(UIS.mode === 'assign' ? UIS.assignDep : UIS.sel);
+    if (d && d.kind === 'depot' && (d.only || UIS.mode === 'assign')) {
+      g.save(); g.strokeStyle = d.color || '#5b8fd1'; g.lineWidth = 3; g.setLineDash([8, 6]); g.lineDashOffset = -t * 20;
+      for (const id of d.only || []) { const b = BY.get(id); if (!b) continue; const [x, y, w, h] = b.kind === 'town' ? [b.x - 1, b.y - 1, 4, 4] : [b.x, b.y, b.w, b.h]; rr(g, x * TS - 3, y * TS - 3, w * TS + 6, h * TS + 6, 12); g.stroke(); }
+      g.restore();
+    } }
   // selection outline (soft, rounded)
   const sb = UIS.sel && BY.get(UIS.sel);
   if (sb) { // soft pulsing glow (45.E5)

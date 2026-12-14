@@ -380,6 +380,39 @@ const fs = require('fs');
   await pg.evaluate(() => closeModal && closeModal());
   check('research tree: chapter columns, icons, lines between researches, unlock pop', rt.cols >= 9 && rt.cards === await pg.evaluate(() => RESEARCH.length) && rt.lines >= 3 && rt.icons > 20 && rt.ready > 0 && rj.done && rj.just && !errs.length, { ...rt, rid, ...rj });
 
+  // ---- 50. depot service areas, transfer hubs, fleet panel
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, nearIn, gat, road, run, T } = H, S = G.S;
+    const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = '';
+    S.chapter = 2; S.research = { rail: 1 };
+    const mb = T('millbrook'), wh = T('woolhaven');
+    const dep = nearT('depot', 'millbrook', 2, 4), f1 = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3), lum = gat('lumber', 'millbrook');
+    for (const b of [dep, f1, bak, lum]) road(b, mb);
+    // service area: only the farm and the bakery
+    toggleServe(dep, f1); toggleServe(dep, bak);
+    const seen = new Set(); for (let i = 0; i < 160; i++) { run(.5); for (const tr of S.trucks) if (tr.depot === dep.id && tr.job) seen.add(tr.job.src + '>' + tr.job.dst); }
+    const ok = new Set([f1.id, bak.id]), onlyOk = [...seen].every(p => { const [a, b] = p.split('>').map(Number); return ok.has(a) || ok.has(b); }) && [...seen].some(p => p.startsWith(f1.id + '>'));
+    const logsMoved = (S.stats.made.logs || 0) > 0 && lum.out >= 1;
+    // a transfer hub on a road network with a line that asks for bread
+    const A = nearIn('station', 120, 60, 1), B = nearIn('station', 140, 60, 2);
+    road(A, mb); road(B, wh); road(nearT('depot', 'woolhaven', -6, 4), wh);
+    const L = G.buildLink('rail', A, B, G.planLink('rail', A, B)); A.fuel = B.fuel = 999;
+    const w = nearT('warehouse', 'millbrook', -5, 6); road(w, mb); G.ensureNets(); G.linkDemand();
+    const before = needs(w).filter(k => k.g !== '*').length;
+    w.hub = 1; const hubN = needs(w).filter(k => k.g !== '*' && A.req[k.g]).map(k => k.g);
+    G.saveGame(); G.loadGame();
+    const d2 = G.S.bld.find(b => b.kind === 'depot' && b.x === dep.x && b.y === dep.y), w2 = G.S.bld.find(b => b.kind === 'warehouse');
+    run(30);
+    const rows = fleetRows();
+    return { onlyOk, seen: seen.size, logsMoved, req: Object.keys(A.req), before, hubN, savedOnly: d2.only && d2.only.length, savedHub: w2.hub, rows: rows.map(x => [x.n, x.st, Math.round(x.u * 100)]) };
+  });
+  await pg.keyboard.press('f'); await pg.waitForTimeout(300);
+  const fl = await pg.evaluate(() => ({ kind: document.getElementById('modal').dataset.kind, trs: document.querySelectorAll('#modal table.fleet tr').length }));
+  await pg.screenshot({ path: 'v_fleet.png' });
+  await pg.keyboard.press('Escape');
+  check('depot service area, transfer hub stocks what lines ask for, fleet panel', r.onlyOk && r.seen >= 2 && (r.req.length === 0 || r.hubN.length > 0) && r.savedOnly === 2 && r.savedHub === 1 && r.rows.length >= 2 && fl.kind === 'fleet' && fl.trs >= 3 && !errs.length, { ...r, fl });
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

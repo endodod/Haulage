@@ -150,7 +150,8 @@ function setMode(m, kind, keepCat) {
   if (m !== 'belt') { UIS.beltFrom = null; UIS.beltPlan = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
-  if (m !== 'select' && m !== 'link' && m !== 'belt') select(null);
+  if (m !== 'assign') UIS.assignDep = null;
+  if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
@@ -160,6 +161,7 @@ function updateHint() {
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${S.research.highways ? `<span><kbd>Shift</kbd>-drag: highway · +${fmt(HW_TILE)}/tile</span>` : ''}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
+  else if (m === 'assign') s = `<b>Service area</b><span>Click buildings to add or take them off this depot's list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -229,10 +231,12 @@ function renderInspector(force) {
       const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
       if (S.research.reefer || b.reefer) h += `<div class="sec"><h4>Refrigerated trucks</h4>${b.reefer ? '<p class="muted">❄ Fitted. Fish and milk never spoil on these trucks.</p>' : `<p class="muted" style="margin:0 0 6px">Ordinary trucks can lose fish and milk on the road.</p><button class="btn" data-act="reefer" ${S.money < REEFER_COST ? 'disabled' : ''}>Refit with cold trucks · ${fmt(REEFER_COST)}</button>`}</div>`;
       if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
+      { const on = (b.only || []).filter(id => BY.get(id)); h += `<div class="sec"><h4>Service area</h4><p class="muted" style="margin:0 0 6px">${on.length ? `These trucks only take jobs to or from <b>${on.length}</b> chosen building${on.length > 1 ? 's' : ''} (outlined in the depot colour).` : 'These trucks serve every building on their roads. Pick buildings to make them work for those only.'}</p><div class="row" style="gap:6px"><button class="btn" data-act="assign">${UIS.mode === 'assign' ? 'Done choosing' : on.length ? 'Change buildings' : 'Choose buildings'}</button>${on.length ? '<button class="btn ghost" data-act="unassign">Serve all</button>' : ''}</div></div>`; }
       if (gl.length) h += `<div class="sec"><h4>Express good</h4><p class="muted" style="margin:0 0 6px">${b.express ? `⚡ These trucks take ${GOODS[b.express].name.toLowerCase()} jobs before anything else.` : 'Pick one good these trucks always haul first.'}</p><div class="gfilter xp">${gl.filter(g => !(b.skip && b.skip[g])).map(g => `<button data-act="express" data-g="${g}" class="${b.express === g ? 'sel' : ''}">${b.express === g ? '⚡' : ''}${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
     }
   } else if (b.kind === 'warehouse') {
     const keys = Object.keys(GOODS).filter(g => b.store[g] >= 1 || b.mode[g] != null || S.stats.made[g] > 0);
+    { const L = netBuildings(b.net).filter(p => isPort(p.kind) && p.link); h += `<div class="sec"><h4>Transfer hub</h4><p class="muted" style="margin:0 0 6px">${b.hub ? `🔀 Stocks up on what the ${L.length} line${L.length === 1 ? '' : 's'} leaving these roads ask for, and hands it to the stations first.` : L.length ? 'Make this a hub: it keeps the goods your outgoing lines need ready, so they leave full.' : 'Hubs help once a station, dock or harbour with a line is on these roads.'}</p><button class="btn ${b.hub ? 'ghost' : ''}" data-act="hub">${b.hub ? 'Stop being a hub' : 'Make this a transfer hub'}</button></div>`; }
     h += `<div class="sec"><h4>Stored · ${Math.floor(sum(b.store))} / ${whCap(b)}</h4>`;
     if (!keys.length) h += '<p class="muted">Empty. Trucks bring surplus goods here when producers fill up.</p>';
     else h += `<p class="muted" style="margin:0 0 6px">Per good: <b>Off</b> ignore · <b>Surplus</b> take overflow · <b>Stock</b> keep ${15 * b.lvl} on hand.</p>` + keys.map(g => {
@@ -361,6 +365,9 @@ function initInspector() {
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
     else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'assign') { if (UIS.mode === 'assign') { setMode('select'); select(b.id); } else { setMode('assign'); UIS.assignDep = b.id; select(b.id); } HOOK.sound('click'); }
+    else if (act === 'unassign') { b.only = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
+    else if (act === 'hub') { b.hub = b.hub ? 0 : 1; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
@@ -546,7 +553,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -774,7 +781,8 @@ function initInput() {
     const dg = drag; drag = null;
     cv.style.cursor = UIS.mode === 'select' ? 'default' : 'crosshair';
     if (dg.btn === 2 && !dg.moved) { // right click: cancel
-      if (UIS.mode !== 'select') setMode('select'); else select(null);
+      if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
+      else if (UIS.mode !== 'select') setMode('select'); else select(null);
       return;
     }
     if (dg.btn !== 0) return;
@@ -813,6 +821,7 @@ function initInput() {
       else if (!$('modal').classList.contains('hidden')) closeModal();
       else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
       else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
+      else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
       else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
       else if (UIS.mode !== 'select') setMode('select');
       else if (openCat) { openCat = null; refreshDock(); }
@@ -831,6 +840,7 @@ function initInput() {
     else if (k === 't') openStats();
     else if (k === 'o') toggleSupply();
     else if (k === 'm') toggleMapView();
+    else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
     else if (k === 'h') openWelcome();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
@@ -875,6 +885,12 @@ function clickTile(tx, ty) {
     return;
   }
   if (m === 'doze' && inb(tx, ty) && S.occ[idx(tx, ty)] === BELT_OCC) { const r = removeBelt(beltAt(idx(tx, ty)), true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); return; }
+  if (m === 'assign') {
+    const d = BY.get(UIS.assignDep), b = bAt(tx, ty) || (inb(tx, ty) && S.occ[idx(tx, ty)] === -1 ? S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town) : null);
+    if (!d) return setMode('select');
+    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b); HOOK.sound('click'); select(d.id); renderInspector(true); }
+    return;
+  }
   if (m === 'belt') {
     const a = BY.get(UIS.beltFrom), b = bAt(tx, ty);
     if (!a) return setMode('select');
@@ -962,7 +978,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish(); initLogistics();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
@@ -990,6 +1006,7 @@ function initUI() {
     else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }
     else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
     else if (id === 'mStats') { $('menu').classList.add('hidden'); openStats(); }
+    else if (id === 'mFleet') { $('menu').classList.add('hidden'); openFleet(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); });

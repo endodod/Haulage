@@ -281,6 +281,17 @@ body.contrast .toast{border:2px solid #000}
 .rc.just{animation:rjust .7s ease-out}
 body.dark .rc.done{background:#2f3d31}
 body.dark .rc p{color:#c9bcab}
+
+/* point 50: fleet panel */
+table.fleet{width:100%;border-collapse:collapse;font-size:13.5px;font-weight:700}
+table.fleet th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:4px 6px}
+table.fleet td{padding:7px 6px;border-top:1px solid var(--line);vertical-align:middle}
+table.fleet .btn{height:30px;font-size:12px;padding:0 10px;width:auto}
+table.fleet small{color:var(--muted);font-weight:800}
+.fsw{display:inline-block;width:14px;height:14px;border-radius:4px}
+.fst{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:900}
+.fst.over{background:#fde3dd;color:#b2483c}.fst.idle{background:var(--panel2);color:var(--muted)}.fst.ok{background:#e4f2e6;color:var(--good)}
+body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{background:#2f3d31}
 </style>
 </head>
 <body>
@@ -317,6 +328,7 @@ body.dark .rc p{color:#c9bcab}
   <button id="mSave">Save now</button>
   <button id="mLedger">Ledger <kbd>L</kbd></button>
   <button id="mStats">Statistics <kbd>T</kbd></button>
+  <button id="mFleet">Fleet <kbd>F</kbd></button>
   <button id="mRetry">Restart chapter</button>
   <button id="mToFree" class="hidden">Continue in free play</button>
   <button id="mNew">New campaign</button>
@@ -344,6 +356,7 @@ body.dark .rc p{color:#c9bcab}
 <script src="econ.js"></script>
 <script src="chains.js"></script>
 <script src="network.js"></script>
+<script src="logistics.js"></script>
 <script src="endless.js"></script>
 <script src="render.js"></script>
 <script src="ui.js"></script>
