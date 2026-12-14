@@ -163,7 +163,7 @@ Also balance everything the new features added, in a full campaign:
 - **The game gets harder over time (user, 2026-12-14).** Each chapter should ask for more logistics (more towns at once, longer and mixed routes, transfers between transport types), more chains that combine several resources (3-input goods, goods made from other made goods), and more care with money (upkeep, loans, prices that move). Early chapters stay simple. If the current content can't carry that ramp, add the content needed (see 48-50).
 - Done when: the bot finishes all 10 chapters on time using the new chains, and the table shows no chapter that is too easy or too hard.
 
-## 13. Docs, tests and screenshots `[ ]`
+## 13. Docs, tests and screenshots `[~]` docs and tests done on `claude/project-thread-esbt24`; **screenshots still open, to do after point 12 (balance)**. README covers every system (new Transport and network section, chapter table with the new transport and goals, loans, upkeep, code layout and all playtests). In-game: a folded "Systems guide" on the How to play screen (`H`, `GUIDE` in `ui.js`). `regions.js` now also checks planes to the Archipelago and Crown Coast and the Crown Coast ferry. Each new transport already has its playtest in `transport.js`; `late-goals.js` is new.
 
 Update the README, add one playtest per new transport, update `regions.js` for all barriers, and refresh `docs/screenshots/`. Depends on: everything above.
 
