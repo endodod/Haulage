@@ -166,7 +166,7 @@ const KINDS = {
 };
 const isPort = k => !!(KINDS[k] && KINDS[k].link);
 const REEFER_COST = 400; // refitting a depot with refrigerated trucks
-const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7], wcap: [30, 60, 100], vcap: [1, 1.5, 2] };
+const LV = { speed: [1, 1.5, 2], cap: [10, 15, 20], trucks: [3, 5, 7], wcap: [30, 60, 100], vcap: [1, 1.5, 2] };
 const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';

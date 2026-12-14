@@ -133,6 +133,8 @@ Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing g
 
 ## 12. Balance pass with the 10-chapter bot `[ ]`
 
+_In progress (2026-12-14, branch `claude/project-thread-kiii4e`, not on main): `tools/playtest/bot.js` auto-builds missing chains, adds depots, researches and counts money grants; `campaign.js` prints a per-chapter table (days, goals, grant, rep, where rep was lost). Found: workshops held one truckload and sat idle; trial fix `inCap` 12+6/lvl and `LV.cap` [10,15,20]. Last run: ch 1-5, 7, 8, 10 on time; ch 6 misses tools to Stonebridge, ch 9 misses Vinerest level 3; big money grants from ch 6 on. Next: run the full suite with the new caps, cut grants, then merge._
+
 Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, ending money and reputation per chapter in a table; tune until each chapter is beatable. Depends on: 11.
 
 Also balance everything the new features added, in a full campaign:
