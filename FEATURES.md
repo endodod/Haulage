@@ -119,7 +119,7 @@ One agent per chain is fine; they share `data.js`, so merge one at a time. See `
 - ~~10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.~~ `[x]` Research *Post Office* (ch. 7). Towns of level 2+ write mail; every open town takes mail from the others (also across lines); $10 a letter.
 - ~~10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.~~ `[x]` From chapter 10 (and in free play) towns of level 3+ make waste; a town at 30 waste costs 1 reputation a day. Recycling Plant (3 waste → bricks), research *Recycling* (ch. 10).
 
-## 11. Difficulty scaling `[ ]`
+## ~~11. Difficulty scaling~~ `[x]` done on `claude/project-thread-kiii4e` (workstream B). Each chapter in `CHAPTERS` gets `diff` from `defaultDiff(ch, days)` in `sim.js` unless it sets its own values: town use +6%/chapter, upkeep +5%, events +6% more often, shortage penalty cap 3 → 5, winter coal +4%, early star needs days/6 to spare (5 → 7), count goals of 10+ grow +3%/chapter (rounded to 5, title follows, so Kingsport in ch. 10 wants 75). Free play uses chapter 5 values. The chapter screen says how much harder it is. Not done: longer winters (seasons are global). Test in `tools/playtest/extras.js`. Numbers to tune in point 12.
 
 Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing goals (about 20 × 1.35^(chapter − 1)), higher town consumption and upkeep, harsher events, longer winters, scaled star margins. Details in `docs/HANDOFF.md`, section 4. Depends on: 3–10.
 
@@ -259,19 +259,19 @@ A soft night tint each day (render only), lights in towns. At night trucks drive
 
 Bramble & Sons (free play rival, `S.rival`) builds visible depots near towns and takes a share of a town's demand. Out-deliver them for a week to push them out.
 
-## 35. Challenge scenarios `[ ]`
+## ~~35. Challenge scenarios~~ `[x]` `CHALLENGES` in `extras.js`, buttons on the welcome screen: Endless Winter (`S.winter`), Short Roads (150 road tiles, `S.roadCap`; "no roads at all" would leave trucks nothing to drive on), Feed the Capital, $500 Start. A challenge is a campaign game with `S.chal`; `chapDef()` gives its goals; out of time = game over.
 
 Short one-off games on the same map from the welcome screen: "Winter only", "No roads (rail and barges only)", "Feed Kingsport in 30 days", "$500 start". Data-driven list like `CHAPTERS`.
 
-## 36. Achievements `[ ]`
+## ~~36. Achievements~~ `[x]` 17 achievements in `extras.js`, kept in `localStorage` (`little-haulage-achievements`), toast on unlock, list on the welcome screen.
 
 About 15 achievements (no spoilage in a chapter, every landmark, 100 trucks, …) stored outside the save (`localStorage`), shown on the welcome screen. Most counters already exist in `S.stats`.
 
-## 37. Mayor letters `[ ]`
+## ~~37. Mayor letters~~ `[x]` `MAYORS` in `data.js`: a letter in each chapter intro (and on the welcome screen), and a thank-you toast for each finished landmark.
 
 A short note from a town's mayor at each chapter start and when a landmark is built. Text in `data.js`, shown in the chapter intro.
 
-## 38. Second landmarks `[ ]`
+## ~~38. Second landmarks~~ `[x]` `LANDMARKS2` in `data.js`, one per town at level 4 (Kingsport 5), built from stonework, rope, tar, clocks, books, jewellery and other new goods. +10% prices and +15 reputation; drawn as a tower beside the first landmark. Stored as `b.lm.stage = 2`.
 
 A second, bigger landmark per town at level 4 using the new goods (rope, clocks, books). Depends on: 25.
 
@@ -295,7 +295,7 @@ Selecting a truck, train or line highlights its path on the map.
 
 A panel (and a badge) listing idle trucks, full warehouses, starved workshops, stations waiting for goods, depleted mines. Click to jump there.
 
-## 43. Timelapse `[ ]`
+## ~~43. Timelapse~~ `[x]` A 192 × 128 minimap frame each day (last 60 per chapter); the chapter-end screen has a Replay button. Frames are kept in memory only, so a reload loses them.
 
 Store a small minimap snapshot each day; at chapter end, offer to replay the chapter.
 
@@ -325,16 +325,16 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 - 45.B1 `[x]` **Working animations.** Windmill sails turning, sawmill blade spinning, mine cart moving, smoke only when working (smoke already exists for some). Where: `drawBuilding` in `render.js` (it gets `t` already). Size M. _Done: tractor on farms, axe at lumber camps, digger at clay pits, pick at quarries, rake at salt works, picker in vineyards, swinging fish, flickering kiln/smelter/glassworks fire, oven glow, toolsmith hammer with sparks, weaver loom, potter's wheel (sawmill blade, mine cart, paper mill wheel already moved)._
 - 45.B2 `[x]` **Visible stockpiles.** Crates/sacks piling up beside a building as its output store fills, coloured by good. Shows at a glance where goods are stuck. Where: `drawBuilding`, reading `b.out`. Size S. _Done: a store's crates by the entrance now stack a second layer (up to 18) as it fills._
-- 45.B3 `[ ]` **Upgrade level visible.** Each building level adds something (extra chimney, flag, bigger roof, fence). Where: `drawBuilding` per kind, uses `b.lvl`. Size M.
-- 45.B4 `[ ]` **Town house variety.** Houses are one shape. Add 3–4 shapes (L-shape, two-storey, cottage with garden, shop with awning), picked from the plot seed; level 3+ towns get taller houses. Where: `drawHouse` in `render.js`. Size M.
-- 45.B5 `[ ]` **Town growth pop-in.** New houses scale up with a little bounce and a dust puff instead of appearing. Where: `drawHouse` + spawn time on the plot (`sim.js` sets it). Size S.
-- 45.B6 `[ ]` **Idle/stalled look.** Buildings that are out of input slightly desaturate; the badge already says why, this makes it visible when zoomed out. Where: `drawBuilding` with `buildingStatus(b)`. Size S.
-- 45.B7 `[ ]` **Construction scaffolding.** New buildings and landmarks under construction show scaffolding that fills in with progress. Where: `drawBuilding`, `drawLandmark`. Size M.
+- ~~45.B3 **Upgrade level visible.** Each building level adds something (extra chimney, flag, bigger roof, fence). Where: `drawBuilding` per kind, uses `b.lvl`. Size M.~~ `[x]` Done: level 2 adds a fence and a flower bed to the lot, level 3 a white fence and an orange company flag (`drawLevelExtras`). Pips stay.
+- ~~45.B4 **Town house variety.** Houses are one shape. Add 3–4 shapes (L-shape, two-storey, cottage with garden, shop with awning), picked from the plot seed; level 3+ towns get taller houses. Where: `drawHouse` in `render.js`. Size M.~~ `[x]` Done: five house shapes (plain, L-shape, cottage with garden, shop with awning, two-storey) from the plot seed; level 3+ towns build more tall ones (`houseShape`).
+- ~~45.B5 **Town growth pop-in.** New houses scale up with a little bounce and a dust puff instead of appearing. Where: `drawHouse` + spawn time on the plot (`sim.js` sets it). Size S.~~ `[x]` Done: houses added when a town levels up (or a village is founded) grow in one after another with a bounce and a dust puff. Draw-only, not saved.
+- ~~45.B6 **Idle/stalled look.** Buildings that are out of input slightly desaturate; the badge already says why, this makes it visible when zoomed out. Where: `drawBuilding` with `buildingStatus(b)`. Size S.~~ `[x]` Done: gatherers and workshops that are idle with a warning wash out to grey (`drawStalled`, status checked twice a second).
+- ~~45.B7 **Construction scaffolding.** New buildings and landmarks under construction show scaffolding that fills in with progress. Where: `drawBuilding`, `drawLandmark`. Size M.~~ `[x]` Done: new and upgraded buildings show scaffolding that rises for 1.4 s, then comes down with a dust puff (`drawScaffold`); landmarks already had progress scaffolding. Draw-only: buildings still work at once.
 
 **45C. Vehicles**
 
 - ~~45.C1 **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.~~ `[x]` Done: reefer depots' trucks (driving and parked) have a closed white box with a blue stripe; with Bigger Trucks the box is longer and shows more cargo (`truckLong`).
-- 45.C2 `[ ]` **Turning and braking.** Trucks lean slightly into turns, small dust puff when starting on dirt roads. Where: `drawTruckShape`, `emitSmoke`. Size S.
+- ~~45.C2 **Turning and braking.** Trucks lean slightly into turns, small dust puff when starting on dirt roads. Where: `drawTruckShape`, `emitSmoke`. Size S.~~ `[x]` Done: trucks roll toward the outside of turns (more at speed, `tr.lean` in `updateTruck`), and kick up a dust puff when pulling away on dirt roads (not highways, not in snow).
 - 45.C3 `[x]` **Wakes behind ships and barges.** A fading V-shaped wake trail. Where: `drawShip`, `drawBarge` + FX. Size S. _Done: ferries and barges trail a V-shaped wake with churned water at the stern._
 - ~~45.C4 **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.~~ `[x]` Done: steam puffs from moving engines (thin puffs when out of coal), open hopper wagons with a heap for bulk goods, round tank wagons for liquids, covered vans for the rest (`wagonKind`).
 - ~~45.C5 **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.~~ `[x]` Done: planes already had both; airships now also grow as they climb and their shadow fades and shrinks with height.
@@ -413,6 +413,9 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
 - Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
 - Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
+- Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).
+- Idea: a per-challenge best time on the welcome screen, next to the achievements.
+- Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned

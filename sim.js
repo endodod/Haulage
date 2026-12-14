@@ -11,12 +11,12 @@ const LANE = 5.5, ACC = 70;
 const DEPOT_COLORS = ['#5b8fd1', '#e0765a', '#58a87a', '#c879c0', '#e3ad3e', '#4fb0b8', '#8f7bd8', '#d9667f'];
 
 const townCap = b => 8 + 4 * b.lvl;
-const townCons = b => .06 + .02 * b.lvl;
+const townCons = b => (.06 + .02 * b.lvl) * curDiff().cons; // towns eat faster in later chapters (point 11)
 const isFree = () => S.mode === 'free';
 const regionOpen = r => !r || (isFree() ? !!REGIONS[r].ch : regionCh(r) <= S.chapter);
 const tileOpen = i => regionOpen(W.reg[i]);
 const dayNum = () => Math.floor(S.t / DAY) + 1;
-const seasonIdx = () => Math.floor(S.t / DAY / SEASON_DAYS) % 4;
+const seasonIdx = () => S.winter ? 3 : Math.floor(S.t / DAY / SEASON_DAYS) % 4; // S.winter: the Endless Winter challenge
 const isWinter = () => seasonIdx() === 3;
 const priceMult = () => .8 + S.rep / 250;
 const townOpen = b => regionOpen(TOWNS[b.town].reg);
@@ -29,9 +29,11 @@ const sum = o => { let s = 0; for (const k in o) s += o[k]; return s; };
 const add = (o, k, n) => { o[k] = (o[k] || 0) + n; if (Math.abs(o[k]) < 1e-6) delete o[k]; };
 const NO_WANTS = [];
 const townWants = b => b.site ? NO_WANTS : townWantsAt(TOWNS[b.town], b.lvl); // a village site wants nothing yet (econ.js)
-const lmDef = b => LANDMARKS[TOWNS[b.town].id];
+const lmDef = b => (b.lm && b.lm.stage === 2 ? LANDMARKS2 : LANDMARKS)[TOWNS[b.town].id];
 const lmBuilding = b => b.lm && b.lm.st === 1;
-const lmDone = b => !!(b.lm && b.lm.st === 2);
+const lmDone = b => !!(b.lm && (b.lm.st === 2 || b.lm.stage === 2)); // the first landmark stands
+const lm2Done = b => !!(b.lm && b.lm.stage === 2 && b.lm.st === 2);
+const lmPrice = b => lmDone(b) ? LM_PRICE * (lm2Done(b) ? LM2_PRICE : 1) : 1;
 const lmLeft = (b, g) => lmBuilding(b) ? Math.max(0, (lmDef(b).goods[g] || 0) - (b.lm.got[g] || 0)) : 0;
 // what a town would take right now, before reservations: [{g, n, prio}]
 function townNeedList(b) {
@@ -92,7 +94,9 @@ function freshStats() { return { tolls: 0, del: {}, town: {}, made: {}, tg: {}, 
 // all money the company earns goes through here (feeds the income ticker and the ledger)
 function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
 const HOUSES_AT = [9, 16, 24, 32, 40];
-function growHouses(b) {
+// wall-clock seconds, for short draw-only animations (scaffolding, houses popping in)
+const nowR = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+function growHouses(b, pop) {
   if (b.site) return;
   const want = housesAt(b.lvl);
   let n = 0;
@@ -100,7 +104,7 @@ function growHouses(b) {
     if (n >= want) break;
     if (p.on) { n++; continue; }
     if (S.road[p.i] || S.occ[p.i] || S.rail[p.i]) continue;
-    p.on = 1; S.occ[p.i] = -1; n++;
+    p.on = 1; S.occ[p.i] = -1; n++; if (pop) p.onR = nowR() + n * .25;
   }
 }
 
@@ -175,6 +179,7 @@ function placeBuilding(kind, x, y, dir) {
   if (!c.ok) return null;
   spend(KINDS[kind].cost);
   const b = addBuilding(kind, x, y, dir);
+  b.bornR = nowR(); // scaffolding for a moment (45.B7, draw only)
   HOOK.sound('place');
   return b;
 }
@@ -206,7 +211,7 @@ function upgradeBuilding(b, spec) {
   if (b.kind === 'town' || b.lvl >= 3 || isDeco(b.kind)) return false;
   const c = upCost(b.kind, b.lvl);
   if (S.money < c || chainsUpBlock(b)) return false;
-  spend(c); b.spent += c; b.lvl++; chainsUpgraded(b, b.lvl - 1, spec);
+  spend(c); b.spent += c; b.lvl++; b.upR = nowR(); chainsUpgraded(b, b.lvl - 1, spec);
   if (b.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
   HOOK.sound('upgrade');
   return true;
@@ -310,6 +315,7 @@ function planRoad(s, g) {
   tiles.reverse();
   let cost = 0; for (const i of tiles) if (!S.road[i]) cost += tileCost(i);
   const ok = cost <= S.money;
+  if (ok && S.roadCap) { const left = roadsLeft(), n = tiles.filter(i => !S.road[i]).length; if (n > left) return { tiles, ok: false, cost, reason: `Road limit: only ${left} more road tiles in this challenge` }; }
   return { tiles, ok, cost, reason: ok ? '' : 'Not enough money' };
 }
 // ---------------- tolls: long bridges (4+ tiles) and road tunnels charge per crossing ----------------
@@ -691,7 +697,9 @@ function updateTruck(tr, dt) {
     const ta = Math.atan2(p.Y[b] - p.Y[a], p.X[b] - p.X[a]);
     let d = ta - tr.ang; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     tr.ang += d * Math.min(1, dt * 14);
-  }
+    // body roll for drawing (45.C2): leans out of the turn, more at speed
+    tr.lean = lerp(tr.lean || 0, clamp(d * Math.min(1, dt * 14) / Math.max(dt, 1e-3) * tr.v * .004, -1, 1), Math.min(1, dt * 10));
+  } else tr.lean = lerp(tr.lean || 0, 0, Math.min(1, dt * 10));
   if (tr.goal === 'home') tr.alpha = Math.max(0, Math.min(tr.alpha, (p.total - tr.s) / 10));
   else tr.alpha = Math.min(1, tr.alpha + dt * 4);
   if (!tr.pending && tr.s >= p.total - .01) arrive(tr);
@@ -757,7 +765,7 @@ function deliver(b, g, n, tr) {
     }
     const sold = n - toLm;
     if (sold > 0 && wanted) add(b.stock, g, sold);
-    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * (lmDone(b) ? LM_PRICE : 1) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n));
+    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * lmPrice(b) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n));
     if (sold > 0) addSat(b, g, sold);
     if (pay > 0) earn(pay);
     b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b); b.served = 1; if (wanted) b.got[g] = 1;
@@ -768,7 +776,7 @@ function deliver(b, g, n, tr) {
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
     while (b.lvl < townMaxLvl(b) && b.pts >= lvlPts(b.lvl)) {
-      b.lvl++; growHouses(b);
+      b.lvl++; growHouses(b, 1);
       const nw = townWantsAt(T, b.lvl).filter(x => !townWantsAt(T, b.lvl - 1).includes(x)).map(x => GOODS[x].name);
       HOOK.toast(`<b>${T.name}</b> grew to level ${b.lvl}!` + (nw.length ? ` Now also wants ${nw.join(', ')}.` : ''), 'big');
       HOOK.sound('level');
@@ -778,7 +786,7 @@ function deliver(b, g, n, tr) {
 
 // ---------------- landmarks ----------------
 function landmarkState(b) {
-  const L = lmDef(b);
+  const L = LANDMARKS[TOWNS[b.town].id];
   if (!L || !townOpen(b)) return { st: 'none' };
   if (lmDone(b)) return { st: 'done' };
   if (lmBuilding(b)) return { st: 'building' };
@@ -786,15 +794,32 @@ function landmarkState(b) {
   if (S.money < L.cost) return { st: 'poor' };
   return { st: 'ready' };
 }
+// the second landmark (level 4) once the first one stands
+function landmark2State(b) {
+  const L = LANDMARKS2[TOWNS[b.town].id];
+  if (!L || !townOpen(b) || !lmDone(b)) return { st: 'none' };
+  if (lm2Done(b)) return { st: 'done' };
+  if (lmBuilding(b)) return { st: 'building' };
+  if (b.lvl < L.lvl) return { st: 'locked', why: `${TOWNS[b.town].name} level ${L.lvl}` };
+  if (S.money < L.cost) return { st: 'poor' };
+  return { st: 'ready' };
+}
 function startLandmark(b) {
-  if (landmarkState(b).st !== 'ready') return false;
+  const second = landmarkState(b).st === 'done' && landmark2State(b).st === 'ready';
+  if (landmarkState(b).st !== 'ready' && !second) return false;
+  b.lm = second ? { st: 1, got: {}, stage: 2 } : { st: 1, got: {} };
   const L = lmDef(b); spend(L.cost);
-  b.lm = { st: 1, got: {} };
   HOOK.toast(`Work starts on <b>${L.name}</b> in ${TOWNS[b.town].name}. Trucks will bring the materials.`, 'big'); HOOK.sound('upgrade');
   return true;
 }
 function finishLandmark(b) {
   b.lm.st = 2; const L = lmDef(b);
+  if (b.lm.stage === 2) {
+    HOOK.toast(`<b>${L.name}</b> is finished! ${TOWNS[b.town].name} pays another ${Math.round((LM2_PRICE - 1) * 100)}% more.`, 'goal'); HOOK.sound('level');
+    repChange(LM2_REP, `${L.name} opened`); if (typeof mayorLetter === 'function') mayorLetter(b, 'lm2');
+    return;
+  }
+  if (typeof mayorLetter === 'function') mayorLetter(b, 'lm');
   HOOK.toast(`<b>${L.name}</b> is finished! ${TOWNS[b.town].name} pays ${Math.round((LM_PRICE - 1) * 100)}% more and grows faster.`, 'goal'); HOOK.sound('level');
   repChange(LM_REP, `${L.name} opened`);
 }
@@ -1221,7 +1246,7 @@ function updateBuilding(b, dt) {
     if (!townOpen(b)) return;
     const T = TOWNS[b.town], c = townCons(b) * dt, w = isWinter();
     for (const g of townWants(b)) {
-      const cg = (T.cold && g === 'coal' && w ? c * 2.5 : c) * (festival(T.id, g) ? 3 : 1);
+      const cg = (T.cold && g === 'coal' && w ? c * 2.5 * curDiff().coal : c) * (festival(T.id, g) ? 3 : 1);
       if (b.stock[g] > 0) { b.stock[g] = Math.max(0, b.stock[g] - cg); if (b.stock[g] === 0) delete b.stock[g]; }
       if (b.got[g]) { b.totT += dt; if (!(b.stock[g] > 0)) { b.shortT += dt; b.shortG[g] = (b.shortG[g] || 0) + dt; } }
     }
@@ -1295,7 +1320,7 @@ function upkeepPerDay() {
   u += S.trucks.length * UPKEEP.truck;
   for (const L of S.links) u += (UPKEEP[L.type] || 0) * (L.stops.length - 1);
   u += (S.belts || []).length * UPKEEP.belt;
-  return Math.round(u);
+  return Math.round(u * curDiff().upkeep);
 }
 function buildingStatus(b) {
   ensureNets();
@@ -1404,7 +1429,7 @@ function makeEvent(force) {
 }
 function eventTick() {
   for (let i = S.events.length - 1; i >= 0; i--) if (S.t >= S.events[i].until) S.events.splice(i, 1);
-  if (S.t >= S.nextEvent) { S.nextEvent = S.t + DAY * (2.5 + Math.random() * 2.5); if (S.bld.some(b => b.kind === 'town' && b.served)) makeEvent(); }
+  if (S.t >= S.nextEvent) { S.nextEvent = S.t + DAY * (2.5 + Math.random() * 2.5) / curDiff().events; if (S.bld.some(b => b.kind === 'town' && b.served)) makeEvent(); }
 }
 
 // ---------------- reputation ----------------
@@ -1431,6 +1456,7 @@ function dayTick() {
   if (S.hist.length > HIST_MAX) S.hist.shift();
   econDay(); // loan interest, market prices (econ.js)
   chainsDay(); // ice, waste, imports (chains.js)
+  timelapseDay(); // a minimap frame for the chapter replay (extras.js)
   S.today = freshToday();
   const bad = [];
   let good = 0, pen = 0;
@@ -1440,13 +1466,14 @@ function dayTick() {
     b.shortT = 0; b.totT = 0; b.shortG = {};
     if (f > .65) { bad.push(TOWNS[b.town].name + (worst ? ' (' + GOODS[worst].name.toLowerCase() + ')' : '')); pen += f > .9 ? 2 : 1; } else if (f < .3) good++;
   }
-  if (bad.length) repChange(-Math.min(3, pen), `${bad.join(', ')} ran short`);
+  if (bad.length) repChange(-Math.min(curDiff().penCap, pen), `${bad.join(', ')} ran short`);
   else if (good) repChange(1, 'All towns well supplied');
   if (good >= 2) repChange(1, 'Happy towns');
   if (S.money < 0) repChange(-4, 'You are in debt');
   if (!S.won && !isFree()) {
     const used = (S.t - S.chT0) / DAY;
-    if (used >= S.deadline) {
+    if (used >= S.deadline && S.chal) { S.over = 1; HOOK.sound('fail'); HOOK.gameOver('the challenge ran out of time'); }
+    else if (used >= S.deadline) {
       S.deadline += 8; S.chs.missed++;
       repChange(-20, `Chapter ${S.chapter} deadline missed — 8 more days granted`);
     }
@@ -1653,6 +1680,29 @@ const CHAPTERS = [
 // from chapter 5 on, trains burn coal (point 29)
 CHAPTERS.forEach((C, ci) => { if (ci >= 4) C.fuel = 1; });
 CHAPTERS.forEach((C, ci) => C.goals.forEach(G => { G.r = 150 + 100 * (ci + 1); }));
+// difficulty (point 11): every chapter carries a diff table, filled from its number unless the chapter sets its own values
+function defaultDiff(ch, days) {
+  const k = ch - 1;
+  return { cons: 1 + .06 * k, upkeep: 1 + .05 * k, events: 1 + .06 * k, penCap: 3 + Math.floor(k / 4), coal: 1 + .04 * k,
+    early: Math.max(3, Math.round((days || 30) / 6)), goals: 1 + .03 * k };
+}
+const scaleGoalN = (n, f) => n >= 10 && f > 1 ? Math.round(n * f / 5) * 5 : n;
+CHAPTERS.forEach((C, ci) => {
+  C.diff = Object.assign(defaultDiff(ci + 1, C.days), C.diff || {});
+  // count goals (deliver 20 bread...) grow a little; the number in the title follows
+  C.goals.forEach(G => {
+    const n2 = scaleGoalN(G.n, C.diff.goals);
+    if (n2 === G.n || !new RegExp('\\b' + G.n + '\\b').test(G.t)) return;
+    G.t = G.t.replace(new RegExp('\\b' + G.n + '\\b', 'g'), n2); G.n = n2;
+  });
+});
+const FREE_DIFF = defaultDiff(5, 30);
+function curDiff() {
+  if (typeof S === 'undefined' || !S || isFree()) return FREE_DIFF;
+  const C = chapDef();
+  if (C && C.diff) return C.diff;
+  return C ? (C.diff = defaultDiff(C.chapter || S.chapter || 1, C.days)) : FREE_DIFF;
+}
 // free play: no chapters, just a realm to finish
 const FREE_GOALS = [
   { t: 'Every town at its top level', h: 'Each town has its own top level — Kingsport goes all the way to 5.', p: () => S.bld.filter(b => b.kind === 'town' && !TOWNS[b.town].village && b.lvl >= TOWNS[b.town].wants.length).length, n: TOWNS.length },
@@ -1660,7 +1710,9 @@ const FREE_GOALS = [
   { t: 'Fulfil 25 contracts', h: 'Contracts pay well and build reputation.', p: () => S.stats.contractsDone, n: 25 },
 ];
 FREE_GOALS.forEach(G => { G.r = 2000; });
-const curGoals = () => isFree() ? FREE_GOALS : CHAPTERS[S.chapter - 1].goals;
+// the chapter being played, or the challenge scenario (extras.js)
+const chapDef = () => S.chal && typeof CHALLENGE_BY !== 'undefined' && CHALLENGE_BY[S.chal] ? CHALLENGE_BY[S.chal] : CHAPTERS[S.chapter - 1];
+const curGoals = () => isFree() ? FREE_GOALS : chapDef().goals;
 function checkGoals() {
   if (S.over) return;
   if (isFree()) {
@@ -1674,20 +1726,20 @@ function checkGoals() {
     return;
   }
   if (S.won) return;
-  const C = CHAPTERS[S.chapter - 1];
+  const C = chapDef();
   C.goals.forEach((G, i) => {
     if (S.cdone[i] || G.p() < G.n) return;
     S.cdone[i] = 1; earn(G.r);
     HOOK.toast(`Goal complete: <b>${G.t}</b> <span class="rw">+${fmt(G.r)}</span>`, 'goal'); HOOK.sound('goal');
   });
-  if (C.goals.every((_, i) => S.cdone[i])) completeChapter();
+  if (C.goals.every((_, i) => S.cdone[i])) { if (S.chal) challengeWon(); else completeChapter(); }
 }
 // three stars per chapter: early, no failed contracts, little spoilage
-const STAR_NAMES = ['Early: finished with 5+ days to spare', 'Reliable: no failed contracts', 'Fresh: spoilage under 3% of deliveries'];
+const STAR_NAMES = ['Early: finished with days to spare', 'Reliable: no failed contracts', 'Fresh: spoilage under 3% of deliveries'];
 const totalDel = () => Object.values(S.stats.del).reduce((a, b) => a + b, 0);
 function chapterStars() {
   const spoilt = S.stats.spoiled - S.chs.spoil0, deliv = totalDel() - (S.chs.del0 || 0);
-  return [!S.chs.missed && chapterDaysLeft() >= 5, S.chs.failed === 0, spoilt <= Math.max(20, deliv * .03)].map(x => x ? 1 : 0);
+  return [!S.chs.missed && chapterDaysLeft() >= curDiff().early, S.chs.failed === 0, spoilt <= Math.max(20, deliv * .03)].map(x => x ? 1 : 0);
 }
 function completeChapter() {
   const stars = chapterStars(), nst = stars.reduce((a, b) => a + b, 0);
@@ -1751,7 +1803,7 @@ function tick(dt) {
   econTick(dt);
   const d = dayNum(); if (d !== S.day) { S.day = d; dayTick(); }
   const se = seasonIdx(); if (se !== S.season) { const f = S.season; S.season = se; seasonChange(f, se); }
-  goalT -= dt; if (goalT <= 0) { goalT = .5; checkGoals(); }
+  goalT -= dt; if (goalT <= 0) { goalT = .5; checkGoals(); achTick(); }
   while (S.income.length && S.income[0][0] < S.t - 60) S.income.shift();
 }
 const incomePerMin = () => S.income.reduce((a, b) => a + b[1], 0) * (S.t < 60 ? 60 / Math.max(10, S.t) : 1);
@@ -1768,7 +1820,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);

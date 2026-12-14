@@ -263,10 +263,22 @@ function renderInspector(force) {
     if (L && ls.st !== 'none') {
       h += `<div class="sec"><h4>Landmark · ${L.name}${ls.st === 'done' ? ' ★' : ''}</h4><p class="muted" style="margin:0 0 6px">${L.desc}</p>`;
       if (ls.st === 'done') h += `<p class="muted">Built. ${T.name} pays ${Math.round((LM_PRICE - 1) * 100)}% more and grows ${Math.round((LM_GROWTH - 1) * 100)}% faster.</p>`;
-      else if (ls.st === 'building') h += Object.entries(L.goods).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.lm.got[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.lm.got[g] || 0)}/${n}</span></div>`).join('') + `<p class="muted">Trucks deliver materials once the town’s own shelves are half full.</p>`;
+      else if (ls.st === 'building' && !(b.lm && b.lm.stage === 2)) h += Object.entries(L.goods).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.lm.got[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.lm.got[g] || 0)}/${n}</span></div>`).join('') + `<p class="muted">Trucks deliver materials once the town’s own shelves are half full.</p>`;
       else {
         h += `<p class="muted">Costs ${fmt(L.cost)} plus ${Object.entries(L.goods).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ')}. When done: +${Math.round((LM_PRICE - 1) * 100)}% prices, +${Math.round((LM_GROWTH - 1) * 100)}% growth, +${LM_REP} reputation.</p>`;
         h += ls.st === 'ready' ? `<button class="btn" data-act="lm">Start building · ${fmt(L.cost)}</button>` : `<button class="btn" disabled>${ls.st === 'locked' ? '🔒 ' + ls.why : 'Need ' + fmt(L.cost - S.money) + ' more'}</button>`;
+      }
+      h += `</div>`;
+    }
+    // second landmark (level 4)
+    const L2 = LANDMARKS2[T.id], l2 = landmark2State(b);
+    if (L2 && l2.st !== 'none') {
+      h += `<div class="sec"><h4>Second landmark · ${L2.name}${l2.st === 'done' ? ' ★★' : ''}</h4><p class="muted" style="margin:0 0 6px">${L2.desc}</p>`;
+      if (l2.st === 'done') h += `<p class="muted">Built. ${T.name} pays another ${Math.round((LM2_PRICE - 1) * 100)}% more.</p>`;
+      else if (l2.st === 'building') h += Object.entries(L2.goods).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.lm.got[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.lm.got[g] || 0)}/${n}</span></div>`).join('');
+      else {
+        h += `<p class="muted">Costs ${fmt(L2.cost)} plus ${Object.entries(L2.goods).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ')}. When done: +${Math.round((LM2_PRICE - 1) * 100)}% prices, +${LM2_REP} reputation.</p>`;
+        h += l2.st === 'ready' ? `<button class="btn" data-act="lm">Start building · ${fmt(L2.cost)}</button>` : `<button class="btn" disabled>${l2.st === 'locked' ? '🔒 ' + l2.why : 'Need ' + fmt(L2.cost - S.money) + ' more'}</button>`;
       }
       h += `</div>`;
     }
@@ -347,7 +359,7 @@ let goalCollapsed = false;
 function renderGoal() {
   const el = $('goal');
   let h;
-  if (S.won) h = `<div class="k"><span>${isFree() ? 'Free play complete' : 'Campaign complete'}</span><span>${starStr(totalStars())}</span></div><div class="t">The whole realm is thriving 🎉</div><div class="h">${isFree() ? 'Every town is grown and every landmark stands. Keep going as long as you like.' : 'Keep playing, or switch to free play from the menu for new goals.'}</div>`;
+  if (S.won) h = `<div class="k"><span>${isFree() ? 'Free play complete' : S.chal ? 'Challenge won' : 'Campaign complete'}</span><span>${starStr(totalStars())}</span></div><div class="t">The whole realm is thriving 🎉</div><div class="h">${isFree() ? 'Every town is grown and every landmark stands. Keep going as long as you like.' : 'Keep playing, or switch to free play from the menu for new goals.'}</div>`;
   else if (isFree()) {
     const doneN = FREE_GOALS.filter((_, i) => S.cdone[i]).length;
     h = `<div class="k"><span>Free play${S.rival ? ' · rival: ' + RIVAL : ''}</span><span>no deadline</span></div>`;
@@ -359,9 +371,9 @@ function renderGoal() {
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
     }).join('') + '</div>';
   } else {
-    const C = CHAPTERS[S.chapter - 1], left = chapterDaysLeft(), urgent = left < 5;
+    const C = chapDef(), left = chapterDaysLeft(), urgent = left < 5;
     const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
-    h = `<div class="k"><span>Chapter ${S.chapter} of ${CHAPTERS.length} · ${C.name}</span><span class="${urgent ? 'late' : ''}">${left > 0 ? Math.ceil(left) + ' days left' : 'overdue'}</span></div>`;
+    h = `<div class="k"><span>${S.chal ? 'Challenge' : `Chapter ${S.chapter} of ${CHAPTERS.length}`} · ${C.name}</span><span class="${urgent ? 'late' : ''}">${left > 0 ? Math.ceil(left) + ' days left' : 'overdue'}</span></div>`;
     h += `<div class="row" style="margin:4px 0 8px">${bar(doneN / C.goals.length, 'g')}<span class="v">${doneN} / ${C.goals.length}</span></div>`;
     const firstOpen = C.goals.findIndex((_, i) => !S.cdone[i]);
     h += '<div class="gl">' + C.goals.map((G, i) => {
@@ -376,6 +388,8 @@ function renderGoal() {
 }
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
 const totalStars = () => S.stars.reduce((a, st) => a + (st ? st.reduce((x, y) => x + y, 0) : 0), 0);
+// point 11: say how much harder this chapter is than the first
+const diffNoteHTML = C => { const d = C.diff; if (!d || d.cons <= 1) return ''; const pc = x => Math.round((x - 1) * 100); return ` Towns now use goods ${pc(d.cons)}% faster, upkeep is ${pc(d.upkeep)}% higher and an early star needs ${d.early} days to spare.`; };
 const starsHTML = st => st ? st.map((x, i) => `<span class="star ${x ? 'on' : ''}" title="${STAR_NAMES[i]}">★</span>`).join('') : '<span class="muted">—</span>';
 
 // ---------- contracts ----------
@@ -472,13 +486,13 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts, debt and missed chapter deadlines cost reputation. At zero you lose the company.</div></div>
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
-  <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
+  <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
   <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>P</kbd> photo</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
-  <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
+  <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
-  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
   $('modal')._pan = [REGIONS[C.reg].cx, REGIONS[C.reg].cy];
   refreshDock();
 };
@@ -507,6 +521,7 @@ function initModal() {
     if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
+    if (a && extrasAct(a)) return; // challenges, replay (extras.js)
     if (a && a.dataset.act === 'borrow') { borrow(+a.dataset.n); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'repay') { repay(); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
@@ -522,8 +537,8 @@ function initModal() {
   });
 }
 function focusChapter() {
-  const C = CHAPTERS[S.chapter - 1];
-  if (S.chapter === 1 || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
+  const C = chapDef();
+  if ((S.chapter === 1 && !S.chal) || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
   else { cam.x = REGIONS[C.reg].cx * TS; cam.y = REGIONS[C.reg].cy * TS; cam.z = cam.tz = .8; }
   clampCam();
 }
