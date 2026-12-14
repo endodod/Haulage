@@ -70,6 +70,10 @@ window.BOT = (() => {
   }
   // build one producer of g for town t's network (and the first link of its inputs)
   function build(g, t, depth) {
+    // an upgrade adds output without adding to the network size (finance surcharge)
+    G.ensureNets();
+    const up = S().bld.filter(b => b.net === t.net && b.kind !== 'town' && KINDS[b.kind] && KINDS[b.kind].out === g && b.lvl < 3 && !(depleted(b))).sort((a, b) => a.lvl - b.lvl)[0];
+    if (up) { fund(upCost(up.kind, up.lvl), 'upgrade ' + up.kind); if (G.upgradeBuilding(up)) { B.built['up:' + up.kind] = (B.built['up:' + up.kind] || 0) + 1; if (depth < 3 && KINDS[up.kind].inp) { const bal = balance(up.net); for (const i in KINDS[up.kind].inp) if ((bal.sup[i] || 0) < (bal.dem[i] || 0) * .9) build(i, t, depth + 1); } return up; } }
     for (const k of kindsFor(g)) {
       const b = isGather(k) ? placeGather(k, t) : placeNear(k, t);
       if (!b) continue;
@@ -90,7 +94,8 @@ window.BOT = (() => {
     for (const t of towns()) {
       if (t.net < 0) continue;
       const ds = s.bld.filter(b => b.kind === 'depot' && b.net === t.net), n = s.bld.filter(b => b.net === t.net && b.kind !== 'town').length;
-      if (!ds.length || (n > 5 * ds.length && ds.length < 12)) { const d = placeNear('depot', t); if (d) B.built.depot = (B.built.depot || 0) + 1; }
+      const tr = s.trucks.filter(x => { const d = BY.get(x.depot); return d && d.net === t.net; }), idle = tr.filter(x => x.state === 'home').length;
+      if (!ds.length || (ds.every(d => d.lvl >= 3) && idle < Math.max(1, tr.length * .08) && n > 6 * ds.length)) { const d = placeNear('depot', t); if (d) B.built.depot = (B.built.depot || 0) + 1; }
     }
   }
   // each day: fill the worst gap on every network, a few builds a day
@@ -128,7 +133,7 @@ window.BOT = (() => {
   function upgrades() {
     const s = S();
     for (const b of s.bld) if (b.kind === 'depot' && b.lvl < 3 && s.money > 2500) G.upgradeBuilding(b);
-    for (const b of s.bld) if (b.kind !== 'town' && KINDS[b.kind] && b.lvl < 3 && (isGather(b.kind) || isMake(b.kind) || b.kind === 'depot') && s.money > 8000) G.upgradeBuilding(b);
+
   }
   // run a chapter: up to `max` days, building as it goes. Returns a row for the table.
   function chapter(ch, max) {
