@@ -219,6 +219,22 @@ function drawNight(g, tx0, ty0, tx1, ty1, t) {
     if (tr.state === 'home' || tr.x < tx0 * TS || tr.x > tx1 * TS || tr.y < ty0 * TS || tr.y > ty1 * TS) continue;
     g.fillStyle = `rgba(255,236,170,${.3 * n * tr.alpha})`; g.beginPath(); g.arc(tr.x + Math.cos(tr.ang) * 12, tr.y + Math.sin(tr.ang) * 12, 7, 0, 7); g.fill();
   }
+  // train headlamps and plane wing lights (45.C6)
+  for (const L of S.links) {
+    if (!L.poly || L.poly.length < 2) continue;
+    const [x, y, a] = polyAt(L.poly, L.veh.s);
+    if (x < tx0 * TS || x > tx1 * TS || y < ty0 * TS || y > ty1 * TS) continue;
+    const ang = a + (vehFwd(L.veh) ? 0 : Math.PI), cx = Math.cos(ang), cy = Math.sin(ang);
+    if (L.type === 'rail' && !inMtn(x, y)) {
+      const grd = g.createRadialGradient(x + cx * 10, y + cy * 10, 1, x + cx * 18, y + cy * 18, 14);
+      grd.addColorStop(0, `rgba(255,236,170,${.45 * n})`); grd.addColorStop(1, 'rgba(255,236,170,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(x + cx * 18, y + cy * 18, 14, 0, 7); g.fill();
+    } else if (L.type === 'air' && L.veh.state === 'go' && Math.sin(t * 6 + L.id) > .3) {
+      const sc = .9 + smooth(0, 120, stopDist(L)) * .45;
+      g.fillStyle = `rgba(255,80,70,${.8 * n})`; g.beginPath(); g.arc(x + (-6 * cx + 15 * cy) * sc, y + (-6 * cy - 15 * cx) * sc, 1.8, 0, 7); g.fill();
+      g.fillStyle = `rgba(90,255,130,${.8 * n})`; g.beginPath(); g.arc(x + (-6 * cx - 15 * cy) * sc, y + (-6 * cy + 15 * cx) * sc, 1.8, 0, 7); g.fill();
+    }
+  }
   g.restore();
 }
 

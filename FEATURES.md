@@ -333,12 +333,12 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45C. Vehicles**
 
-- 45.C1 `[ ]` **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.
+- ~~45.C1 **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.~~ `[x]` Done: reefer depots' trucks (driving and parked) have a closed white box with a blue stripe; with Bigger Trucks the box is longer and shows more cargo (`truckLong`).
 - 45.C2 `[ ]` **Turning and braking.** Trucks lean slightly into turns, small dust puff when starting on dirt roads. Where: `drawTruckShape`, `emitSmoke`. Size S.
 - 45.C3 `[x]` **Wakes behind ships and barges.** A fading V-shaped wake trail. Where: `drawShip`, `drawBarge` + FX. Size S. _Done: ferries and barges trail a V-shaped wake with churned water at the stern._
-- 45.C4 `[ ]` **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.
-- 45.C5 `[ ]` **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.
-- 45.C6 `[ ]` **Vehicle headlights** at night (pairs with FEATURES #33 Day and night). Where: `drawTruckShape`, `drawTrain`. Size S.
+- ~~45.C4 **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.~~ `[x]` Done: steam puffs from moving engines (thin puffs when out of coal), open hopper wagons with a heap for bulk goods, round tank wagons for liquids, covered vans for the rest (`wagonKind`).
+- ~~45.C5 **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.~~ `[x]` Done: planes already had both; airships now also grow as they climb and their shadow fades and shrinks with height.
+- ~~45.C6 **Vehicle headlights** at night (pairs with FEATURES #33 Day and night). Where: `drawTruckShape`, `drawTrain`. Size S.~~ `[x]` Done: trucks already had headlights (#33); trains now throw a headlamp beam and flying planes blink red/green wing lights (`drawNight` in events.js).
 
 **45D. Lighting, weather and atmosphere**
 

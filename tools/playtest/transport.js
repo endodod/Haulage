@@ -248,6 +248,41 @@ const fs = require('fs');
   });
   check('endless free play: towns grow past their top level with new wants; more village sites; campaign towns stop at the top', r.lvl > r.top && r.extra.length === r.lvl - r.top && r.campLvl === r.top && r.campMax === r.top && r.sites > 9 && r.endlessSite && r.saved === r.sites && r.pts[2] > r.pts[1], r);
 
+  // ---- 45.C vehicle graphics: reefer/long trucks, wagons by cargo, train smoke, night lights
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, nearT, gat, road, run, T } = H, S = G.S;
+    S.chapter = 2; S.research = { rail: 1, reefer: 1, trucks2: 1, trucks3: 1, coldstore: 1 };
+    const mb = T('millbrook');
+    const A = nearIn('station', 120, 60, 1), B = nearIn('station', 140, 60, 2);
+    road(A, mb);
+    const L = G.buildLink('rail', A, B, G.planLink('rail', A, B));
+    const dep = nearT('depot', 'millbrook', 2, 4); road(dep, mb); road(gat('farm', 'millbrook'), mb);
+    dep.reefer = 1;
+    run(3);
+    L.veh.cargo = { coal: 4, milk: 4, bread: 3 }; L.veh.state = 'go'; L.veh.v = 5;
+    L.veh.s = L.stopS[0] + 90; while (L.veh.s < L.stopS[1] && [0, 20, 40, 60].some(d => inMtn(...polyAt(L.poly, L.veh.s - d)))) L.veh.s += 8;
+    const m = document.getElementById('modal'); m.classList.add('hidden'); m.dataset.kind = '';
+    const kinds = trainWagons(L.veh).map(wagonKind);
+    let puffs = 0; const fx0 = FX.length; for (let i = 0; i < 12; i++) { smokeT = 0; emitSmoke(.3); } puffs = FX.length - fx0;
+    const [x, y] = polyAt(L.poly, L.veh.s);
+    G.cam.x = x; G.cam.y = y; G.cam.z = G.cam.tz = 3;
+    return { kinds, puffs, tl: truckLong(), tx: (dep.x + 1) * 32, ty: (dep.y + 1) * 32 };
+  });
+  await pg.waitForTimeout(400); await pg.screenshot({ path: 'v_train_day.png', clip: { x: 520, y: 300, width: 400, height: 300 } });
+  await pg.evaluate(() => { const S = H.G.S; S.t = S.t - (S.t % DAY) + DAY * .85; });
+  await pg.waitForTimeout(400); await pg.screenshot({ path: 'v_train_night.png', clip: { x: 520, y: 300, width: 400, height: 300 } });
+  await pg.evaluate(([x, y]) => {
+    const G = H.G, S = G.S; S.t = S.t - (S.t % DAY) + DAY * .3; G.cam.x = x; G.cam.y = y + 60; G.cam.z = G.cam.tz = 2;
+    // pose two trucks on the road below the depot: a reefer one with milk, a plain one with wheat
+    const dep = S.bld.find(b => b.kind === 'depot'), [a, b] = S.trucks.filter(t => t.depot === dep.id);
+    Object.assign(a, { state: 'move', x: x - 40, y: y + 90, ang: 0, alpha: 1, cargo: { g: 'milk', n: 6 } });
+    if (b) { b.depot0 = b.depot; Object.assign(b, { depot: -1, state: 'move', x: x + 40, y: y + 90, ang: Math.PI, alpha: 1, cargo: { g: 'wheat', n: 8 } }); }
+    dep.reefer = 1;
+  }, [r.tx, r.ty]);
+  await pg.waitForTimeout(400); await pg.screenshot({ path: 'v_trucks.png', clip: { x: 420, y: 250, width: 600, height: 400 } });
+  check('vehicle graphics: wagons by cargo (open, tank, van), train smoke, long trucks; draws without errors', r.kinds.join() === 'open,tank,van' && r.puffs > 0 && r.tl === 5 && !errs.length, r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();
