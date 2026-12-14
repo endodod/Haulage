@@ -97,6 +97,30 @@ const fs = require('fs');
   });
   check('breakdowns: an old train breaks down and stops; renewing fixes it', r.broke && r.stuck && r.ok && r.age === 0 && !r.broken, r);
 
+  // ---- 7. conveyor belts
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, gat, run, T } = H, S = G.S;
+    const farm = gat('farm', 'millbrook');
+    const noRes = planBelt(farm, farm).reason;
+    S.research.conveyors = 1;
+    // a bakery 2-4 tiles from the farm
+    let bak = null;
+    for (let r = 3; r <= 5 && !bak; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { if (bak) break; for (let d = 0; d < 4 && !bak; d++) if (G.canPlace('bakery', farm.x + dx, farm.y + dy, d).ok) bak = G.placeBuilding('bakery', farm.x + dx, farm.y + dy, d); }
+    const plan = planBelt(farm, bak);
+    const far = planBelt(farm, T('ashford'));
+    const L = buildBelt(farm, bak, plan);
+    run(60);
+    const fed = { wheatIn: bak.inp.wheat || 0, bread: bak.out, made: S.stats.made.bread || 0 };
+    const st = G.buildingStatus(farm).msg;
+    G.saveGame(); G.loadGame();
+    const S2 = G.S, l2 = S2.belts[0], occ = l2 && l2.tiles.every(i => S2.occ[i] === BELT_OCC);
+    const f2 = S2.bld.find(b => b.kind === 'farm');
+    const m0 = S2.money; G.removeBuilding(f2);
+    return { noRes, ok: plan.ok, len: plan.tiles.length, far: far.reason, fed, st, saved: !!l2 && occ, after: S2.belts.length, freed: l2.tiles.every(i => S2.occ[i] === 0) };
+  });
+  check('belts: a farm feeds a bakery with no trucks; saved; removed with the building', r.noRes.includes('research') && r.ok && r.len <= 6 && !!r.far && (r.fed.made + r.fed.bread + r.fed.wheatIn) > 2 && !r.st.includes('depot') && r.saved && r.after === 0 && r.freed, r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

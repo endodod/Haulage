@@ -60,7 +60,7 @@ function newGame(mode, rival) {
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
     hist: [], today: freshToday(), chapSum: [],
     money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
-    links: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
+    links: [], belts: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
     chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
   if (S.mode === 'free') { S.chapter = CHAPTERS.length; S.money = 8000; S.deadline = 1e9; }
   BY.clear(); entOf = new Int32Array(MW * MH);
@@ -191,6 +191,7 @@ function removeBuilding(b) {
   for (const tr of S.trucks.slice()) {
     if (tr.depot === b.id) { cancelJob(tr); if (tr.cargo) loseCargo(tr); S.trucks.splice(S.trucks.indexOf(tr), 1); }
   }
+  for (const l of beltsOf(b)) removeBelt(l, true);
   for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) S.occ[idx(xx, yy)] = 0;
   entOf[b.ent] = 0;
   S.bld.splice(S.bld.indexOf(b), 1); BY.delete(b.id);
@@ -1135,6 +1136,7 @@ function upkeepPerDay() {
   for (const b of S.bld) if (b.kind !== 'town') u += upkeepOf(b.kind) * (1 + .5 * (b.lvl - 1));
   u += S.trucks.length * UPKEEP.truck;
   for (const L of S.links) u += UPKEEP[L.type] || 0;
+  u += (S.belts || []).length * UPKEEP.belt;
   return Math.round(u);
 }
 function buildingStatus(b) {
@@ -1171,7 +1173,7 @@ function buildingStatus(b) {
     if (starve.length) return { t: 'warn', msg: 'The other side is waiting for ' + starve.slice(0, 3).map(g => GOODS[g].name).join(', ') + ' — nothing here to send', icon: 'want', g: starve.slice(0, 3) };
     return { t: 'ok', msg: 'Linked and running' };
   }
-  if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
+  if (!hasDepot && !beltsOf(b).length) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
   if (b.kind === 'warehouse') {
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Fish/milk spoils in here — research Cold Storage', icon: 'spoil' };
     return { t: 'ok', msg: `${Math.round(sum(b.store))} / ${whCap(b)} stored` };
@@ -1580,6 +1582,7 @@ function tick(dt) {
   }
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
+  beltTick(dt);
   econTick(dt);
   const d = dayNum(); if (d !== S.day) { S.day = d; dayTick(); }
   const se = seasonIdx(); if (se !== S.season) { const f = S.season; S.season = se; seasonChange(f, se); }
@@ -1607,7 +1610,7 @@ function serialize() {
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
-  worldSave(data);
+  worldSave(data); beltSave(data);
   return data;
 }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); return true; } catch (e) { return false; } }
@@ -1654,6 +1657,7 @@ function deserialize(data) {
         if (L.veh) { l.veh.end = L.veh.end ? 1 : 0; l.veh.state = L.veh.state === 'go' ? 'go' : 'wait'; l.veh.timer = L.veh.timer || 1; l.veh.s = clamp(+L.veh.s || 0, 0, l.poly.total); if (L.veh.born != null) l.veh.born = L.veh.born; }
       }
     }
+    beltLoad(data, idmap);
     for (const b of S.bld) if (b.kind === 'town') growHouses(b);
     // offers/contracts keep their saved ids; make sure new ones can't collide with them
     for (const o of [...(S.offers || []), ...(S.contracts || [])]) S.nextId = Math.max(S.nextId, o.id + 1);

@@ -878,6 +878,36 @@ function drawArrow(g, ex, ey, dir, col) {
   g.fillStyle = col; g.beginPath(); g.moveTo(9, 0); g.lineTo(-3, -8); g.lineTo(-3, -3.5); g.lineTo(-9, -3.5); g.lineTo(-9, 3.5); g.lineTo(-3, 3.5); g.lineTo(-3, 8); g.closePath(); g.fill();
   g.restore();
 }
+// conveyor belts: a dark rubber band with rollers, crates riding on it while it runs
+function beltPts(l) {
+  if (l.pts) return l.pts;
+  const c = i => [(i % MW + .5) * TS, (((i / MW) | 0) + .5) * TS], A = BY.get(l.a), B = BY.get(l.b);
+  const P = l.tiles.map(c);
+  const toward = (p, b) => { const cx = (b.x + b.w / 2) * TS, cy = (b.y + b.h / 2) * TS, dx = cx - p[0], dy = cy - p[1]; return Math.abs(dx) > Math.abs(dy) ? [p[0] + Math.sign(dx) * TS * .5, p[1]] : [p[0], p[1] + Math.sign(dy) * TS * .5]; };
+  if (A) P.unshift(toward(P[0], A)); if (B) P.push(toward(P[P.length - 1], B));
+  return (l.pts = mkPoly(P));
+}
+function strokeBelt(g, P, ok) {
+  g.save(); g.lineCap = 'butt'; g.lineJoin = 'round';
+  g.beginPath(); P.X.forEach((x, k) => k ? g.lineTo(x, P.Y[k]) : g.moveTo(x, P.Y[k]));
+  g.strokeStyle = ok === false ? 'rgba(224,122,110,.7)' : ok ? 'rgba(127,191,122,.7)' : '#8d8478'; g.lineWidth = 16; g.stroke();
+  if (ok == null) { g.strokeStyle = '#4a4540'; g.lineWidth = 11; g.stroke(); g.strokeStyle = '#6a635b'; g.lineWidth = 11; g.setLineDash([1.5, 5]); g.stroke(); g.setLineDash([]); }
+  g.restore();
+}
+function drawBelts(g, t) {
+  for (const l of S.belts || []) {
+    const P = beltPts(l);
+    strokeBelt(g, P);
+    if (!beltRunning(l) || !l.g) continue;
+    const sp = TS * .8, off = (t * sp) % 16;
+    g.fillStyle = GOODS[l.g].c;
+    for (let s = off; s < P.total; s += 16) { const [x, y] = polyAt(P, s); rr(g, x - 3, y - 3, 6, 6, 1.5); g.fill(); }
+  }
+  if (UIS.mode === 'belt' && UIS.beltPlan && UIS.beltPlan.tiles.length) {
+    const c = i => [(i % MW + .5) * TS, (((i / MW) | 0) + .5) * TS];
+    strokeBelt(g, mkPoly(UIS.beltPlan.tiles.length > 1 ? UIS.beltPlan.tiles.map(c) : [c(UIS.beltPlan.tiles[0]), c(UIS.beltPlan.tiles[0]).map(v => v + .1)]), UIS.beltPlan.ok);
+  }
+}
 function drawGhosts(g, t) {
   const m = UIS.mode;
   if (m === 'build' && UIS.hover) {
@@ -919,6 +949,7 @@ function drawGhosts(g, t) {
         const i = idx(x, y), o = S.occ[i];
         const b = o > 0 ? BY.get(o) : entOf[i] ? BY.get(entOf[i]) : null;
         if (b && b.kind !== 'town') { g.fillStyle = 'rgba(230,90,80,.35)'; rr(g, b.x * TS + 2, b.y * TS + 2, b.w * TS - 4, b.h * TS - 4, 10); g.fill(); }
+        else if (o === BELT_OCC) { const l = beltAt(i); if (l) for (const k of l.tiles) tileRect(g, k, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)'); }
         else if (S.road[i]) tileRect(g, i, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)');
       }
     }
@@ -966,6 +997,7 @@ function render(t, rdt) {
   for (const L of S.links) if (L.type === 'sea' || L.type === 'river') drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
+  drawBelts(ctx, t);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
