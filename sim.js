@@ -1316,7 +1316,7 @@ function buildingStatus(b) {
     const hz = S.links.find(L => L.id === b.link), he = hz && linkHalted(hz);
     if (he) return { t: 'bad', msg: `${EVENT_INFO[he.type].name}: the line is shut until it passes`, icon: 'snow' };
     if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
-    if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link], icon: 'link' };
+    if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet', river: 'No barge line yet', airship: 'No airship route yet' }[KINDS[b.kind].link] || 'Not linked yet', icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
     { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'busy' }; }
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };

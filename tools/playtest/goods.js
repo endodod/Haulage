@@ -6,7 +6,7 @@ const fs = require('fs');
   const br = await chromium.launch();
   const pg = await br.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = [];
-  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' | ')));
   pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await pg.goto('http://localhost:8765/index.html');
   await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
