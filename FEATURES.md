@@ -398,7 +398,7 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
 
-## 49. Finances that matter later `[ ]`
+## 49. Finances that matter later `[~]` claude/project-thread-esbt24 (transport thread)
 
 Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
 
