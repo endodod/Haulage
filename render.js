@@ -785,18 +785,92 @@ function drawRegionLabels() {
 }
 // ---------------- overlays: locked regions & winter ----------------
 let lockMask = null, lockCh = -1, snowMask = null;
-function drawOverlays(g) {
+// visible tile window of the current frame (set by render())
+const VIS = { tx0: 0, ty0: 0, tx1: 0, ty1: 0 };
+// draw a landMask() canvas over the world, only the part that is on screen and not empty
+function drawMask(g, m) {
+  const B = MASKB, bx0 = Math.max(0, Math.floor(VIS.tx0 / B)), by0 = Math.max(0, Math.floor(VIS.ty0 / B));
+  const bx1 = Math.min(m.bw - 1, Math.floor(VIS.tx1 / B)), by1 = Math.min(m.blk.length / m.bw - 1, Math.floor(VIS.ty1 / B));
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let by = by0; by <= by1; by++) for (let bx = bx0; bx <= bx1; bx++) if (m.blk[by * m.bw + bx]) { if (bx < x0) x0 = bx; if (bx > x1) x1 = bx; if (by < y0) y0 = by; if (by > y1) y1 = by; }
+  if (x1 < 0) return;
+  // a tile of margin so the soft edge isn't cut off
+  const sx = Math.max(0, x0 * B - 1), sy = Math.max(0, y0 * B - 1), ex = Math.min(MW, (x1 + 1) * B + 1), ey = Math.min(MH, (y1 + 1) * B + 1);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(m, sx, sy, ex - sx, ey - sy, sx * TS, sy * TS, (ex - sx) * TS, (ey - sy) * TS);
+}
+
+// zoomed out (below COMP_Z), each terrain chunk is drawn from a composite image that already holds
+// its trees and the region-lock and survey-fog overlays: one image per chunk instead of thousands
+// of tree paths and two map-sized overlays a frame. A composite is rebuilt when a tree in or next
+// to its chunk gets covered or freed, the overlays change, or the season turns to winter.
+const COMP_Z = .6, COMP_MAX_PX = 16e6; // soft cap: images used this frame are never evicted
+const comps = new Map(); // `${k}:${level}` -> { c, sig, src, px }
+let compPx = 0, treesByChunk = null, compOn = false, compSnow = 0, compFrame = 0;
+function treeBlocked(tr) { return S.occ[tr.i] || S.road[tr.i] || S.rail[tr.i]; }
+function chunkTrees(k) {
+  if (!treesByChunk) {
+    treesByChunk = new Map();
+    for (const tr of W.trees) { const kk = ((tr.y / TS / CHUNK) | 0) * TERRAIN.cols + ((tr.x / TS / CHUNK) | 0); if (!treesByChunk.has(kk)) treesByChunk.set(kk, []); treesByChunk.get(kk).push(tr); }
+  }
+  // own trees plus the neighbours' trees within a tile of the edge, whose crowns reach in
+  const cx = k % TERRAIN.cols, cy = (k / TERRAIN.cols) | 0, x0 = (cx * CHUNK - 1) * TS, y0 = (cy * CHUNK - 1) * TS, x1 = ((cx + 1) * CHUNK + 1) * TS, y1 = ((cy + 1) * CHUNK + 1) * TS, out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= TERRAIN.cols || ny >= TERRAIN.rows) continue;
+    const list = treesByChunk.get(ny * TERRAIN.cols + nx); if (!list) continue;
+    if (!dx && !dy) { for (const tr of list) out.push(tr); continue; }
+    for (const tr of list) if (tr.x > x0 && tr.x < x1 && tr.y > y0 && tr.y < y1) out.push(tr);
+  }
+  return out;
+}
+function compositeChunk(k, l, img) {
+  if (!compOn) return img;
+  const key = k + ':' + l, trees = chunkTrees(k);
+  let sig = (lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0)) * 3 + compSnow;
+  for (const tr of trees) if (treeBlocked(tr)) sig = (sig * 31 + tr.i) | 0;
+  let e = comps.get(key);
+  if (e && e.sig === sig && e.src === img) { e.f = compFrame; comps.delete(key); comps.set(key, e); return e.c; } // keep in LRU order
+  const cx = k % TERRAIN.cols, cy = (k / TERRAIN.cols) | 0, x0 = cx * CHUNK, y0 = cy * CHUNK;
+  const tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0), res = img.width / tw; // px per tile
+  const c = e ? e.c : document.createElement('canvas');
+  if (e) compPx -= e.px;
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.imageSmoothingEnabled = true;
+  // snow goes under the trees, as it does when drawn live
+  if (compSnow === 2) { if (!snowMask) snowMask = makeSnowMask(); g.drawImage(snowMask, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res); }
+  for (const m of [lockMask, typeof fogMask !== 'undefined' ? fogMask : null]) if (m) g.drawImage(m, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res);
+  g.setTransform(res / TS, 0, 0, res / TS, -x0 * res, -y0 * res);
+  for (const tr of trees) if (!treeBlocked(tr)) drawTree(g, tr, compSnow > 0 || (tr.pine && tr.snowy));
+  e = { c, sig, src: img, px: c.width * c.height, f: compFrame }; comps.delete(key); comps.set(key, e); compPx += e.px;
+  for (const [kk, ee] of comps) { if (compPx <= COMP_MAX_PX || ee.f === compFrame) break; comps.delete(kk); compPx -= ee.px; }
+  return c;
+}
+function drawTrees(g, tx0, ty0, tx1, ty1, snowy) {
+  if (compOn) return; // already in the terrain composites
+  for (const tr of W.trees) {
+    const x = tr.x / TS, y = tr.y / TS;
+    if (x < tx0 || x > tx1 || y < ty0 || y > ty1) continue;
+    if (treeBlocked(tr)) continue;
+    drawTree(g, tr, snowy || (tr.pine && tr.snowy));
+  }
+}
+
+const makeSnowMask = () => landMask(i => W.ter[i] === WATER ? [255, 255, 255, 0] : [250, 252, 255, W.ter[i] === MTN ? 200 : 150]);
+function updateLockMask() {
   const lk = S.chapter + (isFree() ? 100 : 0);
   if (lockCh !== lk) {
     lockCh = lk;
     lockMask = landMask(i => W.ter[i] !== WATER && W.reg[i] && !regionOpen(W.reg[i]) ? [96, 92, 108, 120] : [96, 92, 108, 0]);
   }
-  g.imageSmoothingEnabled = true;
-  g.drawImage(lockMask, 0, 0, MW * TS, MH * TS);
+}
+function drawOverlays(g) {
+  if (!compOn) drawMask(g, lockMask);
   const w = winterAmt();
-  if (w > 0) {
-    if (!snowMask) snowMask = landMask(i => W.ter[i] === WATER ? [255, 255, 255, 0] : [250, 252, 255, W.ter[i] === MTN ? 200 : 150]);
-    g.globalAlpha = w; g.drawImage(snowMask, 0, 0, MW * TS, MH * TS); g.globalAlpha = 1;
+  if (w > 0 && !(compOn && compSnow === 2)) {
+    if (!snowMask) snowMask = makeSnowMask();
+    g.globalAlpha = w; drawMask(g, snowMask); g.globalAlpha = 1;
   }
 }
 function winterAmt() {
@@ -957,7 +1031,11 @@ function render(t, rdt) {
   // visible tile window
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
   const tx0 = Math.floor(wx0 / TS) - 2, ty0 = Math.floor(wy0 / TS) - 2, tx1 = Math.ceil(wx1 / TS) + 2, ty1 = Math.ceil(wy1 / TS) + 2;
-  TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, 12, z * TS);
+  VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
+  // while zooming, paint less per frame: smaller levels stand in until the camera settles
+  updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
+  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; }
+  TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
@@ -972,12 +1050,7 @@ function render(t, rdt) {
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) drawLandmark(ctx, b, t);
   const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
-  if (cam.z >= .26) for (const tr of W.trees) {
-    const x = tr.x / TS, y = tr.y / TS;
-    if (x < tx0 || x > tx1 || y < ty0 || y > ty1) continue;
-    if (S.occ[tr.i] || S.road[tr.i] || S.rail[tr.i]) continue;
-    drawTree(ctx, tr, snowy || (tr.pine && tr.snowy));
-  }
+  if (cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);
   for (const tr of S.trucks) {
     if (tr.state === 'home') continue;
     const dep = BY.get(tr.depot);

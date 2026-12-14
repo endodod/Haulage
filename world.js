@@ -261,70 +261,90 @@ function makeTerrain() {
     }
     g.putImageData(im, 0, 0);
   }
-  const cols = Math.ceil(MW / CHUNK), rows = Math.ceil(MH / CHUNK), chunks = new Array(cols * rows).fill(null), minis = new Array(cols * rows).fill(null), work = new Map();
-  const MINI = 6; // px per tile of the zoomed-out copies
-  // paint chunk k a band of pixel rows at a time until `until` (performance.now() ms); true when done
-  function paint(k, until) {
-    if (chunks[k]) return true;
-    const cx = k % cols, cy = (k / cols) | 0, x0 = cx * CHUNK, y0 = cy * CHUNK;
-    const tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0), cw = tw * PXT, ch = th * PXT, ox = x0 * PXT, oy = y0 * PXT;
-    let w = work.get(k);
+  // chunks are painted at three resolutions (px per tile): zoomed-out views use the small ones, which
+  // also paint ~10x faster, so zooming out over unpainted land doesn't stall the frame
+  const cols = Math.ceil(MW / CHUNK), rows = Math.ceil(MH / CHUNK), NK = cols * rows;
+  const RES = [5, 10, PXT];
+  const lv = RES.map(res => ({ res, chunks: new Array(NK).fill(null), work: new Map() }));
+  const chunks = lv[2].chunks;
+  // paint chunk k at level l a band of pixel rows at a time until `until` (performance.now() ms); true when done
+  function paint(k, until, l = 2) {
+    const L = lv[l];
+    if (L.chunks[k]) return true;
+    const cx = k % cols, cy = (k / cols) | 0, x0 = cx * CHUNK, y0 = cy * CHUNK, f = PXT / L.res;
+    const tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0), cw = tw * L.res, ch = th * L.res, ox = x0 * PXT, oy = y0 * PXT;
+    let w = L.work.get(k);
     if (!w) {
       const c = document.createElement('canvas'); c.width = cw; c.height = ch;
       const g = c.getContext('2d');
-      w = { c, g, img: g.createImageData(cw, ch), row: 0 }; work.set(k, w);
+      w = { c, g, img: g.createImageData(cw, ch), row: 0 }; L.work.set(k, w);
     }
     const D = w.img.data;
     while (w.row < ch) {
-      const py = w.row++;
+      const py = w.row++, sy = oy + (py + .5) * f - .5;
       for (let px = 0; px < cw; px++) {
-        const col = shadePx(px + ox, py + oy), o = (py * cw + px) * 4;
+        const col = shadePx(ox + (px + .5) * f - .5, sy), o = (py * cw + px) * 4;
         D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
       }
       if (until && (py & 7) === 7 && performance.now() > until) return false;
     }
     const g = w.g;
     g.putImageData(w.img, 0, 0);
-    g.translate(-ox, -oy);
-    for (const p of peaks) if (p.x + p.w > ox && p.x - p.w < ox + cw && p.y + p.w * .2 > oy && p.y - p.h - 2 < oy + ch) drawPeak(g, p);
-    chunks[k] = w.c; work.delete(k);
-    // a small copy for zoomed-out views, where scaling the full chunk down every frame is slow
-    const m = document.createElement('canvas'); m.width = tw * MINI; m.height = th * MINI;
-    const mg = m.getContext('2d'); mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high'; mg.drawImage(w.c, 0, 0, m.width, m.height);
-    minis[k] = m;
+    g.scale(1 / f, 1 / f); g.translate(-ox, -oy);
+    for (const p of peaks) if (p.x + p.w > ox && p.x - p.w < ox + tw * PXT && p.y + p.w * .2 > oy && p.y - p.h - 2 < oy + th * PXT) drawPeak(g, p);
+    L.chunks[k] = w.c; L.work.delete(k);
     return true;
   }
+  const levelFor = pxPerTile => !pxPerTile ? 2 : pxPerTile <= RES[0] * 1.6 ? 0 : pxPerTile <= RES[1] * 1.6 ? 1 : 2;
   // draw the chunks overlapping tiles [tx0, tx1] x [ty0, ty1] in world units, painting missing
-  // ones for at most `budget` ms (no limit when omitted); unfinished ones show the stand-in
-  function draw(g, tx0, ty0, tx1, ty1, budget, pxPerTile) {
-    const small = pxPerTile && pxPerTile < MINI * 1.5;
+  // ones for at most `budget` ms (no limit when omitted); unfinished ones show the best smaller
+  // level that is ready, else the 1 px per tile stand-in
+  // `deco(k, level, img)` may return a decorated copy of a chunk image to draw instead
+  function draw(g, tx0, ty0, tx1, ty1, budget, pxPerTile, deco) {
+    const want = levelFor(pxPerTile);
     const until = budget == null ? 0 : performance.now() + budget, cx0 = clamp(Math.floor(tx0 / CHUNK), 0, cols - 1), cx1 = clamp(Math.floor(tx1 / CHUNK), 0, cols - 1);
     const cy0 = clamp(Math.floor(ty0 / CHUNK), 0, rows - 1), cy1 = clamp(Math.floor(ty1 / CHUNK), 0, rows - 1);
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-      const k = cy * cols + cx, x0 = cx * CHUNK, y0 = cy * CHUNK, tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0);
-      if (!chunks[k] && (!until || performance.now() < until)) paint(k, until);
-      if (chunks[k]) g.drawImage(small ? minis[k] : chunks[k], x0 * TS, y0 * TS, tw * TS, th * TS);
+    const q = g.imageSmoothingQuality; g.imageSmoothingQuality = 'low';
+    for (let pass = 0; pass < 2; pass++) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const k = cy * cols + cx;
+      // pass 0 makes sure every visible chunk has at least its smallest level
+      if (pass === 0) { if (!lv[0].chunks[k] && (!until || performance.now() < until)) paint(k, until, 0); continue; }
+      if (!lv[want].chunks[k] && (!until || performance.now() < until)) paint(k, until, want);
+      const x0 = cx * CHUNK, y0 = cy * CHUNK, tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0);
+      let img = null, il = 0; for (let l = want; l >= 0 && !img; l--) { img = lv[l].chunks[k]; il = l; }
+      if (!img) for (let l = want + 1; l < 3 && !img; l++) { img = lv[l].chunks[k]; il = l; }
+      if (img && deco) img = deco(k, il, img);
+      if (img) g.drawImage(img, x0 * TS, y0 * TS, tw * TS, th * TS);
       else g.drawImage(low, x0, y0, tw, th, x0 * TS, y0 * TS, tw * TS, th * TS);
     }
+    g.imageSmoothingQuality = q;
   }
-  // paint off-screen chunks in spare time, nearest to (tx, ty) first
+  // paint off-screen chunks in spare time: every chunk's smallest level first, then the
+  // others, nearest to (tx, ty) first
   function idle(tx, ty, budget) {
     const until = performance.now() + budget;
     while (performance.now() < until) {
-      let best = -1, bd = 1e9;
-      for (let k = 0; k < chunks.length; k++) if (!chunks[k]) { const d = Math.hypot((k % cols + .5) * CHUNK - tx, (((k / cols) | 0) + .5) * CHUNK - ty); if (d < bd) { bd = d; best = k; } }
-      if (best < 0 || !paint(best, until)) return;
+      let best = -1, bl = 0, bd = 1e9;
+      for (let l = 0; l < 3 && best < 0; l++) for (let k = 0; k < NK; k++) if (!lv[l].chunks[k]) { const d = Math.hypot((k % cols + .5) * CHUNK - tx, (((k / cols) | 0) + .5) * CHUNK - ty); if (d < bd) { bd = d; best = k; bl = l; } }
+      if (best < 0 || !paint(best, until, bl)) return;
     }
   }
-  const done = () => chunks.every(c => c);
-  return { low, draw, paint, idle, done, cols, rows, chunks };
+  const done = () => lv.every(L => L.chunks.every(c => c));
+  return { low, draw, paint, idle, done, cols, rows, chunks, levels: lv };
 }
 
 // soft land mask (for winter snow) and region lock overlay
+const MASKB = 8;
 function landMask(alphaFn) {
   const c = document.createElement('canvas'); c.width = MW; c.height = MH;
   const g = c.getContext('2d'), im = g.createImageData(MW, MH);
-  for (let i = 0; i < MW * MH; i++) { const [r, gg, b, a] = alphaFn(i); im.data[i * 4] = r; im.data[i * 4 + 1] = gg; im.data[i * 4 + 2] = b; im.data[i * 4 + 3] = a; }
+  // blocks of MASKB x MASKB tiles that have any alpha, so drawMask() can skip empty parts
+  const bw = Math.ceil(MW / MASKB), blk = new Uint8Array(bw * Math.ceil(MH / MASKB));
+  for (let i = 0; i < MW * MH; i++) {
+    const [r, gg, b, a] = alphaFn(i); im.data[i * 4] = r; im.data[i * 4 + 1] = gg; im.data[i * 4 + 2] = b; im.data[i * 4 + 3] = a;
+    if (a) blk[((i / MW / MASKB) | 0) * bw + ((i % MW) / MASKB | 0)] = 1;
+  }
   g.putImageData(im, 0, 0);
+  c.blk = blk; c.bw = bw;
   return c;
 }
