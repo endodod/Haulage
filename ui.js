@@ -203,6 +203,7 @@ function renderInspector(force) {
       const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
       if (S.research.reefer || b.reefer) h += `<div class="sec"><h4>Refrigerated trucks</h4>${b.reefer ? '<p class="muted">❄ Fitted. Fish and milk never spoil on these trucks.</p>' : `<p class="muted" style="margin:0 0 6px">Ordinary trucks can lose fish and milk on the road.</p><button class="btn" data-act="reefer" ${S.money < REEFER_COST ? 'disabled' : ''}>Refit with cold trucks · ${fmt(REEFER_COST)}</button>`}</div>`;
       if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
+      if (gl.length) h += `<div class="sec"><h4>Express good</h4><p class="muted" style="margin:0 0 6px">${b.express ? `⚡ These trucks take ${GOODS[b.express].name.toLowerCase()} jobs before anything else.` : 'Pick one good these trucks always haul first.'}</p><div class="gfilter xp">${gl.filter(g => !(b.skip && b.skip[g])).map(g => `<button data-act="express" data-g="${g}" class="${b.express === g ? 'sel' : ''}">${b.express === g ? '⚡' : ''}${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
     }
   } else if (b.kind === 'warehouse') {
     const keys = Object.keys(GOODS).filter(g => b.store[g] >= 1 || b.mode[g] != null || S.stats.made[g] > 0);
@@ -296,7 +297,8 @@ function initInspector() {
     else if (act === 'mode') { b.mode[a.dataset.g] = +a.dataset.m; HOOK.sound('click'); }
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
-    else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else b.skip[a.dataset.g] = 1; if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
+    else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
     else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
     renderInspector(true);
@@ -401,12 +403,12 @@ function renderLedger() {
     const T = TOWNS[b.town], open = townOpen(b), miss = open ? townWants(b).filter(g => !(b.stock[g] > 0)) : [];
     return `<tr class="${open ? '' : 'lk'}"><td><b>${T.name}</b>${lmDone(b) ? ' <span class="stars"><span class="star on">★</span></span>' : ''}</td><td>L${b.lvl}/${T.wants.length}</td><td class="n">${(S.stats.town[T.id] || 0).toLocaleString('en-US')}</td><td>${!open ? '🔒' : !b.served ? '<span class="muted">not served yet</span>' : miss.length ? miss.map(g => gdot(g) + GOODS[g].name).join(' ') : '<span class="ok">all in stock</span>'}</td></tr>`;
   }).join('');
-  const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + d[k], 0);
+  const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + (d[k] || 0), 0);
   const sb = S.stats.spoilBy || {};
   const top = Object.entries(S.stats.del).sort((a, b) => b[1] - a[1]).slice(0, 8);
   let h = `<div class="sheet panel ledger"><div class="ih"><div><h2>Ledger</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day</div></div><button class="x" data-act="close">×</button></div>`;
   h += `<div class="lg"><div class="lcard wide"><h4>Last 30 days <span class="key"><i style="background:#58a87a"></i>earned <i style="background:#e0765a"></i>upkeep</span></h4>${chart}</div>`;
-  h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div></div>`;
+  h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div><div class="kv"><span>Tolls (long bridges, tunnels)</span><b>${fmt(sum7('toll') || 0)}</b></div></div>`;
   h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div><div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
   h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
   h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
@@ -767,7 +769,7 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'road' && UIS.plan == null) {
     if (inb(tx, ty)) {
       const i = idx(tx, ty), t = W.ter[i];
-      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} ${opensTxt(W.reg[i])}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
+      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} ${opensTxt(W.reg[i])}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile<br><span class="m">Bridges of ${TOLL_BRIDGE_MIN}+ tiles charge trucks a ${fmt(TOLL.bridge)} toll</span>` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile<br><span class="m">Trucks pay a ${fmt(TOLL.tunnel)} toll per trip</span>` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
       else hideTip();
     }
     return;

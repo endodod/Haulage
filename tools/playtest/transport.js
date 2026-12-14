@@ -1,0 +1,74 @@
+// Workstream A (transport and network): conveyor belts, multi-stop lines, pipelines, congestion and
+// highways, train fuel, vehicle age and breakdowns, tolls, express goods.
+const { chromium } = require('playwright');
+const fs = require('fs');
+(async () => {
+  const br = await chromium.launch();
+  const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs = [];
+  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await pg.goto('http://localhost:8765/index.html');
+  await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
+  await pg.evaluate(() => { localStorage.clear(); window.__game.setSpeed(0); });
+  await pg.addScriptTag({ content: fs.readFileSync(__dirname + '/lib.js', 'utf8') });
+  let fails = 0;
+  const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
+  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); G.S.money = 1e6; });
+
+  // ---- 32. express goods per depot
+  await fresh();
+  let r = await pg.evaluate(() => {
+    const { G, nearT, gat, road, T } = H, S = G.S;
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 4);
+    const farm = gat('farm', 'millbrook'), lum = gat('lumber', 'millbrook');
+    const bak = nearT('bakery', 'millbrook', 4, -3), saw = nearT('sawmill', 'millbrook', -4, -3);
+    for (const b of [dep, farm, lum, bak, saw]) road(b, mb);
+    farm.out = 6; lum.out = 6;
+    G.ensureNets();
+    const pick = () => { const j = G.findJob(dep.ent, dep.net, dep); return j && j.g; };
+    dep.express = 'logs'; const a = pick();
+    dep.express = 'wheat'; const b = pick();
+    G.saveGame(); G.loadGame();
+    const d2 = G.S.bld.find(x => x.kind === 'depot');
+    return { a, b, saved: d2.express };
+  });
+  check('express good: depot trucks take the express good first, and it is saved', r.a === 'logs' && r.b === 'wheat' && r.saved === 'wheat', r);
+
+  // ---- 31. tolls on long bridges and tunnels
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, road, run } = H, S = G.S;
+    S.chapter = 2; S.research = { tunnels: 1 };
+    // a road tunnel through the ridge between the valley and Eastmoor
+    const farm = nearIn('farm', 120, 58, 1), dep = nearIn('depot', 118, 64, 1);
+    // farms need a wheat field: use a bakery fed from a farm across the ridge instead
+    const f = H.gat('farm', [124, 60], 1), bak = nearIn('bakery', 140, 60, 2);
+    const ok = [road(dep, f), road(f, bak)];
+    const tunnels = [...G.planRoad(f.ent, bak.ent).tiles].filter(i => W.ter[i] === MTN).length;
+    const t0 = S.stats.tolls || 0;
+    run(120);
+    const grp = tollGroups();
+    // a 4-tile bridge charges, a 3-tile one doesn't
+    const water = []; for (let i = 0; i < MW * MH && water.length < 1; i++) {
+      const x = i % MW, y = (i / MW) | 0;
+      let ok4 = true; for (let k = 0; k < 4; k++) { const j = idx(x + k, y); if (x + k >= MW || W.ter[j] !== WATER || S.road[j]) ok4 = false; }
+      if (ok4 && W.ter[idx(x - 1, y)] !== WATER && W.ter[idx(x + 4, y)] !== WATER) water.push(i);
+    }
+    let long = null, short = null;
+    if (water.length) {
+      const i = water[0];
+      for (let k = 0; k < 4; k++) S.road[i + k] = 1; roadsChanged();
+      long = tollGroups().fee[tollGroups().grp[i]] || 0;
+      S.road[i + 3] = 0; roadsChanged();
+      short = tollGroups().grp[i] > 0 ? tollGroups().fee[tollGroups().grp[i]] : 0;
+    }
+    return { ok, tunnels, tolls: (S.stats.tolls || 0) - t0, today: S.today.toll + S.hist.reduce((a, d) => a + (d.toll || 0), 0), long, short };
+  });
+  check('tolls: trucks pay at tunnels, a 4-tile bridge charges and a 3-tile one does not', r.tunnels > 0 && r.tolls > 0 && r.today === r.tolls && (r.long === null || (r.long > 0 && r.short === 0)), r);
+
+  console.log(errs.length ? errs.join('\n') : 'no errors');
+  console.log(fails ? fails + ' FAILED' : 'all passed');
+  await br.close();
+  process.exit(fails ? 1 : 0);
+})();

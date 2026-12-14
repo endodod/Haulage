@@ -78,8 +78,8 @@ function newGame(mode, rival) {
   netsDirty = true; roadVersion++;
 }
 // one day of statistics; per-good and per-town counts feed the statistics screen
-function freshToday() { return { inc: 0, del: 0, spoil: 0, g: {}, tw: {}, sp: {} }; }
-function freshStats() { return { del: {}, town: {}, made: {}, tg: {}, spoiled: 0, spoilBy: {}, lost: 0, wintersOk: 0, whMax: 0, contractsDone: 0, contractsFailed: 0, events: 0 }; }
+function freshToday() { return { inc: 0, del: 0, spoil: 0, toll: 0, g: {}, tw: {}, sp: {} }; }
+function freshStats() { return { tolls: 0, del: {}, town: {}, made: {}, tg: {}, spoiled: 0, spoilBy: {}, lost: 0, wintersOk: 0, whMax: 0, contractsDone: 0, contractsFailed: 0, events: 0 }; }
 // all money the company earns goes through here (feeds the income ticker and the ledger)
 function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
 const HOUSES_AT = [9, 16, 24, 32, 40];
@@ -297,6 +297,43 @@ function planRoad(s, g) {
   const ok = cost <= S.money;
   return { tiles, ok, cost, reason: ok ? '' : 'Not enough money' };
 }
+// ---------------- tolls: long bridges (4+ tiles) and road tunnels charge per crossing ----------------
+const TOLL = { bridge: 3, tunnel: 5 }, TOLL_BRIDGE_MIN = 4;
+let tollCache = { v: -1, grp: null, fee: [0] };
+function tollGroups() {
+  if (tollCache.v === roadVersion) return tollCache;
+  const grp = new Int32Array(MW * MH), fee = [0], q = [];
+  for (let i = 0; i < MW * MH; i++) {
+    if (!S.road[i] || grp[i] || entOf[i]) continue;
+    const t = W.ter[i]; if (t !== WATER && t !== MTN) continue;
+    const id = fee.length, run = [i]; grp[i] = id; q.length = 0; q.push(i);
+    while (q.length) {
+      const j = q.pop(), x = j % MW, y = (j / MW) | 0;
+      for (const [dx, dy] of DIRS) {
+        const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue;
+        const k = idx(xx, yy); if (!S.road[k] || grp[k] || W.ter[k] !== t) continue;
+        grp[k] = id; q.push(k); run.push(k);
+      }
+    }
+    const f = t === MTN ? TOLL.tunnel : run.length >= TOLL_BRIDGE_MIN ? TOLL.bridge : 0;
+    if (!f) for (const k of run) grp[k] = -1;
+    fee.push(f);
+  }
+  tollCache = { v: roadVersion, grp, fee };
+  return tollCache;
+}
+// toll gates along a lane path: [{s, fee}] at the entry of each toll bridge or tunnel
+function tollMarks(p) {
+  const { grp, fee } = tollGroups(), out = [];
+  let prev = 0;
+  for (let k = 0; k < p.tiles.length; k++) {
+    const g = grp[p.tiles[k]];
+    if (g > 0 && g !== prev) out.push({ s: p.entryS[k], fee: fee[g] });
+    prev = g;
+  }
+  return out;
+}
+function payToll(n) { S.money -= n; S.spent += n; S.today.toll = (S.today.toll || 0) + n; S.stats.tolls = (S.stats.tolls || 0) + n; }
 function buildRoad(plan) {
   if (!plan.ok) return false;
   let n = 0;
@@ -450,9 +487,11 @@ function netBuildings(net) {
   }
   return netCache.map.get(net) || [];
 }
+// a depot's express good: its trucks take those jobs before anything else
+const EXPRESS_BONUS = 6000;
 function findJob(fromTile, net, dep) {
   if (net < 0) return null;
-  const cap = truckCap(), srcs = [], byG = new Map(), wild = [], skip = dep && dep.skip;
+  const cap = truckCap(), srcs = [], byG = new Map(), wild = [], skip = dep && dep.skip, exp = dep && dep.express;
   const list = netBuildings(net);
   for (const b of list) { for (const o of offers(b)) if (!skip || !skip[o.g]) srcs.push(o); }
   if (!srcs.length) return null;
@@ -477,7 +516,7 @@ function findJob(fromTile, net, dep) {
       const waited = S.t - (k.b.lastSrv[k.g] != null ? k.b.lastSrv[k.g] : k.b.born), port = isPort(k.b.kind);
       const age = k.g === '*' ? 0 : Math.min(port ? 1400 : 500, waited * (port ? 12 : 6));
       if (s.b.kind === 'warehouse' && k.b.kind === 'warehouse') continue;
-      const sc = k.prio * 1000 + (k.b.prio || 0) * 700 + (s.b.prio || 0) * 120 + (1 - k.fill) * 350 + age + amt * 18 - (d1 + d2) * 2 + (s.surplus ? 25 : 0);
+      const sc = k.prio * 1000 + (k.b.prio || 0) * 700 + (s.b.prio || 0) * 120 + (1 - k.fill) * 350 + age + amt * 18 - (d1 + d2) * 2 + (s.surplus ? 25 : 0) + (exp === s.g ? EXPRESS_BONUS : 0);
       if (sc > bs) { bs = sc; best = { src: s.b.id, dst: k.b.id, g: s.g, n: amt }; }
     }
   }
@@ -534,7 +573,7 @@ function loseCargo(tr) {
   tr.cargo = null;
 }
 function setPath(tr, path, goal) {
-  tr.path = path; tr.s = 0; tr.seg = 0; tr.goal = goal; tr.state = 'move'; tr.pending = null; tr.block = 0;
+  tr.path = path; tr.s = 0; tr.seg = 0; tr.goal = goal; tr.state = 'move'; tr.pending = null; tr.block = 0; tr.toll = 0;
   if (path.X.length) { tr.x = path.X[0]; tr.y = path.Y[0]; }
 }
 function startJob(tr, job, fromTile, fromDepot) {
@@ -599,7 +638,7 @@ function updateTruck(tr, dt) {
   const p = tr.path;
   if (tr.pending && tr.s >= tr.pending.at - .01) {
     const extra = tr.s - tr.pending.at;
-    tr.path = tr.pending.path; tr.goal = tr.pending.goal; tr.pending = null; tr.s = Math.max(0, extra); tr.seg = 0;
+    tr.path = tr.pending.path; tr.goal = tr.pending.goal; tr.pending = null; tr.s = Math.max(0, extra); tr.seg = 0; tr.toll = 0;
     return updateTruck(tr, 0);
   }
   const N = p.X.length;
@@ -624,6 +663,8 @@ function updateTruck(tr, dt) {
   if (tr.v < vmax) tr.v = Math.min(vmax, tr.v + ACC * dt); else tr.v = Math.max(vmax, tr.v - ACC * 2.5 * dt);
   tr.s = Math.min(tr.pending ? tr.pending.at : p.total, tr.s + tr.v * dt);
   while (tr.seg < N - 2 && p.cum[tr.seg + 1] <= tr.s) tr.seg++;
+  if (!p.tolls) p.tolls = tollMarks(p);
+  while ((tr.toll || 0) < p.tolls.length && p.tolls[tr.toll || 0].s <= tr.s) { payToll(p.tolls[tr.toll || 0].fee); tr.toll = (tr.toll || 0) + 1; }
   const a = tr.seg, b = a + 1, segL = p.cum[b] - p.cum[a] || 1, u = clamp((tr.s - p.cum[a]) / segL, 0, 1);
   tr.x = p.X[a] + (p.X[b] - p.X[a]) * u; tr.y = p.Y[a] + (p.Y[b] - p.Y[a]) * u;
   if (segL > .3) {
@@ -1161,7 +1202,7 @@ function fleetNow() {
 function dayTick() {
   const u = upkeepPerDay(); S.money -= u; S.spent += u; S.upkeepLast = u;
   const T0 = S.today;
-  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, fl: fleetNow() });
+  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, fl: fleetNow() });
   if (S.hist.length > HIST_MAX) S.hist.shift();
   S.today = freshToday();
   const bad = [];
@@ -1497,7 +1538,7 @@ const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0 })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, state: L.veh.state, timer: L.veh.timer } })) };
   for (const k of SCALARS) data[k] = S[k];
   return data;
@@ -1520,7 +1561,7 @@ function deserialize(data) {
       const b = addBuilding(d.kind, d.x, d.y, d.dir, true);
       idmap.set(d.id, b);
       Object.assign(b, { lvl: d.lvl, out: d.out || 0, inp: d.inp || {}, store: d.store || {}, sendQ: d.sendQ || {}, recv: d.recv || {}, spent: d.spent || 0, made: d.made || 0, prog: d.prog || 0, busy: !!d.busy,
-        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0 });
+        prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0, express: d.express || null });
       if (d.kind === 'town') {
         const T = TOWNS[d.town]; b.town = d.town; b.pts = d.pts || 0; b.stock = d.stock || {};
         b.plots = [];
