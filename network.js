@@ -8,7 +8,9 @@
 
 // ---------------- 7. conveyor belts ----------------
 const BELT_MAX = 6;           // tiles
-const BELT_TIME = 2.5;        // seconds per good (24 goods a day)
+const BELT_TIME = 2.5;        // seconds per good at level 1 (24 goods a day)
+// a belt keeps up with the building feeding it: 24 / 36 / 48 goods a day for a level 1 / 2 / 3 source (point 12)
+const beltTime = A => BELT_TIME / (A && A.lvl ? LV.speed[A.lvl - 1] || 1 : 1);
 const BELT_COST = 80, BELT_TILE = 25;
 const BELT_OCC = -2;          // S.occ value of a belt tile
 const beltSrcOk = b => b && (isGather(b.kind) || isMake(b.kind) || b.kind === 'warehouse');
@@ -94,7 +96,7 @@ function beltTick(dt) {
   if (!S.belts) S.belts = [];
   for (const l of S.belts) {
     const A = BY.get(l.a), B = BY.get(l.b); if (!A || !B) continue;
-    l.prog = Math.min(1, l.prog + dt / BELT_TIME);
+    l.prog = Math.min(1, l.prog + dt / beltTime(A));
     if (l.prog < 1) continue;
     const g = beltGood(l, A, B);
     if (!g) continue;
@@ -103,7 +105,7 @@ function beltTick(dt) {
     deliver(B, g, 1, null);
   }
 }
-const beltRunning = l => S.t - l.moved < BELT_TIME * 1.5;
+const beltRunning = l => S.t - l.moved < beltTime(BY.get(l.a)) * 1.5;
 function beltSave(data) { data.belts = (S.belts || []).map(l => ({ a: l.a, b: l.b, tiles: l.tiles, cost: l.cost })); }
 function beltLoad(data, idmap) {
   S.belts = [];
@@ -115,7 +117,9 @@ function beltLoad(data, idmap) {
 
 // ---------------- 28. road congestion and highways ----------------
 // Trucks slow down on a road tile shared with many other trucks; highway tiles (S.road = 2) never jam.
-const CONGEST_FREE = 3, CONGEST_STEP = .15, CONGEST_MIN = .45, HW_TILE = 25;
+// point 12: trucks on one tile almost never overlapped in real play (a busy 42-truck valley: 0% slowed),
+// so congestion now counts moving trucks on the 3 x 3 tiles around a truck: more than 3 slows them 10% each
+const CONGEST_FREE = 3, CONGEST_STEP = .1, CONGEST_MIN = .5, HW_TILE = 25;
 let congest = null, congestList = [];
 const truckTile = tr => { const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); return inb(x, y) ? idx(x, y) : -1; };
 function congestTick() {
@@ -136,8 +140,9 @@ const TRAFFIC = new Map(); let trafficN = 0;
 const congestAt = i => congest && i >= 0 ? congest[i] : 0;
 function congestMult(tr) {
   const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
-  const n = congestAt(i);
-  const free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0);
+  const x = i % MW, y = (i / MW) | 0; let n = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) n += congestAt(i + dx + dy * MW);
+  const free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0); // point 55: Busy roads
   return n <= free ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - free));
 }
 // a highway plan: the road plan plus the upgrade of every tile that isn't a highway yet
