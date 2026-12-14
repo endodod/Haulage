@@ -11,6 +11,29 @@ function toggleSupply() {
   HOOK.sound('click');
   HOOK.toast(UIS.overlay ? '<b>Supply overlay</b> · towns coloured by how full their shelves are. <kbd>O</kbd> to hide.' : 'Supply overlay off');
 }
+// map views (45.F3), key M: road traffic heat, then region borders, then off
+function toggleMapView() {
+  UIS.overlay = UIS.overlay === 'traffic' ? 'regions' : UIS.overlay === 'regions' ? null : 'traffic';
+  HOOK.sound('click');
+  HOOK.toast(UIS.overlay === 'traffic' ? '<b>Traffic view</b> · busy roads glow red. <kbd>M</kbd> for region borders.' : UIS.overlay === 'regions' ? '<b>Region view</b> · borders and names of all regions. <kbd>M</kbd> to hide.' : 'Map view off');
+}
+function drawTrafficWorld(g) {
+  const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
+  g.fillStyle = 'rgba(40,34,30,.25)'; g.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
+  let mx = 8; for (const v of TRAFFIC.values()) mx = Math.max(mx, v);
+  for (const [i, v] of TRAFFIC) {
+    if (!S.road[i]) continue;
+    const u = Math.min(1, v / mx), x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
+    if (x < wx0 - TS || x > wx1 || y < wy0 - TS || y > wy1) continue;
+    g.fillStyle = `rgba(${Math.round(120 + 135 * u)},${Math.round(200 - 150 * u)},70,${.35 + .5 * u})`;
+    g.fillRect(x + 3, y + 3, TS - 6, TS - 6);
+  }
+}
+function drawRegionsWorld(g) {
+  const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
+  g.fillStyle = 'rgba(40,34,30,.12)'; g.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
+  g.save(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3 / Math.max(.3, cam.z); g.setLineDash([TS * .6, TS * .4]); if (!allBorders) allBorders = regionBorders(-1); g.stroke(allBorders); g.restore();
+}
 function drawSupplyWorld(g) {
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
   g.fillStyle = 'rgba(40,34,30,.28)'; g.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
@@ -76,13 +99,15 @@ function renderVehInsp() {
   } else { UIS.veh = null; el.classList.add('hidden'); el._h = ''; return; }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
-function focusOn(b) { cam.x = (b.x + b.w / 2) * TS; cam.y = (b.y + b.h / 2) * TS; cam.ax = null; clampCam(); }
+function focusOn(b) { glideTo((b.x + b.w / 2) * TS, (b.y + b.h / 2) * TS); }
 function strokePts(g, X, Y, i0, col, w) {
   if (X.length - i0 < 2) return;
   g.beginPath(); g.moveTo(X[i0], Y[i0]); for (let i = i0 + 1; i < X.length; i++) g.lineTo(X[i], Y[i]);
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = w + 4; g.stroke();
   g.strokeStyle = col; g.lineWidth = w; g.stroke();
+  // moving dashes show the direction of travel (45.E6)
+  g.save(); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1.5, w * .4); g.setLineDash([5, 11]); g.lineDashOffset = -nowR() * 30; g.stroke(); g.restore();
 }
 function truckRoute(g, tr, col, t) {
   const p = tr.path; if (!p || tr.state === 'home') return;
@@ -109,9 +134,20 @@ function drawRoutes(g, t) {
   const tr = vehTruck(), L = vehLink();
   if (tr) { const d = BY.get(tr.depot); truckRoute(g, tr, d ? d.color : '#5b8fd1', t); g.strokeStyle = '#4b4038'; g.lineWidth = 2.5; g.beginPath(); g.arc(tr.x, tr.y, 13 + Math.sin(t * 5) * 1.5, 0, 7); g.stroke(); }
   if (L) linkRoute(g, L, t);
-  const b = UIS.sel && BY.get(UIS.sel);
-  if (b && b.kind === 'depot') for (const x of S.trucks) if (x.depot === b.id) truckRoute(g, x, b.color, t);
-  if (b && isPort(b.kind) && b.link) { const l = S.links.find(l => l.id === b.link); if (l) linkRoute(g, l, t); }
+  const b = UIS.sel && BY.get(UIS.sel), h = hoverRouteBld();
+  for (const x of [b, h]) {
+    if (!x || (x === h && x === b)) continue;
+    if (x.kind === 'depot') for (const y of S.trucks) if (y.depot === x.id) truckRoute(g, y, x.color, t);
+    if (isPort(x.kind) && x.link) { const l = S.links.find(l => l.id === x.link); if (l) linkRoute(g, l, t); }
+  }
+}
+
+// hovering a depot or a station (with no tool in hand) also shows its routes (45.E6)
+function hoverRouteBld() {
+  if (UIS.mode !== 'select') return null;
+  const hv = UIS.hover; if (!hv || !inb(hv[0], hv[1])) return null;
+  const i = idx(hv[0], hv[1]), o = S.occ[i], b = o > 0 ? BY.get(o) : null;
+  return b && (b.kind === 'depot' || (isPort(b.kind) && b.link)) ? b : null;
 }
 
 // ---------- 42. problems list ----------

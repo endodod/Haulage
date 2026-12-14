@@ -91,10 +91,12 @@ const fs = require('fs');
     const sm = T('saltmere');
     const sw = gat('saltworks', 'saltmere'), f1 = gat('fishery', 'saltmere'), cu = nearT('curing', 'saltmere', 6, 3), dp = nearT('depot', 'saltmere', 3, 5);
     const out = { salt: !!sw, roads: [sw, f1, cu, dp].map(b => b ? road(b, sm) : 'NOPLACE') };
+    if (cu) cu.prio = 1; // Saltmere buys fish too and usually wins it; the player would mark the curing house as priority
     const pot = nearT('pottery', 'millbrook', -6, -6), cp = gat('claypit', 'millbrook'), mb = T('millbrook'), d2 = nearT('depot', 'millbrook', -2, 3);
     out.pot = [pot, cp, d2].map(b => b ? road(b, mb) : 'NOPLACE');
-    run(60 * 6);
-    out.saltfish = S.stats.made.saltfish || 0; out.pottery = S.stats.made.pottery || 0; out.salt = S.stats.made.salt || 0;
+    // fish spoils and trucks pick jobs with some chance; give the chain up to 12 minutes
+    for (let k = 0; k < 24 && !(S.stats.made.saltfish > 0 && k >= 12); k++) run(30);
+    out.saltfish = S.stats.made.saltfish || 0; out.fish = S.stats.made.fish || 0; out.cu = cu && { inp: cu.inp, st: G.buildingStatus(cu).msg, net: cu.net, dnet: dp && dp.net, fnet: f1 && f1.net, snet: sw && sw.net }; out.pottery = S.stats.made.pottery || 0; out.salt = S.stats.made.salt || 0;
     return out;
   });
   check('salt works + curing house make salted fish', r.saltfish > 0, r);

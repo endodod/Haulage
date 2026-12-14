@@ -501,6 +501,25 @@ function drawScaffold(g, b, x0, y0, W0, H0, t) {
   g.fillStyle = '#d9b48a'; for (let y = bot - 10; y >= bot - h; y -= 20) { g.fillRect(x0 + 2, y - 1.5, W0 - 4, 3); }
 }
 
+// zoomed far out, buildings become clean flat icons (45.F2): a rounded tile in the roof colour with
+// a white rim; towns are drawn as before, their labels carry the names
+const ICON_Z = .34;
+function drawBuildingIcons(g, vis) {
+  const lw = 2.2 / cam.z;
+  for (const b of S.bld) {
+    if (!vis(b.x, b.y, b.w, b.h)) continue;
+    if (b.kind === 'town') { drawBuilding(g, b, 0, false); continue; }
+    const K = KINDS[b.kind], c = b.kind === 'depot' ? (b.color || K.roof) : K.roof, x = b.x * TS, y = b.y * TS, w = b.w * TS, h = b.h * TS;
+    g.fillStyle = 'rgba(60,45,30,.25)'; rr(g, x + 4, y + 7, w - 6, h - 6, 12); g.fill();
+    g.fillStyle = c; rr(g, x + 3, y + 3, w - 6, h - 6, 12); g.fill();
+    g.strokeStyle = '#fffaf0'; g.lineWidth = lw; g.stroke();
+    const st = (isGather(b.kind) || isMake(b.kind)) && stalledNow(b);
+    const mark = K.out ? GOODS[K.out].c : isPort(b.kind) ? '#fffaf0' : b.kind === 'depot' ? '#fffaf0' : null;
+    if (mark) { g.fillStyle = mark; g.beginPath(); g.arc(x + w / 2, y + h / 2, Math.min(w, h) * .2, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = lw * .6; g.stroke(); }
+    if (st) { g.fillStyle = 'rgba(200,190,180,.6)'; rr(g, x + 3, y + 3, w - 6, h - 6, 12); g.fill(); }
+  }
+}
+
 // ---------------- vehicles ----------------
 // opt.reefer: white insulated box with a blue stripe (45.C1); opt.long: extra box length for bigger trucks
 function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha, opt) {
@@ -1155,12 +1174,32 @@ function updateLockMask() {
   const lk = S.chapter + (isFree() ? 100 : 0);
   if (lockCh !== lk) {
     lockCh = lk;
-    lockMask = landMask(i => W.ter[i] !== WATER && W.reg[i] && !regionOpen(W.reg[i]) ? [96, 92, 108, 120] : [96, 92, 108, 0]);
+    // soft parchment fog with a little mottling (45.F5)
+    lockMask = landMask(i => W.ter[i] !== WATER && W.reg[i] && !regionOpen(W.reg[i]) ? [232 - hash2(i, 7) * 18 | 0, 220 - hash2(i, 7) * 18 | 0, 192 - hash2(i, 7) * 14 | 0, 150 + hash2(i % MW >> 1, (i / MW | 0) >> 1) * 40 | 0] : [232, 220, 192, 0]);
+    lockBorder = regionBorders(0);
   }
+}
+let lockBorder = null;
+// border lines between regions as one Path2D; open = 0: only where open land meets locked land; -1: all regions
+function regionBorders(open) {
+  const P = new Path2D(), land = i => W.ter[i] !== WATER && W.reg[i];
+  const edge = (a, b) => land(a) && land(b) && W.reg[a] !== W.reg[b] && (open < 0 || regionOpen(W.reg[a]) !== regionOpen(W.reg[b]));
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = idx(x, y);
+    if (x + 1 < MW && edge(i, i + 1)) { P.moveTo((x + 1) * TS, y * TS); P.lineTo((x + 1) * TS, (y + 1) * TS); }
+    if (y + 1 < MH && edge(i, i + MW)) { P.moveTo(x * TS, (y + 1) * TS); P.lineTo((x + 1) * TS, (y + 1) * TS); }
+  }
+  return P;
+}
+let allBorders = null;
+function drawLockBorder(g, t) {
+  if (!lockBorder) return;
+  g.save(); g.strokeStyle = 'rgba(120,100,80,.55)'; g.lineWidth = Math.max(2, 2.5 / cam.z); g.setLineDash([TS * .5, TS * .5]); g.lineDashOffset = -TS * .25; g.stroke(lockBorder); g.restore();
 }
 function drawOverlays(g) {
   drawSeasonTint(g);
   if (!compOn) drawMask(g, lockMask);
+  drawLockBorder(g);
   const w = winterAmt();
   if (w > 0 && compSnow !== 2) {
     if (!snowMask) snowMask = makeSnowMask();
@@ -1389,7 +1428,17 @@ function drawGhosts(g, t) {
     g.beginPath();
     p.tiles.forEach((i, k) => { const x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS; k ? g.lineTo(x, y) : g.moveTo(x, y); });
     if (p.tiles.length === 1) { const i = p.tiles[0]; g.lineTo((i % MW + .5) * TS + .1, (((i / MW) | 0) + .5) * TS); }
-    g.stroke(); g.restore();
+    g.stroke();
+    // marching dashes along the drag path (45.E4); a blocked plan shows a red dashed line to the cursor
+    g.globalAlpha = .9; g.lineWidth = 3; g.strokeStyle = '#fffdf6'; g.setLineDash([7, 9]); g.lineDashOffset = -t * 40;
+    g.beginPath(); p.tiles.forEach((i, k) => { const x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS; k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+    if (!p.ok && p._g != null && p.tiles.length) {
+      const a = p.tiles[0], b = p._g;
+      g.strokeStyle = '#d9534f'; g.lineWidth = 4; g.setLineDash([6, 7]);
+      g.beginPath(); g.moveTo((a % MW + .5) * TS, (((a / MW) | 0) + .5) * TS); g.lineTo((b % MW + .5) * TS, (((b / MW) | 0) + .5) * TS); g.stroke();
+      g.setLineDash([]); tileRect(g, b, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.95)');
+    }
+    g.setLineDash([]); g.restore();
     for (const i of p.tiles) if (W.ter[i] === WATER && !S.road[i]) tileRect(g, i, 'rgba(255,255,255,.25)', 'rgba(255,255,255,.7)');
   } else if (m === 'road' && UIS.hover) {
     const [x, y] = UIS.hover; if (inb(x, y)) tileRect(g, idx(x, y), 'rgba(255,255,255,.35)', 'rgba(255,255,255,.9)');
@@ -1425,9 +1474,13 @@ function drawGhosts(g, t) {
   }
   // selection outline (soft, rounded)
   const sb = UIS.sel && BY.get(UIS.sel);
-  if (sb) {
-    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; rr(g, sb.x * TS - 2, sb.y * TS - 2, sb.w * TS + 4, sb.h * TS + 4, 12); g.stroke();
-    g.strokeStyle = 'rgba(240,180,41,.95)'; g.lineWidth = 1.5; rr(g, sb.x * TS - 4.5, sb.y * TS - 4.5, sb.w * TS + 9, sb.h * TS + 9, 14); g.stroke();
+  if (sb) { // soft pulsing glow (45.E5)
+    const pu = .5 + .5 * Math.sin(t * 3.2);
+    g.save();
+    g.shadowColor = `rgba(255,196,60,${.75 + .25 * pu})`; g.shadowBlur = (10 + pu * 10) * cam.z * DPR;
+    g.strokeStyle = `rgba(255,214,110,${.55 + .35 * pu})`; g.lineWidth = 3 + pu * 1.5; rr(g, sb.x * TS - 3, sb.y * TS - 3, sb.w * TS + 6, sb.h * TS + 6, 13); g.stroke();
+    g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; rr(g, sb.x * TS - 1, sb.y * TS - 1, sb.w * TS + 2, sb.h * TS + 2, 11); g.stroke();
+    g.restore();
   }
 }
 
@@ -1589,8 +1642,8 @@ function render(t, rdt) {
   drawRoads(ctx);
   drawBelts(ctx, t);
   watchBuildings(t);
-  drawBuildingShadows(ctx, vis);
-  for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
+  if (cam.z >= ICON_Z) drawBuildingShadows(ctx, vis);
+  if (cam.z < ICON_Z) drawBuildingIcons(ctx, vis); else for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t, b.lvl);
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
@@ -1609,6 +1662,8 @@ function render(t, rdt) {
   for (const L of S.links) if (L.type === 'rail' && linkVis(L)) drawTrain(ctx, L, t);
   drawFX(ctx);
   if (UIS.overlay === 'supply') drawSupplyWorld(ctx);
+  else if (UIS.overlay === 'traffic') drawTrafficWorld(ctx);
+  else if (UIS.overlay === 'regions') drawRegionsWorld(ctx);
   drawRoutes(ctx, t);
   drawCloudShadows(ctx, t, tx0, ty0, tx1, ty1);
   drawMist(ctx, t, tx0, ty0, tx1, ty1);

@@ -127,8 +127,12 @@ function congestTick() {
     const i = truckTile(tr); if (i < 0) continue;
     if (!congest[i]) congestList.push(i);
     if (congest[i] < 255) congest[i]++;
+    TRAFFIC.set(i, (TRAFFIC.get(i) || 0) + 1);
   }
+  // traffic heat for the map view (45.F3): fades slowly, so it shows the busy roads of the last minutes
+  if (++trafficN % 30 === 0) for (const [i, v] of TRAFFIC) { const n = v * .97; if (n < .5) TRAFFIC.delete(i); else TRAFFIC.set(i, n); }
 }
+const TRAFFIC = new Map(); let trafficN = 0;
 const congestAt = i => congest && i >= 0 ? congest[i] : 0;
 function congestMult(tr) {
   const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
