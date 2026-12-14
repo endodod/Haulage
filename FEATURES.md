@@ -275,9 +275,11 @@ A short note from a town's mayor at each chapter start and when a landmark is bu
 
 A second, bigger landmark per town at level 4 using the new goods (rope, clocks, books). Depends on: 25.
 
-## 39. Endless free play `[ ]`
+## ~~39. Endless free play~~ `[x]` done on `claude/project-thread-esbt24`
 
 After chapter 10 (and in free play), towns level past 4 with growing wants, and village sites (point 19) keep appearing. Depends on: 19.
+
+Done: in free play (and after winning the campaign) towns keep growing up to level 12. Each level past a town's top adds one more wanted good from a fixed per-town list of luxuries (`endlessExtra`), and needs 60% more growth points than the last. Ten more hand-placed village sites appear once the first nine are used. Campaign towns still stop at their top level. Code in `endless.js`. Playtest: `tools/playtest/transport.js`.
 
 ### Quality of life
 
@@ -407,6 +409,7 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): train fuel can stall rail lines that have no coal on any stop's roads, for example a line inside the Valley, as soon as chapter 5 starts. The campaign bot has to feed coal (or charcoal) to its stations, and the chapter 5 intro could mention it.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
+- Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
 - Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
 - Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
