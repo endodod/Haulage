@@ -88,29 +88,36 @@ Like `planAir` but with a range cap (about 40 tiles), medium cost, 2 × 2 pads. 
 
 Done: Airship Mast (2 × 2), research *Airships* in chapter 8, range 40. Cable cars can't cross gorge tiles (`W.gorge`), so chapter 8 needs airships.
 
-## 7. Conveyor belts `[ ]`
+## ~~7. Conveyor belts~~ `[x]` done on `claude/project-thread-esbt24`
 
 Building-to-building link with no vehicle: up to 6 tiles, straight or L-shaped, fixed goods per minute. Quarry Hills chapter. Depends on: 3.
 
-## 8. Multi-stop lines `[ ]`
+
+Done: research *Conveyor Belts* (chapter 6). A producer's or warehouse's panel has "Build conveyor belt"; click the building it should feed (workshop, warehouse, town or linked station), up to 6 tiles, straight or L-shaped, on free ground. One good every 2.5 s, $80 + $25/tile, upkeep $3/day. Code in `network.js` (`S.belts`, saved); remove from the panel or with the Remove tool. Playtest: `tools/playtest/transport.js`.
+
+## ~~8. Multi-stop lines~~ `[x]` done on `claude/project-thread-esbt24`
 
 Lines with 3+ stops (`stops: [ids]`), per-stop `linkDemand()`, build mode that adds stops one by one, and a route list in the station panel. Biggest change in the plan; research in the Frost Uplands chapter. Depends on: 4.
 
-## 9. Pipelines `[ ]`
+Done: research *Multi-stop Lines* (chapter 5). Rail, barge, ferry, airship and flight lines can have any number of stops (`L.stops`, one leg per pair, `L.legs`); cable cars stay two-ended. Add stops one by one from either end ("Add a stop after this one" in the station panel; with the research, link mode keeps going from the new end until right-click). The station panel lists the route, with "Remove stop" (a middle stop re-joins its neighbours). The vehicle runs back and forth, drops cargo addressed to each stop (`veh.dest`) and loads what stops ahead need (`L.need`, per stop, from `linkDemand`). Removing a station takes it off its line. Old saves load as 2-stop lines. Playtest: `tools/playtest/transport.js`.
+
+## ~~9. Pipelines~~ `[x]` done on `claude/project-thread-esbt24`
 
 Continuous link for liquid goods (`GOODS.x.liquid = 1`: milk, wine, water), laid like rails. Crown Coast chapter. Depends on: 3, and water from point 10.
 
-## 10. New resources and chains `[~]` workstream B, `claude/project-thread-kiii4e`
+Done: research *Pipelines* (chapter 10) unlocks the Pipeline Pump (2 × 2, $550). Link two pumps from the pump's panel; the pipe is routed like rails (same A*, 70% of the cost) but buried, so it blocks nothing. Only liquid goods (`GOODS.x.liquid`: milk, wine, water, cider) are requested and flow, 40 a day each way (more with upgraded pumps), with no vehicle (`pipeFlow` in `network.js`). Upkeep $12/day per pipe. Pipes stay two-ended. Playtest: `tools/playtest/transport.js`.
+
+## ~~10. New resources and chains~~ `[x]` all eight chains done (workstream B, `chains.js`, playtest `goods.js`)
 
 One agent per chain is fine; they share `data.js`, so merge one at a time. See `docs/HANDOFF.md`, section 3, for the checklist of places to touch.
-- 10a. Orchards → Cider Press (seasonal orchards). Lakelands.
-- 10b. Ice House (ice stops warehouse spoilage). Frost Uplands.
-- 10c. Stone Quarry → Mason; later landmarks need stonework. Quarry Hills.
-- 10d. Beehives → Candle Maker (honey, wax, candles). Bramble Heath.
-- 10e. Silver Mine → Jeweller (rare, high value). Silver Peaks.
+- ~~10a. Orchards → Cider Press (seasonal orchards). Lakelands.~~ `[x]` Orchard (apple orchard deposit, works in summer and autumn only) → Cider Press; research *Orchards* (ch. 3). Fernwick wants cider from level 3, Millbrook at 4.
+- ~~10b. Ice House (ice stops warehouse spoilage). Frost Uplands.~~ `[x]` Ice House on frozen ponds; research *Ice Cutting* (ch. 5). Warehouses holding perishables ask for ice; with ice in stock nothing spoils there; ice melts 2 a day.
+- ~~10c. Stone Quarry → Mason; later landmarks need stonework. Quarry Hills.~~ `[x]` Research *Masonry* (ch. 6). Stonebridge wants stonework from level 3; the Great Bridge, Observatory and Royal Palace need it.
+- ~~10d. Beehives → Candle Maker (honey, wax, candles). Bramble Heath.~~ `[x]` Beehives on heath flowers make honey plus wax as a by-product (`KINDS.x.by`, the first building with two outputs) → Candle Maker; research *Beekeeping* (ch. 7). Honeyford wants honey and candles.
+- ~~10e. Silver Mine → Jeweller (rare, high value). Silver Peaks.~~ `[x]` Research *Silversmithing* (ch. 8); jewellery sells for $120. Silverdale (level 4) and Kingsport (level 5) want it.
 - ~~10f. Water (wells or pumps) for pipelines. Crown Coast.~~ `[x]` Water Well (research *Waterworks*, ch. 10), `GOODS.water`; milk, wine and water have `liquid: 1`. Kingsport wants water from level 3.
-- 10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.
-- 10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.
+- ~~10g. Mail between towns (towns as producers in `offers()`; lines paid both ways). Bramble Heath.~~ `[x]` Research *Post Office* (ch. 7). Towns of level 2+ write mail; every open town takes mail from the others (also across lines); $10 a letter.
+- ~~10h. Waste → Recycling Plant → bricks (towns level 3+ make waste). Crown Coast.~~ `[x]` From chapter 10 (and in free play) towns of level 3+ make waste; a town at 30 waste costs 1 reputation a day. Recycling Plant (3 waste → bricks), research *Recycling* (ch. 10).
 
 ## 11. Difficulty scaling `[ ]`
 
@@ -119,6 +126,12 @@ Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing g
 ## 12. Balance pass with the 10-chapter bot `[ ]`
 
 Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, ending money and reputation per chapter in a table; tune until each chapter is beatable. Depends on: 11.
+
+Also balance everything the new features added, in a full campaign:
+- Teach the campaign bot to build and use the new chains (cider, ice, stonework, honey and candles, jewellery, mail, waste and recycling, water, imports, and later 25a–25i), the new transport (barges, belts, pipelines, multi-stop lines) and the economy features (saturation, market, loans).
+- Tune prices, recipe times, research costs and chapters, town wants, waste and mail rates, deposit reserves (point 17) and event frequency, so every chain is worth building and no single good dominates income.
+- Check that each new mechanic shows up in its chapter (for example ice in chapter 5, mail in 7, waste in 10) and doesn't punish the player before they can deal with it.
+- Done when: the bot finishes all 10 chapters on time using the new chains, and the table shows no chapter that is too easy or too hard.
 
 ## 13. Docs, tests and screenshots `[ ]`
 
@@ -182,19 +195,19 @@ Smelters, kilns, glassworks and coal mines lower growth in towns within 12 tiles
 
 ### Production and goods
 
-## 25. New goods and chains `[ ]`
+## ~~25. New goods and chains~~ `[x]` all done (workstream B, `chains.js`, playtest `goods.js`)
 
 Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, merged one at a time.
-- 25a. Charcoal Burner: 2 logs → coal (slow). Lets coal-less regions heat cold towns.
-- 25b. Flax (new lakeside deposit) → Linen → Rope. Rope is needed to upgrade harbours and docks to level 2/3.
-- 25c. Tar Kiln: logs + coal → tar. Ferries and barges use a little tar per trip.
-- 25d. Leather: the Dairy also makes hides (first building with two outputs) → Tannery → Shoes, wanted by towns at level 3.
-- 25e. Heath flowers (Bramble Heath deposit) → Dye Works → dye; Weaver with dye makes fine cloth.
-- 25f. Herbs + honey → Remedies, plus a "sickness" event a town recovers from with remedies. Depends on: 10d.
-- 25g. Clockmaker: iron + glass + tools → clocks (luxury, Kingsport level 5).
-- 25h. Bookbinder: paper + leather → books. Depends on: 25d.
-- 25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.
-- 25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.
+- ~~25a. Charcoal Burner: 2 logs → coal (slow). Lets coal-less regions heat cold towns.~~ `[x]` Research *Charcoal Burning* (ch. 5), 10 s per craft.
+- ~~25b. Flax (new lakeside deposit) → Linen → Rope. Rope is needed to upgrade harbours and docks to level 2/3.~~ `[x]` Flax fields by the Lakelands lakes; Flax Farm → Linen Mill → Ropewalk, research *Ropemaking* (ch. 3). Docks and harbours ask for rope and need 10 / 20 delivered to reach level 2 / 3.
+- ~~25c. Tar Kiln: logs + coal → tar. Ferries and barges use a little tar per trip.~~ `[x]` Research *Tar Boiling* (ch. 4). Linked docks and harbours ask for tar; a ferry or barge leaving with tar uses 1 and sails 25% faster (a bonus, not a penalty, so old routes keep working).
+- ~~25d. Leather: the Dairy also makes hides (first building with two outputs) → Tannery → Shoes, wanted by towns at level 3.~~ `[x]` Research *Tanning* (ch. 7): dairies also make hides (1 per 2 milk) → Tannery (leather) → Cobbler (shoes). Honeyford, Stonebridge, Vinerest and Kingsport want shoes from level 3.
+- ~~25e. Heath flowers (Bramble Heath deposit) → Dye Works → dye; Weaver with dye makes fine cloth.~~ `[x]` Research *Dyeing* (ch. 7): Flower Meadow on heath flowers → Dye Works. A weaver with dye in stock makes fine cloth ($62) instead of cloth.
+- ~~25f. Herbs + honey → Remedies, plus a "sickness" event a town recovers from with remedies. Depends on: 10d.~~ `[x]` Research *Herbal Remedies* (ch. 7, needs Beekeeping): Herb Garden on meadows + honey → Apothecary. After that research a town of level 2+ can fall sick (about 1 day in 8): half growth until 10 remedies arrive; cured +3 reputation, not cured in 5 days −4.
+- ~~25g. Clockmaker: iron + glass + tools → clocks (luxury, Kingsport level 5).~~ `[x]` Research *Clockmaking* (ch. 9), $110.
+- ~~25h. Bookbinder: paper + leather → books. Depends on: 25d.~~ `[x]` Research *Bookbinding* (ch. 8). Woolhaven and Silverdale (level 4) and Kingsport (level 5) want books.
+- ~~25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.~~ `[x]` Peat bogs in the Lakelands, Peat Cutter, research *Peat Cutting* (ch. 3). Cold towns ask for peat; 1 peat warms like 0.6 coal.
+- ~~25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.~~ `[x]` Every 2–4 days a ship lands 8–14 spices or tea at the market harbour; trucks take them to towns (Kingsport level 5, Saltmere and Woolhaven level 4).
 
 ## 26. Building specialisation at level 3 `[ ]`
 
@@ -206,13 +219,17 @@ A workshop whose input building touches it works 15% faster ("short haul"). One 
 
 ### Transport and network
 
-## 28. Road congestion and highways `[ ]`
+## ~~28. Road congestion and highways~~ `[x]` done on `claude/project-thread-esbt24`
 
 Trucks slow down on road tiles shared with many trucks. Research *Highways* (chapter 6) lets you upgrade a road tile to two lanes (no slowdown). Rendered as a wider road.
 
-## 29. Train fuel `[ ]`
+Done: a road tile with more than 3 moving trucks slows them (15% per extra truck, down to 45%; building entrances excepted). Research *Highways* (chapter 6): Shift-drag in road mode builds or upgrades roads to highways ($25/tile extra, `S.road = 2`, saved as `hw`), drawn wider with a yellow centre line; trucks never jam there. Code in `network.js`. Playtest: `tools/playtest/transport.js`.
+
+## ~~29. Train fuel~~ `[x]` done on `claude/project-thread-esbt24`
 
 From chapter 5, trains burn coal: each trip takes 1 coal from the departing station's stock; without coal the train waits. Stations list coal as a wanted good. Toggle per chapter in `CHAPTERS`.
+
+Done: `CHAPTERS[].fuel` is set from chapter 5 on (and always in free play). Each train trip burns 1 coal from the train's tender (4 trips), which fills up at any stop with coal; rail stations ask trucks for up to 8 coal (`b.fuel`, saved). Without coal the train waits and its stations say so. Charcoal (25a) works as coal. A toast explains it when it switches on. Code in `network.js`. Playtest: `tools/playtest/transport.js`.
 
 ## ~~30. Vehicle age and breakdowns~~ `[x]` done on `claude/project-thread-esbt24`
 
@@ -380,6 +397,18 @@ Grouped so that each workstream mostly touches different code. `data.js` and `si
 Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) needs 16 (C); 38 (E) needs 25 (B); 39 (D) needs 19 (C); 29 (A) adds coal demand at stations, coordinate with B's charcoal (25a). Do those points late in their workstream.
 
 ---
+
+## Bugs and balance notes
+
+Found while building; fix or tune these as their own points.
+
+- ~~Bug: `tools/playtest/transport.js` multi-stop check failed about 1 run in 3.~~ `[x]` Cause: a random rockfall in the Quarry Hills blocked the road to the far station. The playtest now switches random events off.
+- Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed once in 4 runs (saltfish 0) on main after 25a–25i; likely random events or the new chains taking the fish. Not caused by transport changes; worth switching events off in that test too.
+- Balance (for 12): train fuel can stall rail lines that have no coal on any stop's roads, for example a line inside the Valley, as soon as chapter 5 starts. The campaign bot has to feed coal (or charcoal) to its stations, and the chapter 5 intro could mention it.
+- Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
+- Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
+- Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
+- Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).
 
 ## Not planned
 

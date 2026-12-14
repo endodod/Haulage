@@ -22,7 +22,7 @@ const evTileAt = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / 
 // candidate hazard events for the picker in makeEvent(); each needs its region open and something there to hit
 function hazardCands() {
   const c = [], se = seasonIdx();
-  const linkIn = (type, reg) => S.links.some(L => L.type === type && [BY.get(L.a), BY.get(L.b)].some(b => b && bReg(b) === reg));
+  const linkIn = (type, reg) => S.links.some(L => L.type === type && linkStops(L).some(b => b && bReg(b) === reg));
   if (regionOpen(3) && se === 0 && linkIn('river', 3)) c.push({ type: 'flood', reg: 3, len: HZ.flood.len });
   if (regionOpen(6)) {
     const roads = [];
@@ -55,7 +55,7 @@ const burning = b => S.events.some(e => e.type === 'wildfire' && e.x === b.x && 
 const hazardStop = b => (isGather(b.kind) || isMake(b.kind)) && burning(b);
 // river/cable links into a flooded or snowed-in region don't run; returns the event or null
 function linkHalted(L) {
-  const ends = [BY.get(L.a), BY.get(L.b)];
+  const ends = linkStops(L);
   for (const e of S.events) {
     if (e.type === 'flood' && L.type === 'river' && ends.some(b => b && bReg(b) === e.reg)) return e;
     if ((e.type === 'avalanche' || e.type === 'blizzard') && L.type === 'cable' && ends.some(b => b && bReg(b) === e.reg)) return e;

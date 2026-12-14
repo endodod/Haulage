@@ -1,0 +1,207 @@
+'use strict';
+// ======================= transport network extras =======================
+// 7. Conveyor belts: a short building-to-building link with no vehicle.
+// 28. Road congestion and highways.
+// 9. Pipelines: a link type ('pipe') between two Pipeline Pumps with no vehicle.
+// 29. Train fuel: from chapter 5 trains burn coal.
+// sim.js calls into this file through a few small hooks (look for "belt" there).
+
+// ---------------- 7. conveyor belts ----------------
+const BELT_MAX = 6;           // tiles
+const BELT_TIME = 2.5;        // seconds per good (24 goods a day)
+const BELT_COST = 80, BELT_TILE = 25;
+const BELT_OCC = -2;          // S.occ value of a belt tile
+const beltSrcOk = b => b && (isGather(b.kind) || isMake(b.kind) || b.kind === 'warehouse');
+const beltDstOk = b => b && (isMake(b.kind) || b.kind === 'warehouse' || (b.kind === 'town' && !b.site) || (isPort(b.kind) && !!b.link));
+const beltsOf = b => (S.belts || []).filter(l => l.a === b.id || l.b === b.id);
+const beltAt = i => (S.belts || []).find(l => l.tiles.includes(i));
+const beltFree = i => {
+  const t = W.ter[i];
+  return t !== WATER && t !== MTN && t !== CLIFF && tileOpen(i) && !S.occ[i] && !S.road[i] && !S.rail[i];
+};
+// tiles right next to a building (not its entrance)
+function beltEdge(b) {
+  const out = [];
+  for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) {
+    const inX = x >= b.x && x < b.x + b.w, inY = y >= b.y && y < b.y + b.h;
+    if (inX === inY || !inb(x, y)) continue; // inside, or a corner
+    const i = idx(x, y); if (i !== b.ent) out.push(i);
+  }
+  return out;
+}
+function beltLine(x0, y0, x1, y1) {
+  const out = [], dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0);
+  let x = x0, y = y0; out.push(idx(x, y));
+  while (x !== x1 || y !== y1) { if (x !== x1) x += dx; else y += dy; out.push(idx(x, y)); }
+  return out;
+}
+// straight or L-shaped, at most BELT_MAX tiles, on free ground
+function planBelt(a, b) {
+  const no = reason => ({ ok: false, reason, cost: 0, tiles: [] });
+  if (!S.research.conveyors) return no('Needs research: Conveyor Belts');
+  if (!beltSrcOk(a)) return no('Belts start at a producer or a warehouse');
+  if (!b || a === b) return no('Click the building the belt should feed');
+  if (!beltDstOk(b)) return no(b.kind === 'town' && b.site ? 'Village sites take trucks only' : isPort(b.kind) ? 'Link this station first' : 'Belts feed workshops, warehouses, towns and stations');
+  if (S.belts.some(l => l.a === a.id && l.b === b.id)) return no('These two are already joined by a belt');
+  const E = beltEdge(b);
+  let best = null;
+  for (const s of beltEdge(a)) {
+    const sx = s % MW, sy = (s / MW) | 0;
+    for (const e of E) {
+      const ex = e % MW, ey = (e / MW) | 0;
+      if (Math.abs(sx - ex) + Math.abs(sy - ey) + 1 > BELT_MAX) continue;
+      const opts = sx === ex || sy === ey ? [beltLine(sx, sy, ex, ey)]
+        : [beltLine(sx, sy, ex, sy).concat(beltLine(ex, sy, ex, ey).slice(1)), beltLine(sx, sy, sx, ey).concat(beltLine(sx, ey, ex, ey).slice(1))];
+      for (const t of opts) {
+        if (best && t.length >= best.length) continue;
+        if (t.every(beltFree)) best = t;
+      }
+    }
+  }
+  if (!best) return no(`No free straight or L-shaped path of up to ${BELT_MAX} tiles`);
+  const cost = BELT_COST + BELT_TILE * best.length;
+  if (S.money < cost) return { ok: false, reason: 'Not enough money', cost, tiles: best };
+  return { ok: true, reason: '', cost, tiles: best };
+}
+function buildBelt(a, b, plan, free) {
+  if (!plan || !plan.ok) return null;
+  if (!free) spend(plan.cost);
+  const l = { id: S.nextId++, a: a.id, b: b.id, tiles: plan.tiles.slice(), cost: plan.cost, prog: 0, moved: -99, g: null };
+  for (const i of l.tiles) S.occ[i] = BELT_OCC;
+  S.belts.push(l);
+  if (!free) HOOK.sound('road');
+  return l;
+}
+function removeBelt(l, refund) {
+  if (!l) return 0;
+  for (const i of l.tiles) if (S.occ[i] === BELT_OCC) S.occ[i] = 0;
+  S.belts.splice(S.belts.indexOf(l), 1);
+  const r = refund ? Math.round(l.cost * .5) : 0;
+  S.money += r;
+  return r;
+}
+// what the source can put on the belt right now
+function beltGood(l, A, B) {
+  const takes = g => needs(B).some(k => (k.g === g || (k.g === '*' && B.mode[g] !== 0 && A.kind !== 'warehouse')) && k.n >= 1);
+  if (isGather(A.kind) || isMake(A.kind)) {
+    const g = KINDS[A.kind].out;
+    return A.out - (A.resOut[g] || 0) >= 1 && takes(g) ? g : null;
+  }
+  for (const g in A.store) if (A.store[g] - (A.resOut[g] || 0) >= 1 && takes(g)) return g;
+  return null;
+}
+function beltTick(dt) {
+  if (!S.belts) S.belts = [];
+  for (const l of S.belts) {
+    const A = BY.get(l.a), B = BY.get(l.b); if (!A || !B) continue;
+    l.prog = Math.min(1, l.prog + dt / BELT_TIME);
+    if (l.prog < 1) continue;
+    const g = beltGood(l, A, B);
+    if (!g) continue;
+    l.prog = 0; l.g = g; l.moved = S.t;
+    if (A.kind === 'warehouse') add(A.store, g, -1); else A.out--;
+    deliver(B, g, 1, null);
+  }
+}
+const beltRunning = l => S.t - l.moved < BELT_TIME * 1.5;
+function beltSave(data) { data.belts = (S.belts || []).map(l => ({ a: l.a, b: l.b, tiles: l.tiles, cost: l.cost })); }
+function beltLoad(data, idmap) {
+  S.belts = [];
+  for (const d of data.belts || []) {
+    const a = idmap.get(d.a), b = idmap.get(d.b); if (!a || !b) continue;
+    buildBelt(a, b, { ok: true, tiles: d.tiles, cost: d.cost || 0 }, true);
+  }
+}
+
+// ---------------- 28. road congestion and highways ----------------
+// Trucks slow down on a road tile shared with many other trucks; highway tiles (S.road = 2) never jam.
+const CONGEST_FREE = 3, CONGEST_STEP = .15, CONGEST_MIN = .45, HW_TILE = 25;
+let congest = null, congestList = [];
+const truckTile = tr => { const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); return inb(x, y) ? idx(x, y) : -1; };
+function congestTick() {
+  if (!congest) congest = new Uint8Array(MW * MH);
+  for (const i of congestList) congest[i] = 0;
+  congestList.length = 0;
+  for (const tr of S.trucks) {
+    if (tr.state !== 'move') continue;
+    const i = truckTile(tr); if (i < 0) continue;
+    if (!congest[i]) congestList.push(i);
+    if (congest[i] < 255) congest[i]++;
+  }
+}
+const congestAt = i => congest && i >= 0 ? congest[i] : 0;
+function congestMult(tr) {
+  const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
+  const n = congestAt(i);
+  return n <= CONGEST_FREE ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - CONGEST_FREE));
+}
+// a highway plan: the road plan plus the upgrade of every tile that isn't a highway yet
+function planHighway(s, g) {
+  const p = planRoad(s, g); p.hw = true;
+  if (!S.research.highways) { p.ok = false; p.reason = 'Needs research: Highways'; return p; }
+  if (!p.tiles.length || (p.reason && p.reason !== 'Not enough money')) return p;
+  const up = p.tiles.filter(i => S.road[i] !== 2 && !entOf[i]).length;
+  p.cost += up * HW_TILE; p.up = up;
+  p.ok = p.cost <= S.money; p.reason = p.ok ? '' : 'Not enough money';
+  return p;
+}
+function buildHighway(plan) {
+  if (!plan || !plan.ok) return false;
+  let n = 0;
+  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] !== 2) { S.road[i] = 2; n++; } }
+  if (!n) return false;
+  spend(plan.cost);
+  roadsChanged(); HOOK.sound('road');
+  checkTrucksAfterRoadChange();
+  return true;
+}
+
+// ---------------- 9. pipelines ----------------
+// Laid like rails (same route finder, but underground: they don't block anything), liquids only.
+// Goods flow from each pump's send queue to the other pump continuously, both ways at once.
+const PIPE_TIME = 1.5;        // seconds per unit, each direction (40 a day)
+const isLiquid = g => !!(GOODS[g] && GOODS[g].liquid);
+const liquids = () => Object.keys(GOODS).filter(isLiquid);
+function planPipe(a, b) {
+  const p = planRail(a, b);
+  if (!p.ok) return Object.assign(p, { reason: 'No route — pipes can’t cross cliffs or open sea' });
+  p.cost = r10(p.cost * .7);
+  return p;
+}
+function pipeFlow(L, dt) {
+  const v = L.veh, A = BY.get(L.a), B = BY.get(L.b); if (!A || !B) return;
+  if (!v.pf) v.pf = [0, 0];
+  if (!v.flow) v.flow = {};
+  [[A, B, 0], [B, A, 1]].forEach(([X, Y, k]) => {
+    let g = null; for (const x in X.sendQ) if (X.sendQ[x] >= 1 && isLiquid(x)) { g = x; break; }
+    if (!g) { v.pf[k] = 0; return; }
+    v.pf[k] += dt / PIPE_TIME * LV.vcap[Math.min(A.lvl, B.lvl) - 1];
+    while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t }; }
+  });
+  v.state = (v.flow[0] && S.t - v.flow[0].t < 3) || (v.flow[1] && S.t - v.flow[1].t < 3) ? 'go' : 'wait';
+}
+
+// ---------------- 29. train fuel ----------------
+// From chapter 5 (CHAPTERS[].fuel) and in free play, each train trip burns 1 coal. Trains carry a small
+// tender (TANK trips) and fill it at any stop that has coal; rail stations ask trucks for coal.
+const FUEL_CAP = 8, TANK = 4;
+const fuelOn = () => isFree() || !!(CHAPTERS[S.chapter - 1] && CHAPTERS[S.chapter - 1].fuel);
+const burnsFuel = b => b && b.link && KINDS[b.kind].link === 'rail' && fuelOn();
+const fuelNeed = b => burnsFuel(b) ? Math.max(0, FUEL_CAP - (b.fuel || 0)) : 0;
+// coal delivered to a station tops up its fuel first; returns how much was used
+function fuelTake(b, n) { const f = Math.min(n, fuelNeed(b)); if (f > 0) b.fuel = (b.fuel || 0) + f; return f; }
+const trainTank = v => v.tank == null ? TANK : v.tank;
+function trainFuelOk(L, here) {
+  const v = L.veh;
+  if (L.type !== 'rail' || !fuelOn()) { v.nofuel = 0; return true; }
+  const t = trainTank(v), f = Math.min(TANK - t, Math.floor(here.fuel || 0));
+  if (f > 0) { here.fuel -= f; v.tank = t + f; }
+  v.nofuel = trainTank(v) < 1 ? 1 : 0;
+  return !v.nofuel;
+}
+function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(0, trainTank(L.veh) - 1); }
+function fuelTick() {
+  if (!fuelOn() || S.fuelNote) return;
+  S.fuelNote = 1;
+  if (S.links.some(L => L.type === 'rail')) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations.', 'big');
+}

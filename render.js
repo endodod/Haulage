@@ -222,7 +222,6 @@ function drawBuilding(g, b, t, ghost) {
       g.lineWidth = 1; g.strokeStyle = '#6b5a4a'; g.beginPath(); g.moveTo(x0 + 57, y0 + 12); g.lineTo(x0 + 57, y0 + 24 + Math.sin(t) * 2); g.stroke();
       g.fillStyle = '#c8473a'; rr(g, x0 + 54, y0 + 24 + Math.sin(t) * 2, 6, 5, 1); g.fill();
       for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3, '#7d6a58');
-      g.lineCap = 'butt';
       break;
     }
     case 'mast': {
@@ -232,6 +231,22 @@ function drawBuilding(g, b, t, ghost) {
       g.fillStyle = '#7d6a58'; rr(g, x0 + 38, y0 + 8, 5, 44, 2); g.fill();
       g.fillStyle = '#5b4b3c'; circ(g, x0 + 40.5, y0 + 8, 4, '#5b4b3c');
       g.fillStyle = '#c8473a'; g.beginPath(); g.moveTo(x0 + 43, y0 + 10); g.lineTo(x0 + 52 + Math.sin(t * 2) * 1.5, y0 + 13); g.lineTo(x0 + 43, y0 + 16); g.fill();
+      break;
+    }
+    case 'pump': {
+      g.fillStyle = '#d6d0c3'; rr(g, x0 + 3, y0 + 3, W0 - 6, H0 - 6, 9); g.fill();
+      block(g, x0 + 6, y0 + 26, 24, 22, 8, roof, wall);
+      // round tank with bands
+      g.fillStyle = 'rgba(40,35,25,.18)'; g.beginPath(); g.ellipse(x0 + 46, y0 + 46, 14, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#9fb3c2'; rr(g, x0 + 33, y0 + 14, 26, 32, 7); g.fill();
+      g.fillStyle = '#b9cad6'; g.beginPath(); g.ellipse(x0 + 46, y0 + 15, 13, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#7f93a3'; g.fillRect(x0 + 33, y0 + 26, 26, 2.5); g.fillRect(x0 + 33, y0 + 36, 26, 2.5);
+      // valve wheel, turning while liquid flows
+      const on = b.link && S.links.find(l => l.id === b.link)?.veh.state === 'go';
+      g.save(); g.translate(x0 + 18, y0 + 16); g.rotate(on ? t * 2 : 0);
+      g.strokeStyle = '#c8473a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.moveTo(0, -6); g.lineTo(0, 6); g.stroke();
+      g.restore();
       break;
     }
     case 'cablecar': {
@@ -420,7 +435,7 @@ function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha) {
 }
 function drawTrain(g, L, t) {
   const v = L.veh, p = L.poly;
-  const movingFwd = v.state === 'go' ? v.end === 0 : v.end === 1; // facing toward B?
+  const movingFwd = vehFwd(v); // facing toward B?
   const sgn = movingFwd ? 1 : -1;
   const cargoList = []; for (const gname in v.cargo) for (let k = 0; k < v.cargo[gname]; k++) cargoList.push(GOODS[gname].c);
   for (let k = 3; k >= 0; k--) {
@@ -444,9 +459,9 @@ function drawTrain(g, L, t) {
 function drawPlane(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI);
-  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 120, edge) : 0;
   const sc = .9 + alt * .45;
   g.save(); g.translate(x + 10 * alt, y + 14 * alt); g.rotate(ang); g.scale(sc, sc);
@@ -461,9 +476,9 @@ function drawPlane(g, L, t) {
 function drawAirship(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const flip = goingB ? 1 : -1;
-  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 90, edge) : 0, bob = Math.sin(t * 1.3 + L.id) * 1.5 * alt;
   const ang = Math.atan2(Math.sin(a), Math.cos(a)) * .15 * flip;
   g.fillStyle = 'rgba(40,35,25,.16)'; g.beginPath(); g.ellipse(x + 14 * alt, y + 20 * alt, 18, 6, 0, 0, 7); g.fill();
@@ -480,7 +495,7 @@ function drawShip(g, L, t) {
   if (L.type === 'river') { drawBarge(g, L, t); return; }
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 2 + L.id) * .06;
   if (v.state === 'go') for (let k = 1; k <= 3; k++) {
     const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 9);
@@ -501,7 +516,7 @@ function drawShip(g, L, t) {
 function drawBarge(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 1.6 + L.id) * .03;
   if (v.state === 'go') for (let k = 1; k <= 2; k++) {
     const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 10);
@@ -554,6 +569,23 @@ function linkVis(L) {
   }
   const b = L._bb; return b.x1 >= VIS.tx0 && b.y1 >= VIS.ty0 && b.x0 <= VIS.tx1 && b.y0 <= VIS.ty1;
 }
+// pipelines: a buried pipe shows as a steel line with little joints; a pulse runs along while liquid flows
+function drawPipes(g, t) {
+  for (const L of S.links) {
+    if (L.type !== 'pipe' || !linkVis(L)) continue;
+    if (!L.sp) { L.sp = new Path2D(); L.poly.X.forEach((x, i) => i ? L.sp.lineTo(x, L.poly.Y[i]) : L.sp.moveTo(x, L.poly.Y[i])); }
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(60,70,80,.25)'; g.lineWidth = 9; g.stroke(L.sp);
+    g.strokeStyle = '#8ea3b3'; g.lineWidth = 6; g.stroke(L.sp);
+    g.strokeStyle = '#6f8597'; g.lineWidth = 8; g.setLineDash([2, 22]); g.stroke(L.sp); g.setLineDash([]);
+    const v = L.veh;
+    for (const k of [0, 1]) {
+      const f = v.flow && v.flow[k]; if (!f || S.t - f.t > 3) continue;
+      g.strokeStyle = GOODS[f.g].c; g.globalAlpha = .9; g.lineWidth = 2.6; g.setLineDash([6, 18]); g.lineDashOffset = (k ? 1 : -1) * t * 30; g.stroke(L.sp);
+    }
+    g.restore();
+  }
+}
 function drawSeaRoutes(g, t) {
   for (const L of S.links) {
     if (L.type !== 'sea' && L.type !== 'river' || !linkVis(L)) continue;
@@ -569,7 +601,7 @@ function planeShape(g) {
 }
 
 // ---------------- roads & rails ----------------
-let roadCache = { v: -1, path: null, bridges: [], tunnels: [] };
+let roadCache = { v: -1, path: null, hw: null, bridges: [], tunnels: [] };
 function roadConns(i) {
   const x = i % MW, y = (i / MW) | 0, c = [];
   for (let d = 0; d < 4; d++) {
@@ -581,11 +613,13 @@ function roadConns(i) {
   return c;
 }
 function buildRoadCache() {
-  const p = new Path2D(), bridges = [], tunnels = [];
+  const p = new Path2D(), hwp = new Path2D(), bridges = [], tunnels = [];
+  let hwN = 0;
   for (let i = 0; i < MW * MH; i++) {
     if (!S.road[i]) continue;
     const x = i % MW, y = (i / MW) | 0, cx = (x + .5) * TS, cy = (y + .5) * TS, H = TS / 2;
     const c = roadConns(i);
+    if (S.road[i] === 2) { hwN++; if (!c.length) { hwp.moveTo(cx - .5, cy); hwp.lineTo(cx + .5, cy); } for (const d of c) { hwp.moveTo(cx, cy); hwp.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } }
     if (W.ter[i] === WATER) bridges.push([i, c]);
     if (W.ter[i] === MTN) tunnels.push([i, c]);
     if (!c.length) { p.moveTo(cx - .5, cy); p.lineTo(cx + .5, cy); continue; }
@@ -596,7 +630,7 @@ function buildRoadCache() {
     }
     for (const d of c) { p.moveTo(cx, cy); p.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); }
   }
-  roadCache = { v: roadVersion, path: p, bridges, tunnels };
+  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, bridges, tunnels };
 }
 function drawRoads(g) {
   if (roadCache.v !== roadVersion) buildRoadCache();
@@ -615,6 +649,12 @@ function drawRoads(g) {
   g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);
   g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; g.stroke(roadCache.path);
   if (paved && cam.z > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(roadCache.path); g.setLineDash([]); }
+  // highways: wider, darker asphalt with a double centre line
+  if (roadCache.hw) {
+    g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
+    g.strokeStyle = '#a9a49b'; g.lineWidth = 26; g.stroke(roadCache.hw);
+    if (cam.z > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(roadCache.hw); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; g.stroke(roadCache.hw); }
+  }
   // tunnels: shade the road where it runs under the mountain
   for (const [i, c] of roadCache.tunnels) {
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
@@ -669,7 +709,7 @@ function drawAirRoutes(g, t) {
   for (const L of S.links) {
     if (L.type !== 'air' && L.type !== 'airship' || !linkVis(L)) continue;
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5 / Math.max(.6, cam.z); g.setLineDash([10, 10]); g.lineDashOffset = -t * 12;
-    g.beginPath(); g.moveTo(L.poly.X[0], L.poly.Y[0]); g.lineTo(L.poly.X[1], L.poly.Y[1]); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    g.beginPath(); L.poly.X.forEach((x, i) => i ? g.lineTo(x, L.poly.Y[i]) : g.moveTo(x, L.poly.Y[i])); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
   }
 }
 
@@ -991,6 +1031,36 @@ function drawArrow(g, ex, ey, dir, col) {
   g.fillStyle = col; g.beginPath(); g.moveTo(9, 0); g.lineTo(-3, -8); g.lineTo(-3, -3.5); g.lineTo(-9, -3.5); g.lineTo(-9, 3.5); g.lineTo(-3, 3.5); g.lineTo(-3, 8); g.closePath(); g.fill();
   g.restore();
 }
+// conveyor belts: a dark rubber band with rollers, crates riding on it while it runs
+function beltPts(l) {
+  if (l.pts) return l.pts;
+  const c = i => [(i % MW + .5) * TS, (((i / MW) | 0) + .5) * TS], A = BY.get(l.a), B = BY.get(l.b);
+  const P = l.tiles.map(c);
+  const toward = (p, b) => { const cx = (b.x + b.w / 2) * TS, cy = (b.y + b.h / 2) * TS, dx = cx - p[0], dy = cy - p[1]; return Math.abs(dx) > Math.abs(dy) ? [p[0] + Math.sign(dx) * TS * .5, p[1]] : [p[0], p[1] + Math.sign(dy) * TS * .5]; };
+  if (A) P.unshift(toward(P[0], A)); if (B) P.push(toward(P[P.length - 1], B));
+  return (l.pts = mkPoly(P));
+}
+function strokeBelt(g, P, ok) {
+  g.save(); g.lineCap = 'butt'; g.lineJoin = 'round';
+  g.beginPath(); P.X.forEach((x, k) => k ? g.lineTo(x, P.Y[k]) : g.moveTo(x, P.Y[k]));
+  g.strokeStyle = ok === false ? 'rgba(224,122,110,.7)' : ok ? 'rgba(127,191,122,.7)' : '#8d8478'; g.lineWidth = 16; g.stroke();
+  if (ok == null) { g.strokeStyle = '#4a4540'; g.lineWidth = 11; g.stroke(); g.strokeStyle = '#6a635b'; g.lineWidth = 11; g.setLineDash([1.5, 5]); g.stroke(); g.setLineDash([]); }
+  g.restore();
+}
+function drawBelts(g, t) {
+  for (const l of S.belts || []) {
+    const P = beltPts(l);
+    strokeBelt(g, P);
+    if (!beltRunning(l) || !l.g) continue;
+    const sp = TS * .8, off = (t * sp) % 16;
+    g.fillStyle = GOODS[l.g].c;
+    for (let s = off; s < P.total; s += 16) { const [x, y] = polyAt(P, s); rr(g, x - 3, y - 3, 6, 6, 1.5); g.fill(); }
+  }
+  if (UIS.mode === 'belt' && UIS.beltPlan && UIS.beltPlan.tiles.length) {
+    const c = i => [(i % MW + .5) * TS, (((i / MW) | 0) + .5) * TS];
+    strokeBelt(g, mkPoly(UIS.beltPlan.tiles.length > 1 ? UIS.beltPlan.tiles.map(c) : [c(UIS.beltPlan.tiles[0]), c(UIS.beltPlan.tiles[0]).map(v => v + .1)]), UIS.beltPlan.ok);
+  }
+}
 function drawGhosts(g, t) {
   const m = UIS.mode;
   if (m === 'build' && UIS.hover) {
@@ -1032,6 +1102,7 @@ function drawGhosts(g, t) {
         const i = idx(x, y), o = S.occ[i];
         const b = o > 0 ? BY.get(o) : entOf[i] ? BY.get(entOf[i]) : null;
         if (b && b.kind !== 'town') { g.fillStyle = 'rgba(230,90,80,.35)'; rr(g, b.x * TS + 2, b.y * TS + 2, b.w * TS - 4, b.h * TS - 4, 10); g.fill(); }
+        else if (o === BELT_OCC) { const l = beltAt(i); if (l) for (const k of l.tiles) tileRect(g, k, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)'); }
         else if (S.road[i]) tileRect(g, i, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)');
       }
     }
@@ -1141,9 +1212,11 @@ function render(t, rdt) {
   drawFog(ctx);
   drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1);
   drawSeaRoutes(ctx, t);
+  drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
   drawRails(ctx);
   drawRoads(ctx);
+  drawBelts(ctx, t);
   for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuilding(ctx, b, t, false);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);

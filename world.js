@@ -105,7 +105,7 @@ function genWorld() {
       if (d > r || town[i] >= 0) continue;
       const tt = ter[i];
       if (water ? tt !== WATER : (tt === WATER || tt === MTN || tt === CLIFF)) continue;
-      if (t === 6 || t === 7) ter[i] = HILL;
+      if (t === 6 || t === 7 || t === 14 || t === 16) ter[i] = HILL;
       dep[i] = t;
     }
   };
@@ -136,7 +136,7 @@ function genWorld() {
 const PXT = 20, CHUNK = 40;
 function makeTerrain() {
   const N = MW * MH, landV = new Float32Array(N), hillV = new Float32Array(N), mtnV = new Float32Array(N), clV = new Float32Array(N), upV = new Float32Array(N);
-  const depV = []; for (let t = 0; t <= 16; t++) depV.push(new Float32Array(N));
+  const depV = []; for (let t = 0; t <= 24; t++) depV.push(new Float32Array(N));
   for (let i = 0; i < N; i++) {
     const t = W.ter[i];
     landV[i] = t === WATER ? 0 : 1; hillV[i] = t === HILL || t === MTN ? 1 : 0; mtnV[i] = t === MTN ? 1 : 0; clV[i] = t === CLIFF ? 1 : 0;
@@ -218,6 +218,13 @@ function makeTerrain() {
         else if (dt === 8) { cr = 120; cg = 116; cb = 112; if (h < .2) { cr = 70; cg = 66; cb = 66; } }
         else if (dt === 11) { const pan = ((px >> 3) + (py >> 3)) % 2 === 0, edge = (px % 8) < 1 || (py % 8) < 1; cr = pan ? 238 : 228; cg = pan ? 242 : 236; cb = pan ? 246 : 240; if (edge) { cr = 200; cg = 196; cb = 186; } }
         else if (dt === 9) { const s = Math.sin(px * .25 + Math.sin(py * .15) * 3) > .6; cr = s ? 232 : 244; cg = s ? 210 : 226; cb = s ? 160 : 182; }
+        else if (dt === 12) { const tree = ((px >> 3) + (py >> 3)) % 2 === 0 && (px % 8) > 1 && (py % 8) > 1; cr = tree ? 112 : 186; cg = tree ? 168 : 214; cb = tree ? 84 : 140; if (tree && h < .18) { cr = 222; cg = 80; cb = 64; } }
+        else if (dt === 13) { cr = 214; cg = 238; cb = 246; if (h < .1) { cr = 246; cg = 252; cb = 255; } else if (h < .16) { cr = 170; cg = 210; cb = 228; } }
+        else if (dt === 14) { cr = 176; cg = 170; cb = 160; if (h < .15) { cr = 140; cg = 134; cb = 126; } else if (h < .25) { cr = 206; cg = 202; cb = 194; } }
+        else if (dt === 15) { cr = 200; cg = 222; cb = 150; if (h < .06) { cr = 198; cg = 120; cb = 214; } else if (h < .1) { cr = 246; cg = 196; cb = 72; } else if (h < .13) { cr = 236; cg = 120; cb = 160; } }
+        else if (dt === 17) { const row = (py % 6) < 3; cr = row ? 150 : 176; cg = row ? 196 : 212; cb = row ? 120 : 140; if (h < .08) { cr = 120; cg = 150; cb = 220; } }
+        else if (dt === 18) { cr = 120; cg = 104; cb = 80; if (h < .14) { cr = 92; cg = 76; cb = 60; } else if (h < .22) { cr = 110; cg = 140; cb = 90; } }
+        else if (dt === 16) { cr = 160; cg = 158; cb = 168; if (h < .08) { cr = 236; cg = 240; cb = 248; } else if (h < .2) { cr = 120; cg = 118; cb = 128; } }
         else { cr = 196; cg = 230; cb = 170; if (h < .03) { cr = 255; cg = 236; cb = 120; } else if (h < .045) { cr = 255; cg = 255; cb = 255; } }
         if (F < .56) { cr *= .9; cg *= .9; cb *= .9; }
         r = lerp(r, cr, k); gg = lerp(gg, cg, k); b = lerp(b, cb, k);

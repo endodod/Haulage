@@ -14,7 +14,8 @@ const fs = require('fs');
   await pg.addScriptTag({ content: fs.readFileSync(__dirname + '/lib.js', 'utf8') });
   let fails = 0;
   const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
-  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); G.S.money = 1e6; });
+  // random events (a rockfall in the Quarry Hills, a storm) would make the checks flaky: switch them off
+  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); G.S.money = 1e6; G.S.nextEvent = 1e12; });
 
   // ---- 32. express goods per depot
   await fresh();
@@ -96,6 +97,136 @@ const fs = require('fs');
     return { broke, stuck, ok, age: vehAge(L.veh), broken: L.veh.broke > S.t };
   });
   check('breakdowns: an old train breaks down and stops; renewing fixes it', r.broke && r.stuck && r.ok && r.age === 0 && !r.broken, r);
+
+  // ---- 7. conveyor belts
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, gat, run, T } = H, S = G.S;
+    const farm = gat('farm', 'millbrook');
+    const noRes = planBelt(farm, farm).reason;
+    S.research.conveyors = 1;
+    // a bakery 2-4 tiles from the farm
+    let bak = null;
+    for (let r = 3; r <= 5 && !bak; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) { if (bak) break; for (let d = 0; d < 4 && !bak; d++) if (G.canPlace('bakery', farm.x + dx, farm.y + dy, d).ok) bak = G.placeBuilding('bakery', farm.x + dx, farm.y + dy, d); }
+    const plan = planBelt(farm, bak);
+    const far = planBelt(farm, T('ashford'));
+    const L = buildBelt(farm, bak, plan);
+    run(60);
+    const fed = { wheatIn: bak.inp.wheat || 0, bread: bak.out, made: S.stats.made.bread || 0 };
+    const st = G.buildingStatus(farm).msg;
+    G.saveGame(); G.loadGame();
+    const S2 = G.S, l2 = S2.belts[0], occ = l2 && l2.tiles.every(i => S2.occ[i] === BELT_OCC);
+    const f2 = S2.bld.find(b => b.kind === 'farm');
+    const m0 = S2.money; G.removeBuilding(f2);
+    return { noRes, ok: plan.ok, len: plan.tiles.length, far: far.reason, fed, st, saved: !!l2 && occ, after: S2.belts.length, freed: l2.tiles.every(i => S2.occ[i] === 0) };
+  });
+  check('belts: a farm feeds a bakery with no trucks; saved; removed with the building', r.noRes.includes('research') && r.ok && r.len <= 6 && !!r.far && (r.fed.made + r.fed.bread + r.fed.wheatIn) > 2 && !r.st.includes('depot') && r.saved && r.after === 0 && r.freed, r);
+
+  // ---- 8. multi-stop lines
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, nearT, gat, road, run, T } = H, S = G.S;
+    S.chapter = 6; S.research = { rail: 1 };
+    const mb = T('millbrook'), wh = T('woolhaven'), sb = T('stonebridge');
+    const A = nearIn('station', 120, 60, 1), B = nearIn('station', 150, 70, 2), C = nearIn('station', 196, 76, 6);
+    road(A, mb); road(B, wh); road(C, sb);
+    road(nearT('depot', 'millbrook', 2, 4), mb); road(nearT('depot', 'woolhaven', -6, 4), wh); road(nearT('depot', 'stonebridge', -6, 4), sb);
+    road(gat('farm', 'millbrook'), mb); road(gat('farm', 'millbrook'), mb); road(nearT('bakery', 'millbrook', 4, -3), mb); road(nearT('bakery', 'millbrook', -4, -3), mb);
+    const L = G.buildLink('rail', A, B, G.planLink('rail', A, B));
+    const noRes = planExtend(L, B, C).reason;
+    S.research.multistop = 1;
+    const p = planExtend(L, B, C), up0 = G.upkeepPerDay();
+    const ok = extendLink(L, B, C, p);
+    const up1 = G.upkeepPerDay();
+    A.sendQ.bread = 40; for (const x of [A, B, C]) x.fuel = 999; // chapter 6: trains burn coal
+    let seenMid = 0;
+    for (let k = 0; k < 300; k++) { run(1); if (L.veh.state === 'wait' && L.veh.at === 1) seenMid++; }
+    const got = { wh: S.stats.tg['woolhaven:bread'] || 0, sb: S.stats.tg['stonebridge:bread'] || 0 };
+    G.saveGame(); G.loadGame();
+    const S2 = G.S, L2 = S2.links[0];
+    const loaded = { stops: L2.stops.length, stopS: L2.stopS.map(Math.round), poly: Math.round(L2.poly.total) };
+    // remove the middle stop: the line joins its neighbours
+    const B2 = S2.bld.find(b => b.id === L2.stops[1]);
+    const why = removeStop(L2, B2);
+    const afterRm = { stops: L2.stops.length, bLinked: B2.link };
+    // add a stop in front of the first one
+    const D = nearIn('station', 112, 56, 1); road(D, H.T('millbrook'));
+    const A2 = S2.bld.find(b => b.id === L2.stops[0]);
+    const okF = extendLink(L2, A2, D, planExtend(L2, A2, D));
+    const sb0 = S2.stats.tg['stonebridge:bread'] || 0;
+    D.sendQ.bread = 30; D.fuel = 999;
+    run(300);
+    return { noRes, ok, upkeep: [up0, up1], seenMid, got, loaded, why, afterRm, okF, front: L2.stops[0] === D.id, sbMore: (S2.stats.tg['stonebridge:bread'] || 0) - sb0, s: Math.round(L2.veh.s), total: Math.round(L2.poly.total) };
+  });
+  check('multi-stop: needs research; a 3-stop line serves both far towns and stops in the middle', r.noRes.includes('Multi-stop') && r.ok && r.upkeep[1] > r.upkeep[0] && r.seenMid > 0 && r.got.wh > 0 && r.got.sb > 0, r);
+  check('multi-stop: saved with all stops; removing a middle stop and adding one at the front keep it running', r.loaded.stops === 3 && r.why === '' && r.afterRm.stops === 2 && !r.afterRm.bLinked && r.okF && r.front && r.sbMore > 0 && r.s >= 0 && r.s <= r.total, r);
+
+  // ---- 28. road congestion and highways
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, road, T } = H, S = G.S;
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 6); road(dep, mb);
+    const trs = S.trucks.filter(t => t.depot === dep.id);
+    // park all trucks on one road tile next to the town and pretend they are driving
+    const i = idx(TOWNS[mb.town].x - 2, TOWNS[mb.town].y + 3), x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS;
+    for (const t of trs) { t.state = 'move'; t.x = x; t.y = y; }
+    while (S.trucks.filter(t => t.depot === dep.id).length < 6) { const t = G.S.trucks[G.S.trucks.push({ ...trs[0], id: 9999 + G.S.trucks.length }) - 1]; }
+    congestTick();
+    const slow = congestMult(trs[0]);
+    const noRes = planHighway(mb.ent, dep.ent).reason;
+    S.research.highways = 1;
+    const p = planHighway(i, i + 3), m0 = S.money, built = buildHighway(p), paid = m0 - S.money;
+    congestTick();
+    const fast = congestMult(trs[0]);
+    G.saveGame(); G.loadGame();
+    return { reason: p.reason, slow, noRes, built, paid, up: p.up, fast, kept: G.S.road[i] === 2, road: G.S.road[i + 3] };
+  });
+  check('congestion: a crowded road tile slows trucks, a highway does not; needs research; saved', r.slow < 1 && r.noRes.includes('Highways') && r.built && r.paid > 0 && r.fast === 1 && r.kept, r);
+
+  // ---- 9. pipelines
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, run } = H, S = G.S;
+    S.chapter = 10; S.research = { pipelines: 1, coldstore: 1 };
+    const A = nearIn('pump', 100, 80, 1), B = nearIn('pump', 112, 84, 1);
+    const p = G.planLink('pipe', A, B), L = G.buildLink('pipe', A, B, p);
+    const railFree = L.tiles.every(i => !S.rail[i]);
+    A.sendQ = { milk: 10, bread: 5 }; B.sendQ = { wine: 6 };
+    run(30);
+    const st = { milkAtB: B.recv.milk || 0, wineAtA: A.recv.wine || 0, breadLeft: A.sendQ.bread || 0, state: L.veh.state };
+    G.saveGame(); G.loadGame();
+    const L2 = G.S.links[0];
+    return { ok: p.ok, cost: p.cost, railFree, st, saved: L2 && L2.type === 'pipe', status: G.buildingStatus(G.S.bld.find(b => b.kind === 'pump')).msg, ext: planExtend(L2, BY.get(L2.b), A).reason };
+  });
+  check('pipelines: liquids flow both ways without a vehicle, other goods stay, saved', r.ok && r.railFree && r.st.milkAtB >= 10 && r.st.wineAtA >= 6 && r.st.breadLeft === 5 && r.saved, r);
+
+  // ---- 29. train fuel
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn, nearT, gat, road, run, T } = H, S = G.S;
+    S.chapter = 2; S.research = { rail: 1, metallurgy: 1 };
+    const wh = T('woolhaven'), mb = T('millbrook');
+    const A = nearIn('station', 120, 60, 1), B = nearIn('station', 140, 60, 2);
+    road(A, mb); road(B, wh); road(nearT('depot', 'woolhaven', -6, 4), wh); road(nearT('depot', 'millbrook', 2, 4), mb);
+    const L = G.buildLink('rail', A, B, G.planLink('rail', A, B));
+    A.sendQ = { bread: 30 };
+    run(20);
+    const offRuns = L.veh.state === 'go' || sum(B.recv) > 0, offNeed = G.S.bld.includes(B) && needs(B).some(k => k.g === 'coal');
+    // chapter 5: fuel on; empty tender, no coal anywhere -> stuck
+    S.chapter = 5; L.veh.tank = 0; L.veh.state = 'wait'; L.veh.timer = 0; A.sendQ = { bread: 30 }; B.sendQ = {};
+    const s0 = L.veh.s; run(10);
+    const stuck = L.veh.state === 'wait' && L.veh.nofuel === 1 && G.buildingStatus(A).msg.includes('coal');
+    const wantsCoal = needs(A).some(k => k.g === 'coal');
+    // a coal mine on Woolhaven's side: trucks bring coal to B; give A some directly
+    road(H.gat('colliery', 'woolhaven'), wh);
+    deliver(A, 'coal', 3, null);
+    const aFuel = A.fuel;
+    run(240);
+    G.saveGame(); G.loadGame();
+    const B2 = G.S.bld.find(b => b.kind === 'station' && b.x === B.x && b.y === B.y);
+    return { offRuns, offNeed, stuck, wantsCoal, aFuel, moved: L.veh.s !== s0, bFuel: Math.round(B.fuel || 0), tank: L.veh.tank, savedFuel: Math.round(B2.fuel || 0), note: G.S.fuelNote };
+  });
+  check('train fuel: off before chapter 5; then an empty train waits for coal, stations ask for it, coal gets it going, saved', r.offRuns && !r.offNeed && r.stuck && r.wantsCoal && r.aFuel === 3 && r.moved && r.bFuel > 0 && r.savedFuel === r.bFuel && r.note === 1, r);
 
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');

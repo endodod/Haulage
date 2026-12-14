@@ -91,6 +91,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 | `data.js` | Goods, buildings, research, towns, regions, constants |
 | `world.js` | Map generation from the `MAP` data, and chunked terrain rendering |
 | `econ.js` | Economy and towns: price saturation, the Kingsport export market, loans, chained town requests, happiness, pollution and tree belts, workers, founding villages |
+| `chains.js` | Production chains: by-products (beehive wax), mail and waste from towns, ice for warehouses, spice and tea shipments at Kingsport |
 | `sim.js` | Simulation: roads, trucks and dispatch, rail/sea/cable/air links, production, seasons, spoilage, landmarks, events, reputation, contracts and the rival, chapters and stars, free play, save/load |
 | `render.js` | Canvas drawing: buildings, vehicles, overlays, labels |
 | `ui.js` | Dock, inspector, chapter card, contracts, ledger, modals, minimap, input |
@@ -111,6 +112,7 @@ node ui-qol.js             # statistics, copy hotkey and other quality-of-life f
 node ui-flows.js           # linking, warehouse modes, contracts, game over, retry, victory, reload
 node fixes-and-content.js  # regressions (parallel lines, save/load of lines, lost cargo) + new content
 node economy.js            # saturation, Kingsport market, loans, chained requests, happiness, pollution, workers, villages
+node goods.js              # production chains: water, cider, ice, stone, honey and candles, silver, mail, waste, imports
 ```
 
 They need the `playwright` package and a Chromium browser available to it. Screenshots they write are git-ignored.
