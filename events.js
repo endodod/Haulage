@@ -18,7 +18,7 @@ Object.assign(EVENT_INFO, Object.fromEntries(Object.entries(HZ).map(([k, v]) => 
 const ROCK_COST = 120, FOREVER = 1e12;
 const hzOn = (type, reg) => S.events.some(e => e.type === type && (reg === undefined || e.reg === reg));
 const bReg = b => W.reg[idx(b.x, b.y)];
-const tileAt = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return inb(tx, ty) ? idx(tx, ty) : -1; };
+const evTileAt = (x, y) => { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return inb(tx, ty) ? idx(tx, ty) : -1; };
 // candidate hazard events for the picker in makeEvent(); each needs its region open and something there to hit
 function hazardCands() {
   const c = [], se = seasonIdx();
@@ -67,7 +67,7 @@ const linkLoadMult = (L, here) => L.type === 'sea' && here && hzOn('tides', bReg
 function truckEnvMult(tr) {
   let m = 1;
   if (S.events.length) {
-    const i = tileAt(tr.x, tr.y);
+    const i = evTileAt(tr.x, tr.y);
     if (i >= 0 && (W.ter[i] === HILL || W.ter[i] === MTN)) for (const e of S.events) if ((e.type === 'avalanche' || e.type === 'blizzard') && W.reg[i] === e.reg) return 0;
   }
   if (isNight() && !truckLit(tr)) m *= NIGHT_SLOW;

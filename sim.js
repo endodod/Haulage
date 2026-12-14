@@ -1061,6 +1061,7 @@ function buildingStatus(b) {
     return miss.length ? { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(', '), icon: 'want', g: miss } : { t: 'ok', msg: 'Well supplied' };
   }
   if (b.kind === 'survey') return surveyStatus(b);
+  if (b.state === 'fire') return { t: 'bad', msg: 'On fire! Work stops until it burns out', icon: 'fire' };
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
     if (b.net < 0) return { t: 'bad', msg: 'Connect the entrance to a road', icon: 'link' };
@@ -1071,12 +1072,12 @@ function buildingStatus(b) {
     return { t: 'ok', msg: n ? `${n} of ${mine.length} trucks out on jobs` : 'All trucks parked' };
   }
   if (isPort(b.kind)) {
+    const hz = S.links.find(L => L.id === b.link), he = hz && linkHalted(hz);
+    if (he) return { t: 'bad', msg: `${EVENT_INFO[he.type].name}: the line is shut until it passes`, icon: 'snow' };
+    if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
     if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link], icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };
-    const hz = S.links.find(L => L.id === b.link); const he = hz && linkHalted(hz);
-    if (he) return { t: 'bad', msg: `${EVENT_INFO[he.type].name}: the line is shut until it passes`, icon: 'snow' };
-    if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
     const starve = Object.keys(b.req).filter(g => b.req[g] >= 4 && !(b.sendQ[g] >= 1) && S.t - (b.lastSrv[g] != null ? b.lastSrv[g] : b.born) > DAY * .75);
     if (starve.length) return { t: 'warn', msg: 'The other side is waiting for ' + starve.slice(0, 3).map(g => GOODS[g].name).join(', ') + ' — nothing here to send', icon: 'want', g: starve.slice(0, 3) };
     return { t: 'ok', msg: 'Linked and running' };
@@ -1086,7 +1087,6 @@ function buildingStatus(b) {
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Fish/milk spoils in here — research Cold Storage', icon: 'spoil' };
     return { t: 'ok', msg: `${Math.round(sum(b.store))} / ${whCap(b)} stored` };
   }
-  if (b.state === 'fire') return { t: 'bad', msg: 'On fire! Work stops until it burns out', icon: 'fire' };
   if (b.state === 'cavein') return { t: 'bad', msg: 'Cave-in! The crew is digging out — back to work soon', icon: 'cave' };
   if (b.state === 'frozen') return { t: 'warn', msg: 'Frozen for the winter', icon: 'snow' };
   if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Spoiling! Get it to a buyer faster', icon: 'spoil' };

@@ -133,7 +133,7 @@ From the brainstorm doc "Little Haulage: new ideas". Same rules as above: one ag
 
 Each town keeps a per-good saturation value that rises with each delivery and decays over about 3 days. Sale price = `PRICE[g] × (1 − sat)`, floor 40%. Hook: the sale in `sim.js` (around line 692, `const pay = …`). Show the current price factor in the town panel. Done when: flooding one good visibly lowers its price, it recovers over days, saved and loaded.
 
-## 15. Region hazards, one per region `[ ]`
+## ~~15. Region hazards, one per region~~ `[x]` done on `claude/project-thread-c9s4mq`. Flood (Lakelands, spring), rockfall (Quarry Hills, cleared for $120 from the event list), wildfire (Bramble Heath, summer, jumps gaps under 2 tiles), avalanche (Silver Peaks), blizzard (Frost Uplands, winter), spring tides (Crown Coast). Code in `events.js`; test `tools/playtest/world-events.js`.
 
 New entries in `EVENT_INFO` and the event picker (`eventTick`, `sim.js` around line 1126), each only when its region is open:
 - Lakelands: spring flood, river docks stop for a day.
@@ -151,7 +151,7 @@ Kingsport's harbour (a harbour within N tiles of Kingsport) buys any good. Price
 
 Mines, quarries, clay pits and salt works have a reserve per deposit (for example 300 loads); at 0 the building stops ("Depleted"). Forests and shoals regrow when their building is removed or rested. Show the reserve in the building panel. Done when: a mine runs dry in a playtest and a forest refills.
 
-## 18. Survey and fog of war `[ ]`
+## ~~18. Survey and fog of war~~ `[x]` done on `claude/project-thread-c9s4mq`. Survey Office ($200, Logistics) reveals 12 tiles over a day; unsurveyed open land is hazed and its deposits can't be built on. Only the Valley starts surveyed. Saved as `seen` (run-length).
 
 Deposits in a region are hidden until surveyed. A Survey Office (cheap logistics building) or a survey action reveals deposits in a radius over a day. Chapter 1's region starts surveyed. Render: deposits drawn only where `W.seen`. Done when: a newly opened region shows no deposits until surveyed, and saves keep the surveyed area.
 
@@ -227,11 +227,11 @@ In the depot panel, mark one good as express: that depot's trucks always take it
 
 ### World, rival and story
 
-## 33. Day and night `[ ]`
+## ~~33. Day and night~~ `[x]` done on `claude/project-thread-c9s4mq`. Lanterns are an extra daily want of level 3+ towns (once Lamp Making is researched), not a required want, so the chapter balance doesn't change.
 
 A soft night tint each day (render only), lights in towns. At night trucks drive 20% slower unless the town they leave has had lanterns delivered that day. Towns level 3+ want lanterns.
 
-## 34. Rival on the map `[ ]`
+## ~~34. Rival on the map~~ `[x]` done on `claude/project-thread-c9s4mq`. Up to 4 rival depots, one every 3-5 days near a served town; each fills ~3 + 1.5 × level loads a day. Out-deliver them over 7 days: they leave for at least 10 days, +3 reputation.
 
 Bramble & Sons (free play rival, `S.rival`) builds visible depots near towns and takes a share of a town's demand. Out-deliver them for a week to push them out.
 
