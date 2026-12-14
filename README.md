@@ -66,7 +66,7 @@ Other systems: seasons (winter slows farms, stops dairies, slows trucks), perish
 |---|---|
 | `index.html` | Page, CSS and UI markup |
 | `data.js` | Goods, buildings, research, towns, regions, constants |
-| `world.js` | Seeded map generation and terrain rendering |
+| `world.js` | Map generation from the `MAP` data, and chunked terrain rendering |
 | `sim.js` | Simulation: roads, trucks and dispatch, rail/sea/cable/air links, production, seasons, spoilage, landmarks, events, reputation, contracts and the rival, chapters and stars, free play, save/load |
 | `render.js` | Canvas drawing: buildings, vehicles, overlays, labels |
 | `ui.js` | Dock, inspector, chapter card, contracts, ledger, modals, minimap, input |

@@ -3,12 +3,12 @@
 function boot() {
   resize();
   genWorld();
-  TERRAIN = renderTerrain();
+  TERRAIN = makeTerrain();
   const loaded = loadGame();
   if (!loaded) newGame();
   initUI();
   focusChapter();
-  if (!loaded) { saveCheckpoint(); openWelcome(); }
+  if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound()); }
   else if (S.over) HOOK.gameOver('reputation hit zero');
   $('loading').remove();
   renderTop(); renderGoal(); renderContracts(); refreshDock();

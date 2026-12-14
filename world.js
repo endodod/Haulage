@@ -25,55 +25,67 @@ function distSeg(px, py, ax, ay, bx, by) {
 }
 
 // ---------- world ----------
-
-// ---------- world ----------
-const W = { ter: null, dep: null, town: null, reg: null, trees: [], nob: null };
-const ybound = (fx) => 21 + 1.6 * Math.sin(fx * .13) + 1.1 * Math.sin(fx * .31 + 1);
-const ridgeX = (fy, nn) => 67 + 1.5 * Math.sin(fy * .2) + (nn || 0) * 1.2;
+const W = { ter: null, dep: null, town: null, reg: null, trees: [], nob: null, river: null };
+function distPoly(px, py, pts) {
+  let d = 1e9;
+  for (let k = 0; k < pts.length - 1; k++) d = Math.min(d, distSeg(px, py, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]));
+  return d;
+}
+// signed distance to a region's own shapes (negative inside); `nn` adds the coast noise
+function regionSd(R, fx, fy) {
+  let d = 1e9;
+  if (R.rr) for (const [x0, y0, x1, y1, r] of R.rr) d = Math.min(d, sdRR(fx, fy, x0, y0, x1, y1, r));
+  if (R.el) for (const [cx, cy, rx, ry] of R.el) d = Math.min(d, (Math.hypot((fx - cx) / rx, (fy - cy) / ry) - 1) * Math.min(rx, ry));
+  return d;
+}
+const REGION_DEF = {};
 
 function genWorld() {
   const N1 = makeNoise(11), N2 = makeNoise(23), N3 = makeNoise(37);
   const N = MW * MH;
   const ter = new Uint8Array(N), dep = new Uint8Array(N), town = new Int8Array(N).fill(-1), reg = new Uint8Array(N);
-  const riv = [[26, 20], [25, 32], [22, 42], [23.5, 52], [20, 62], [21, 72], [20, 80]];
-  const isles = [[93, 86, 9, 6.2], [134, 50, 12, 20], [116, 84, 2.6, 2.2], [126, 90, 3.4, 2.6], [108, 95, 2.2, 1.8]];
+  const river = new Uint8Array(N), nob = new Uint8Array(N), WX = new Float32Array(N), WY = new Float32Array(N);
+  for (const R of MAP.regions) REGION_DEF[R.id] = R;
+  const N5 = makeNoise(91), N6 = makeNoise(57);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const fx = x + .5, fy = y + .5, nn = fbm(N1, fx * .09, fy * .09, 4) - .5;
-    const yb = ybound(fx);
-    let isle = -1;
-    for (let k = 0; k < isles.length; k++) { const [cx, cy, rx, ry] = isles[k]; if (Math.hypot((fx - cx) / rx, (fy - cy) / ry) - 1 + nn * .4 < 0) isle = k; }
-    const north = sdRR(fx, fy, 5, 3, 110, 30, 8) + nn * 5 < 0;
-    const valley = sdRR(fx, fy, 5, 20, 66, 74, 9) + nn * 3 < 0;
-    const east = sdRR(fx, fy, 64, 20, 110, 67, 8) + nn * 4 < 0;
-    const harb = sdRR(fx, fy, 8, 85, 70, 97, 7) + nn * 3 < 0;
-    let land = north || valley || east || harb || isle >= 0;
-    if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) land = false;
-    let t = land ? LAND : WATER, r = 0;
-    if (land) {
-      const main = north || valley || east;
-      if (isle >= 0 && !main && !harb) r = 5;
-      else if (harb && !main) r = 3;
-      else if (fy < yb) r = 4;
-      else r = fx < ridgeX(fy, nn) ? 1 : 2;
-      if (r === 4) {
-        if (fy >= yb - 1.9) t = CLIFF;
-        else if (fbm(N2, fx * .17, fy * .17, 3) > .58) t = HILL;
-      } else if (r === 1 || r === 2) {
-        let rd = 1e9;
-        for (let k = 0; k < riv.length - 1; k++) rd = Math.min(rd, distSeg(fx, fy, riv[k][0], riv[k][1], riv[k + 1][0], riv[k + 1][1]));
-        if (rd < 1.05 + nn * .6) t = WATER;
-        if (Math.hypot(fx - 50, fy - 57) < 2.4 + nn * 2.5) t = WATER;
-        if (t === LAND) {
-          const d = Math.abs(fx - ridgeX(fy, nn));
-          if (d < 3) t = MTN; else if (d < 4.6) t = HILL;
-        }
-        if (t === LAND && fbm(N2, fx * .15, fy * .15, 3) > .64) t = HILL;
-      } else if (r === 5 && t === LAND) {
-        if (Math.hypot((fx - 97) / 5, (fy - 86) / 3.5) < 1 || fbm(N2, fx * .2, fy * .2, 3) > .66) t = HILL;
-      } else if (r === 3 && t === LAND && fbm(N2, fx * .15 + 9, fy * .15, 3) > .66) t = HILL;
+    // Shapes and barriers are laid out in a gently warped space, so straight lines in MAP
+    // come out as wavy borders, and each barrier still sits exactly on its border.
+    const x0 = x + .5, y0 = y + .5, i = idx(x, y);
+    const fx = x0 + (fbm(N5, x0 * .022, y0 * .022, 3) - .5) * 2 * MAP.warp, fy = y0 + (fbm(N5, x0 * .022 + 50, y0 * .022 + 50, 3) - .5) * 2 * MAP.warp;
+    WX[i] = fx; WY[i] = fy;
+    const nn = fbm(N1, x0 * .09, y0 * .09, 4) - .5, coast = (fbm(N6, x0 * .04, y0 * .04, 3) - .5) * MAP.coast;
+    // land and region
+    let best = 1e9, r = 0, land = false, inside = 0;
+    for (const R of MAP.regions) {
+      const d = regionSd(R, fx, fy);
+      if (R.isle ? d + nn * 1.2 < 0 : d + nn * R.n + coast < 0) land = true;
+      if (d < -1) inside++;
+      if (d < best) { best = d; r = R.id; }
     }
-    if (t === WATER) r = 0;
-    ter[idx(x, y)] = t; reg[idx(x, y)] = r;
+    if (inside > 1) land = true; // where two regions overlap is a border inland, never sea
+    if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) land = false;
+    let t = land ? LAND : WATER;
+    if (land) {
+      const R = REGION_DEF[r];
+      if (fbm(N2, fx * .15 + (R.isle ? 0 : r * 9), fy * .15, 3) > R.hill) t = HILL;
+      for (const G of MAP.ridges) {
+        const d = distPoly(fx - G.wob * Math.sin(fy * .2) - nn * 1.2, fy, G.pts);
+        if (d < G.w) t = MTN; else if (d < G.hw && t === LAND) t = HILL;
+      }
+      for (const C of MAP.cliffs) {
+        const d = distPoly(fx, fy - .7 * Math.sin(fx * .13) - .5 * Math.sin(fx * .31 + 1), C.pts);
+        if (d < C.w) t = CLIFF;
+      }
+      for (const R of MAP.rivers) if (distPoly(fx, fy, R.pts) < R.w + nn * .6) { t = WATER; river[i] = 1; if (R.nob) nob[i] = 1; }
+      for (const [cx, cy, rr, nb] of MAP.lakes) if (Math.hypot(fx - cx, fy - cy) < rr + nn * 2.5) { t = WATER; river[i] = 1; if (nb) nob[i] = 1; }
+      for (const G of MAP.gorges) {
+        const d = distPoly(fx, fy, G.pts) + nn * .6;
+        if (d < G.w) { t = WATER; nob[i] = 1; } else if (d < G.cw) t = CLIFF;
+      }
+    }
+    for (const Z of MAP.channels) if (distPoly(fx, fy, Z.pts) < Z.w + nn) { t = WATER; nob[i] = 1; }
+    if (t === WATER) { r = 0; for (const Z of MAP.nob) if (distPoly(fx, fy, Z.pts) < Z.w) nob[i] = 1; }
+    ter[i] = t; reg[i] = r;
   }
   // towns: clear ground
   TOWNS.forEach((T, ti) => {
@@ -81,13 +93,15 @@ function genWorld() {
       if (!inb(x, y)) continue;
       const d = Math.hypot(x + .5 - (T.x + 1), y + .5 - (T.y + 1));
       const i = idx(x, y);
-      if (d < 3.2 || (d < 5 && ter[i] !== WATER && ter[i] !== CLIFF && ter[i] !== MTN)) { ter[i] = LAND; town[i] = ti; reg[i] = T.reg; }
+      if (d < 3.2 || (d < 5 && ter[i] !== WATER && ter[i] !== CLIFF && ter[i] !== MTN)) { ter[i] = LAND; town[i] = ti; reg[i] = T.reg; river[i] = 0; nob[i] = 0; }
     }
   });
+  // deposits are placed in the same warped space as the shapes, so a shoal stays in its lake
   const blob = (cx, cy, r, t, water) => {
-    for (let y = Math.floor(cy - r - 3); y <= cy + r + 3; y++) for (let x = Math.floor(cx - r - 3); x <= cx + r + 3; x++) {
+    const m = r + 3 + MAP.warp;
+    for (let y = Math.floor(cy - m); y <= cy + m; y++) for (let x = Math.floor(cx - m); x <= cx + m; x++) {
       if (!inb(x, y)) continue;
-      const i = idx(x, y), d = Math.hypot(x + .5 - cx, y + .5 - cy) + (fbm(N3, x * .35, y * .35, 2) - .5) * 2.4;
+      const i = idx(x, y), d = Math.hypot(WX[i] - cx, WY[i] - cy) + (fbm(N3, x * .35, y * .35, 2) - .5) * 2.4;
       if (d > r || town[i] >= 0) continue;
       const tt = ter[i];
       if (water ? tt !== WATER : (tt === WATER || tt === MTN || tt === CLIFF)) continue;
@@ -95,65 +109,44 @@ function genWorld() {
       dep[i] = t;
     }
   };
-  // valley
-  blob(47, 38, 3.3, 1); blob(31, 60, 3, 1); blob(52, 66, 2.5, 1);
-  blob(28.5, 34, 2.4, 2); blob(25, 64, 2.3, 2);
-  blob(11, 33, 4.5, 3); blob(50, 28, 3.5, 3); blob(8, 67, 2.8, 3);
-  blob(50, 57, 2.2, 5, 1); blob(40, 78, 3.4, 5, 1);
-  // eastmoor
-  blob(84, 54, 3.4, 4); blob(100, 47, 2.8, 4);
-  blob(75, 30, 2.4, 7); blob(77, 58, 2.3, 7); blob(74, 45, 2.4, 8); blob(103, 30, 2.3, 8);
-  blob(104, 60, 3.5, 3); blob(97, 27, 2, 2); blob(112, 40, 2.6, 5, 1);
-  // harbour coast
-  blob(20, 92, 3, 9); blob(60, 92, 2.6, 9); blob(30, 82, 3, 5, 1); blob(62, 82, 2.6, 5, 1);
-  blob(16, 87, 2.2, 2); blob(55, 88, 2.5, 1); blob(66, 94, 2.4, 3);
-  blob(49, 94.5, 2.4, 11); blob(11.5, 92, 2.2, 11);
-  // uplands
-  blob(36, 12, 3.4, 10); blob(88, 12, 3, 10); blob(73, 8, 2.4, 8); blob(20, 10, 3.5, 3); blob(102, 8, 3, 3); blob(48, 6, 2, 7);
-  // archipelago
-  blob(95, 83, 2.4, 6); blob(99, 88, 2, 6); blob(86, 82, 2, 3); blob(93, 94, 3, 5, 1);
-  blob(139, 36, 3.5, 3); blob(127, 60, 2.4, 2); blob(141, 63, 2.5, 9); blob(128, 39, 3, 1); blob(120, 50, 2.6, 5, 1);
-  W.ter = ter; W.dep = dep; W.town = town; W.reg = reg;
-  // water that must not be bridged: along the cliff line and around the ridge's southern tip
-  const nob = new Uint8Array(N);
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const i = idx(x, y); if (ter[i] !== WATER) continue;
-    const fx = x + .5, fy = y + .5;
-    if (x < 124 && Math.abs(fy - (ybound(fx) - 1)) < 3.2) nob[i] = 1;
-    if (fy > 50 && fy < 80 && Math.abs(fx - ridgeX(fy, 0)) < 5) nob[i] = 1;
-  }
-  W.nob = nob;
+  for (const [x, y, r, t, wet] of MAP.deposits) blob(x, y, r, t, wet);
+  W.ter = ter; W.dep = dep; W.town = town; W.reg = reg; W.nob = nob; W.river = river;
   // trees (visual)
   const trees = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const i = idx(x, y), h = hash2(x, y), t = ter[i];
     if (t === WATER || t === MTN || t === CLIFF || town[i] >= 0) continue;
+    const R = REGION_DEF[reg[i]] || {};
     let n = 0;
     if (dep[i] === 3) n = 3;
-    else if (dep[i] === 0 && h < (t === HILL ? .16 : reg[i] === 4 ? .08 : .045)) n = 1 + (h < .02 ? 1 : 0);
+    else if (dep[i] === 0 && h < (t === HILL ? .16 : R.snow ? .08 : .045)) n = 1 + (h < .02 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const a = hash2(x * 7 + k, y * 13 - k), b = hash2(x * 3 - k, y * 5 + k * 9);
-      trees.push({ i, x: (x + .2 + a * .6) * TS, y: (y + .2 + b * .6) * TS, r: 7 + hash2(x + k, y) * 4, s: hash2(y + k, x), pine: reg[i] === 4 || (reg[i] === 2 && hash2(x, y + 3) < .5) });
+      trees.push({ i, x: (x + .2 + a * .6) * TS, y: (y + .2 + b * .6) * TS, r: 7 + hash2(x + k, y) * 4, s: hash2(y + k, x), pine: hash2(x, y + 3) < (R.pine || 0), snowy: !!R.snow });
     }
   }
   trees.sort((a, b) => a.y - b.y);
   W.trees = trees;
 }
 
-// ---------- terrain rendering (once, to an offscreen canvas) ----------
-const PXT = 20; // terrain px per tile
-function renderTerrain() {
-  const cw = MW * PXT, ch = MH * PXT;
-  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-  const g = c.getContext('2d');
-  const img = g.createImageData(cw, ch), D = img.data;
+// ---------- terrain rendering ----------
+// The terrain is painted at PXT px per tile into chunks of CHUNK x CHUNK tiles, lazily, as they
+// come into view (a 240 x 160 map would be a 15-megapixel canvas in one piece). Until a chunk is
+// painted, a 1-px-per-tile version of the same shading stands in for it.
+const PXT = 20, CHUNK = 40;
+function makeTerrain() {
   const N = MW * MH, landV = new Float32Array(N), hillV = new Float32Array(N), mtnV = new Float32Array(N), clV = new Float32Array(N), upV = new Float32Array(N);
-  const depV = []; for (let t = 0; t <= 11; t++) depV.push(new Float32Array(N));
+  const depV = []; for (let t = 0; t <= 16; t++) depV.push(new Float32Array(N));
   for (let i = 0; i < N; i++) {
     const t = W.ter[i];
     landV[i] = t === WATER ? 0 : 1; hillV[i] = t === HILL || t === MTN ? 1 : 0; mtnV[i] = t === MTN ? 1 : 0; clV[i] = t === CLIFF ? 1 : 0;
-    upV[i] = W.reg[i] === 4 ? 1 : 0;
     if (W.dep[i]) depV[W.dep[i]][i] = 1;
+  }
+  // upland tint: snowy regions, spread a tile onto the shore so the coast stays light
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    let up = 0;
+    for (let oy = -1; oy <= 1 && !up; oy++) for (let ox = -1; ox <= 1; ox++) { const xx = x + ox, yy = y + oy; if (inb(xx, yy) && (REGION_DEF[W.reg[idx(xx, yy)]] || {}).snow) { up = 1; break; } }
+    upV[idx(x, y)] = up && (W.ter[idx(x, y)] === WATER ? 0 : 1);
   }
   const S = (arr, u, v) => {
     u -= .5; v -= .5;
@@ -164,80 +157,78 @@ function renderTerrain() {
     return (a * (1 - fx) + b * fx) * (1 - fy) + (cc * (1 - fx) + d * fx) * fy;
   };
   const N3 = makeNoise(51), N4 = makeNoise(77);
-  for (let py = 0; py < ch; py++) {
-    const v = (py + .5) / PXT;
-    for (let px = 0; px < cw; px++) {
-      const u = (px + .5) / PXT;
-      const wn = N3(u * .8, v * .8) - .5, wn2 = N3(u * .8 + 40, v * .8 + 40) - .5;
-      const uu = u + wn * .6, vv = v + wn2 * .6;
-      const L = S(landV, uu, vv);
-      const tx = clamp(Math.floor(u), 0, MW - 1), ty = clamp(Math.floor(v), 0, MH - 1);
-      let dt = 0;
-      for (let oy = -1; oy <= 1 && !dt; oy++) for (let ox = -1; ox <= 1; ox++) {
-        const xx = tx + ox, yy = ty + oy; if (!inb(xx, yy)) continue;
-        const d0 = W.dep[idx(xx, yy)]; if (d0) { dt = d0; break; }
-      }
-      const F = dt ? S(depV[dt], u + wn * .35, v + wn2 * .35) : 0;
-      let r, gg, b;
-      if (L < .5) {
-        const dp = smooth(0, .5, L);
-        r = lerp(112, 160, dp); gg = lerp(190, 219, dp); b = lerp(214, 230, dp);
-        if (dt === 5 && F > .45) {
-          const k = smooth(.45, .6, F);
-          r = lerp(r, 92, k); gg = lerp(gg, 170, k); b = lerp(b, 200, k);
-          const rip = Math.sin(px * .5 + Math.sin(py * .22) * 2) * Math.sin(py * .55);
-          if (rip > .82) { r += 40; gg += 30; b += 25; }
-        }
-        const fo = smooth(.43, .5, L);
-        r = lerp(r, 232, fo * .85); gg = lerp(gg, 246, fo * .85); b = lerp(b, 244, fo * .85);
-      } else {
-        const gn = fbm(N4, u * .35, v * .35, 2);
-        r = lerp(190, 214, gn); gg = lerp(219, 234, gn); b = lerp(144, 168, gn);
-        const U = S(upV, u, v);
-        if (U > .01) { r = lerp(r, 214 + gn * 14, U); gg = lerp(gg, 228 + gn * 10, U); b = lerp(b, 206 + gn * 12, U); if (U > .5 && hash2(px >> 1, py >> 1) < .03) { r = 250; gg = 252; b = 252; } }
-        const H = S(hillV, uu, vv), hv = smooth(.45, .6, H) * .55;
-        r = lerp(r, 176, hv); gg = lerp(gg, 208, hv); b = lerp(b, 134 + U * 50, hv);
-        if (Math.abs(H - .52) < .018) { r *= .97; gg *= .975; b *= .965; }
-        const M = S(mtnV, uu, vv);
-        if (M > .35) {
-          const k = smooth(.35, .55, M);
-          const sh = (S(mtnV, uu - .25, vv - .25) - S(mtnV, uu + .25, vv + .25));
-          const base = 186 + sh * 30;
-          r = lerp(r, base + 6, k); gg = lerp(gg, base - 4, k); b = lerp(b, base - 16, k);
-        }
-        const C = S(clV, u + wn * .25, v);
-        if (C > .3) {
-          const k = smooth(.3, .5, C), fv = (v % 1);
-          const stripe = Math.sin(px * .55 + Math.sin(py * .3) * 1.5) * .5 + .5;
-          const shadeC = .78 + .22 * (1 - smooth(.3, .9, C)) + stripe * .08;
-          r = lerp(r, 178 * shadeC, k); gg = lerp(gg, 160 * shadeC, k); b = lerp(b, 146 * shadeC, k);
-          void fv;
-        }
-        if (dt && dt !== 5 && F > .5) {
-          const k = smooth(.5, .58, F), h = hash2(px >> 1, py >> 1);
-          let cr, cg, cb;
-          if (dt === 1) { const s = Math.sin((px + py) * .6) > 0; cr = s ? 236 : 245; cg = s ? 199 : 216; cb = s ? 92 : 128; }
-          else if (dt === 2) { cr = 216; cg = 158; cb = 112; if (h < .1) { cr = 192; cg = 128; cb = 88; } }
-          else if (dt === 3) { cr = 158; cg = 196; cb = 118; }
-          else if (dt === 4) { cr = 210; cg = 234; cb = 160; if (h < .025) { cr = 255; cg = 250; cb = 240; } else if (h < .04) { cr = 245; cg = 170; cb = 196; } }
-          else if (dt === 6) { const row = (py % 8) < 3, dot = (px % 6) < 3; cr = 192; cg = 208; cb = 130; if (row && dot) { cr = 150; cg = 104; cb = 176; } }
-          else if (dt === 7) { cr = 168; cg = 150; cb = 150; if (h < .12) { cr = 132; cg = 96; cb = 90; } else if (h < .2) { cr = 196; cg = 184; cb = 180; } }
-          else if (dt === 8) { cr = 120; cg = 116; cb = 112; if (h < .2) { cr = 70; cg = 66; cb = 66; } }
-          else if (dt === 11) { const pan = ((px >> 3) + (py >> 3)) % 2 === 0, edge = (px % 8) < 1 || (py % 8) < 1; cr = pan ? 238 : 228; cg = pan ? 242 : 236; cb = pan ? 246 : 240; if (edge) { cr = 200; cg = 196; cb = 186; } }
-          else if (dt === 9) { const s = Math.sin(px * .25 + Math.sin(py * .15) * 3) > .6; cr = s ? 232 : 244; cg = s ? 210 : 226; cb = s ? 160 : 182; }
-          else { cr = 196; cg = 230; cb = 170; if (h < .03) { cr = 255; cg = 236; cb = 120; } else if (h < .045) { cr = 255; cg = 255; cb = 255; } }
-          if (F < .56) { cr *= .9; cg *= .9; cb *= .9; }
-          r = lerp(r, cr, k); gg = lerp(gg, cg, k); b = lerp(b, cb, k);
-        }
-        const sand = 1 - smooth(.5, .58, L);
-        r = lerp(r, 240, sand); gg = lerp(gg, 226, sand); b = lerp(b, 182, sand);
-      }
-      const o = (py * cw + px) * 4;
-      D[o] = r; D[o + 1] = gg; D[o + 2] = b; D[o + 3] = 255;
+  const OUT = [0, 0, 0];
+  // colour of terrain pixel (px, py), in PXT units
+  function shadePx(px, py) {
+    const v = (py + .5) / PXT, u = (px + .5) / PXT;
+    const wn = N3(u * .8, v * .8) - .5, wn2 = N3(u * .8 + 40, v * .8 + 40) - .5;
+    const uu = u + wn * .6, vv = v + wn2 * .6;
+    const L = S(landV, uu, vv);
+    const tx = clamp(Math.floor(u), 0, MW - 1), ty = clamp(Math.floor(v), 0, MH - 1);
+    let dt = 0;
+    for (let oy = -1; oy <= 1 && !dt; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const xx = tx + ox, yy = ty + oy; if (!inb(xx, yy)) continue;
+      const d0 = W.dep[idx(xx, yy)]; if (d0) { dt = d0; break; }
     }
+    const F = dt ? S(depV[dt], u + wn * .35, v + wn2 * .35) : 0;
+    let r, gg, b;
+    if (L < .5) {
+      const dp = smooth(0, .5, L);
+      r = lerp(112, 160, dp); gg = lerp(190, 219, dp); b = lerp(214, 230, dp);
+      if (dt === 5 && F > .45) {
+        const k = smooth(.45, .6, F);
+        r = lerp(r, 92, k); gg = lerp(gg, 170, k); b = lerp(b, 200, k);
+        const rip = Math.sin(px * .5 + Math.sin(py * .22) * 2) * Math.sin(py * .55);
+        if (rip > .82) { r += 40; gg += 30; b += 25; }
+      }
+      const fo = smooth(.43, .5, L);
+      r = lerp(r, 232, fo * .85); gg = lerp(gg, 246, fo * .85); b = lerp(b, 244, fo * .85);
+    } else {
+      const gn = fbm(N4, u * .35, v * .35, 2);
+      r = lerp(190, 214, gn); gg = lerp(219, 234, gn); b = lerp(144, 168, gn);
+      const U = S(upV, u, v);
+      if (U > .01) { r = lerp(r, 214 + gn * 14, U); gg = lerp(gg, 228 + gn * 10, U); b = lerp(b, 206 + gn * 12, U); if (U > .5 && hash2(px >> 1, py >> 1) < .03) { r = 250; gg = 252; b = 252; } }
+      const H = S(hillV, uu, vv), hv = smooth(.45, .6, H) * .55;
+      r = lerp(r, 176, hv); gg = lerp(gg, 208, hv); b = lerp(b, 134 + U * 50, hv);
+      if (Math.abs(H - .52) < .018) { r *= .97; gg *= .975; b *= .965; }
+      const M = S(mtnV, uu, vv);
+      if (M > .35) {
+        const k = smooth(.35, .55, M);
+        const sh = (S(mtnV, uu - .25, vv - .25) - S(mtnV, uu + .25, vv + .25));
+        const base = 186 + sh * 30;
+        r = lerp(r, base + 6, k); gg = lerp(gg, base - 4, k); b = lerp(b, base - 16, k);
+      }
+      const C = S(clV, u + wn * .25, v);
+      if (C > .3) {
+        const k = smooth(.3, .5, C), fv = (v % 1);
+        const stripe = Math.sin(px * .55 + Math.sin(py * .3) * 1.5) * .5 + .5;
+        const shadeC = .78 + .22 * (1 - smooth(.3, .9, C)) + stripe * .08;
+        r = lerp(r, 178 * shadeC, k); gg = lerp(gg, 160 * shadeC, k); b = lerp(b, 146 * shadeC, k);
+        void fv;
+      }
+      if (dt && dt !== 5 && F > .5) {
+        const k = smooth(.5, .58, F), h = hash2(px >> 1, py >> 1);
+        let cr, cg, cb;
+        if (dt === 1) { const s = Math.sin((px + py) * .6) > 0; cr = s ? 236 : 245; cg = s ? 199 : 216; cb = s ? 92 : 128; }
+        else if (dt === 2) { cr = 216; cg = 158; cb = 112; if (h < .1) { cr = 192; cg = 128; cb = 88; } }
+        else if (dt === 3) { cr = 158; cg = 196; cb = 118; }
+        else if (dt === 4) { cr = 210; cg = 234; cb = 160; if (h < .025) { cr = 255; cg = 250; cb = 240; } else if (h < .04) { cr = 245; cg = 170; cb = 196; } }
+        else if (dt === 6) { const row = (py % 8) < 3, dot = (px % 6) < 3; cr = 192; cg = 208; cb = 130; if (row && dot) { cr = 150; cg = 104; cb = 176; } }
+        else if (dt === 7) { cr = 168; cg = 150; cb = 150; if (h < .12) { cr = 132; cg = 96; cb = 90; } else if (h < .2) { cr = 196; cg = 184; cb = 180; } }
+        else if (dt === 8) { cr = 120; cg = 116; cb = 112; if (h < .2) { cr = 70; cg = 66; cb = 66; } }
+        else if (dt === 11) { const pan = ((px >> 3) + (py >> 3)) % 2 === 0, edge = (px % 8) < 1 || (py % 8) < 1; cr = pan ? 238 : 228; cg = pan ? 242 : 236; cb = pan ? 246 : 240; if (edge) { cr = 200; cg = 196; cb = 186; } }
+        else if (dt === 9) { const s = Math.sin(px * .25 + Math.sin(py * .15) * 3) > .6; cr = s ? 232 : 244; cg = s ? 210 : 226; cb = s ? 160 : 182; }
+        else { cr = 196; cg = 230; cb = 170; if (h < .03) { cr = 255; cg = 236; cb = 120; } else if (h < .045) { cr = 255; cg = 255; cb = 255; } }
+        if (F < .56) { cr *= .9; cg *= .9; cb *= .9; }
+        r = lerp(r, cr, k); gg = lerp(gg, cg, k); b = lerp(b, cb, k);
+      }
+      const sand = 1 - smooth(.5, .58, L);
+      r = lerp(r, 240, sand); gg = lerp(gg, 226, sand); b = lerp(b, 182, sand);
+    }
+    OUT[0] = r; OUT[1] = gg; OUT[2] = b;
+    return OUT;
   }
-  g.putImageData(img, 0, 0);
-  // low-poly mountain peaks
+  // low-poly mountain peaks, in terrain px
   const peaks = [];
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (W.ter[idx(x, y)] === MTN) {
     let full = 0;
@@ -247,7 +238,7 @@ function renderTerrain() {
     peaks.push({ x: (x + .5 + (h - .5) * .5) * PXT, y: (y + .9) * PXT, w: PXT * (1.25 + hash2(y, x) * .5), h: PXT * (1.1 + h * .7) });
   }
   peaks.sort((a, b) => a.y - b.y);
-  for (const p of peaks) {
+  function drawPeak(g, p) {
     const L = p.x - p.w / 2, R = p.x + p.w / 2, T = p.y - p.h;
     g.fillStyle = 'rgba(90,80,60,.12)';
     g.beginPath(); g.ellipse(p.x + 3, p.y, p.w * .55, p.w * .16, 0, 0, 7); g.fill();
@@ -260,8 +251,75 @@ function renderTerrain() {
     g.beginPath(); g.moveTo(p.x - p.w * .17, sy); g.lineTo(p.x - 2, T + 3); g.quadraticCurveTo(p.x, T, p.x + 2, T + 3); g.lineTo(p.x + p.w * .17, sy);
     g.lineTo(p.x + p.w * .06, sy - 3); g.lineTo(p.x - p.w * .02, sy + 2); g.lineTo(p.x - p.w * .1, sy - 2); g.closePath(); g.fill();
   }
-  return c;
+  // 1 px per tile stand-in (also the minimap's base)
+  const low = document.createElement('canvas'); low.width = MW; low.height = MH;
+  {
+    const g = low.getContext('2d'), im = g.createImageData(MW, MH);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const c = shadePx(x * PXT + PXT / 2, y * PXT + PXT / 2), o = (y * MW + x) * 4;
+      im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  const cols = Math.ceil(MW / CHUNK), rows = Math.ceil(MH / CHUNK), chunks = new Array(cols * rows).fill(null), minis = new Array(cols * rows).fill(null), work = new Map();
+  const MINI = 6; // px per tile of the zoomed-out copies
+  // paint chunk k a band of pixel rows at a time until `until` (performance.now() ms); true when done
+  function paint(k, until) {
+    if (chunks[k]) return true;
+    const cx = k % cols, cy = (k / cols) | 0, x0 = cx * CHUNK, y0 = cy * CHUNK;
+    const tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0), cw = tw * PXT, ch = th * PXT, ox = x0 * PXT, oy = y0 * PXT;
+    let w = work.get(k);
+    if (!w) {
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const g = c.getContext('2d');
+      w = { c, g, img: g.createImageData(cw, ch), row: 0 }; work.set(k, w);
+    }
+    const D = w.img.data;
+    while (w.row < ch) {
+      const py = w.row++;
+      for (let px = 0; px < cw; px++) {
+        const col = shadePx(px + ox, py + oy), o = (py * cw + px) * 4;
+        D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
+      }
+      if (until && (py & 7) === 7 && performance.now() > until) return false;
+    }
+    const g = w.g;
+    g.putImageData(w.img, 0, 0);
+    g.translate(-ox, -oy);
+    for (const p of peaks) if (p.x + p.w > ox && p.x - p.w < ox + cw && p.y + p.w * .2 > oy && p.y - p.h - 2 < oy + ch) drawPeak(g, p);
+    chunks[k] = w.c; work.delete(k);
+    // a small copy for zoomed-out views, where scaling the full chunk down every frame is slow
+    const m = document.createElement('canvas'); m.width = tw * MINI; m.height = th * MINI;
+    const mg = m.getContext('2d'); mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = 'high'; mg.drawImage(w.c, 0, 0, m.width, m.height);
+    minis[k] = m;
+    return true;
+  }
+  // draw the chunks overlapping tiles [tx0, tx1] x [ty0, ty1] in world units, painting missing
+  // ones for at most `budget` ms (no limit when omitted); unfinished ones show the stand-in
+  function draw(g, tx0, ty0, tx1, ty1, budget, pxPerTile) {
+    const small = pxPerTile && pxPerTile < MINI * 1.5;
+    const until = budget == null ? 0 : performance.now() + budget, cx0 = clamp(Math.floor(tx0 / CHUNK), 0, cols - 1), cx1 = clamp(Math.floor(tx1 / CHUNK), 0, cols - 1);
+    const cy0 = clamp(Math.floor(ty0 / CHUNK), 0, rows - 1), cy1 = clamp(Math.floor(ty1 / CHUNK), 0, rows - 1);
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const k = cy * cols + cx, x0 = cx * CHUNK, y0 = cy * CHUNK, tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0);
+      if (!chunks[k] && (!until || performance.now() < until)) paint(k, until);
+      if (chunks[k]) g.drawImage(small ? minis[k] : chunks[k], x0 * TS, y0 * TS, tw * TS, th * TS);
+      else g.drawImage(low, x0, y0, tw, th, x0 * TS, y0 * TS, tw * TS, th * TS);
+    }
+  }
+  // paint off-screen chunks in spare time, nearest to (tx, ty) first
+  function idle(tx, ty, budget) {
+    const until = performance.now() + budget;
+    while (performance.now() < until) {
+      let best = -1, bd = 1e9;
+      for (let k = 0; k < chunks.length; k++) if (!chunks[k]) { const d = Math.hypot((k % cols + .5) * CHUNK - tx, (((k / cols) | 0) + .5) * CHUNK - ty); if (d < bd) { bd = d; best = k; } }
+      if (best < 0 || !paint(best, until)) return;
+    }
+  }
+  const done = () => chunks.every(c => c);
+  return { low, draw, paint, idle, done, cols, rows, chunks };
 }
+
 // soft land mask (for winter snow) and region lock overlay
 function landMask(alphaFn) {
   const c = document.createElement('canvas'); c.width = MW; c.height = MH;

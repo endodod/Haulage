@@ -35,6 +35,26 @@ This file is for picking the work up in a fresh session. It records where the co
   - free play with an optional rival (Bramble & Sons);
   - three-star chapter ratings.
 
+## Progress on the 10-chapter plan
+
+Branch **`claude/project-thread-26ss8v`** (based on `claude/fixes-and-content`).
+
+**Step 1 (map engine) is done.** All playtests pass on it (`regions.js` was rewritten for the new barriers).
+- `MW`/`MH` are 240 × 160. The whole map is data in `MAP` (`data.js`): region shapes, ridges, cliffs, gorges, rivers and lakes, sea channels, no-bridge zones and deposits. `genWorld()` (`world.js`) just reads it.
+- Shapes and barriers are laid out in a gently **warped space** (`MAP.warp`), so straight lines in `MAP` come out wavy and every barrier still sits exactly on its border. Deposits use the same warped coordinates, so a shoal stays in its lake. Towns use plain tile coordinates.
+- A land tile belongs to the region whose noise-free shape it sits deepest in, so borders between overlapping shapes are the middle of the overlap. Put each barrier's line there.
+- **Region ids are the final chapter numbers** of the plan: 1 Valley, 2 Eastmoor, 3 Lakelands, 4 Harbour Coast, 5 Frost Uplands, 6 Quarry Hills, 7 Bramble Heath, 8 Silver Peaks, 9 Archipelago, 10 Crown Coast. `REGIONS[r].ch` says which chapter opens a region; for now it maps the existing five chapters (Harbour = 3, Frost = 4, Archipelago and Crown Coast = 5) and the five new regions have `ch: 0` ("Coming later", always locked). Step 2 sets `ch` to the region id. `regionOpen`, lock messages and labels all go through `REGIONS[r].ch`.
+- Kingsport now sits on the Crown Coast (region 10), which opens with the Archipelago chapter until step 2.
+- New water data: `W.river` marks river and lake water (for barges). The lake chain between the Valley and the Lakelands can't be bridged.
+- Terrain is painted lazily in 40 × 40-tile chunks (`makeTerrain()`), a band of rows at a time within a frame budget, plus a background `idle()` pass. Until a chunk is done, a 1-px-per-tile stand-in (`TERRAIN.low`, also the minimap base) is drawn. Zoomed out, small copies of the chunks are used. Trees are skipped below zoom 0.26.
+- `cold: 1` in `TOWNS` replaces the Frostholm special cases (`coldTowns()`, `frostReserve(town)`). Saves are v4; an old v3 save shows "New map, new campaign" on the welcome screen and is dropped.
+- Distance fields are LRU-capped at 120. A* caps were raised.
+- Playtest helpers in `tools/playtest/lib.js`: `gat(kind, town)` places a gatherer on the nearest free deposit in the town's region, `nearT(kind, town, dx, dy)`, `nearIn(kind, x, y, region)`, `openAll()`. Tests no longer use raw map coordinates except for ports.
+
+**Known gaps for later steps:**
+- Cable cars still span any 16 tiles. Before the Silver Peaks open, the gorge must need airships: restrict cable cars to cliff crossings or make the gorge wider than 16.
+- The barriers into the Quarry Hills and Bramble Heath are ridge and river only (trains or tunnels get in); they rely on the region lock.
+
 ## The user's decisions for the next step
 
 The user asked for **everything from the last proposal except generated maps**, in this priority order:

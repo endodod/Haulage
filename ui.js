@@ -236,7 +236,7 @@ function renderInspector(force) {
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
     h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}<span class="v">${fmt(PRICE[g])}</span></div>`).join('') + `</div>`;
     if (b.lvl < maxL) { const nw = T.wants[b.lvl].filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
-    if (T.id === 'frostholm' && townOpen(b)) { const r = frostReserve(); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
+    if (T.cold && townOpen(b)) { const r = frostReserve(b); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
     const fe = S.events.filter(e => e.type === 'festival' && e.town === T.id);
     if (fe.length) h += `<div class="sec evbox">🎉 <b>Festival!</b> ${GOODS[fe[0].g].name} sells for 50% more here today and goes three times as fast.</div>`;
     const L = LANDMARKS[T.id], ls = landmarkState(b);
@@ -420,9 +420,9 @@ function closeModal() {
 }
 function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
-function openWelcome() {
+function openWelcome(oldSave) {
   const C = CHAPTERS[0];
-  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2><div class="sub">A campaign in five chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
+  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}<div class="sub">A campaign in five chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
   <div class="steps">
    <div class="step"><b class="n">1</b><div><b>Gather & produce.</b> Place farms, pits and camps on resource patches; workshops turn raw goods into what towns want.</div></div>
    <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, ferries, cable cars and planes.</div></div>
@@ -478,7 +478,7 @@ function initModal() {
 }
 function focusChapter() {
   const C = CHAPTERS[S.chapter - 1];
-  if (S.chapter === 1 || isFree()) { const m = townById('millbrook'); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
+  if (S.chapter === 1 || isFree()) { const m = S.bld.find(b => b.kind === 'town' && TOWNS[b.town].reg === CHAPTERS[0].reg); cam.x = (m.x + 2) * TS; cam.y = (m.y + 3) * TS; cam.z = cam.tz = 1.1; }
   else { cam.x = REGIONS[C.reg].cx * TS; cam.y = REGIONS[C.reg].cy * TS; cam.z = cam.tz = .8; }
   clampCam();
 }
@@ -487,7 +487,7 @@ function focusChapter() {
 let MINIBASE = null;
 function initMini() {
   const c = $('minicv'); MINIBASE = document.createElement('canvas'); MINIBASE.width = c.width; MINIBASE.height = c.height;
-  MINIBASE.getContext('2d').drawImage(TERRAIN, 0, 0, c.width, c.height);
+  { const g = MINIBASE.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(TERRAIN.low, 0, 0, c.width, c.height); }
   let down = false;
   const go = e => { const r = c.getBoundingClientRect(); cam.x = (e.clientX - r.left) / r.width * MW * TS; cam.y = (e.clientY - r.top) / r.height * MH * TS; clampCam(); };
   c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); go(e); });
@@ -545,7 +545,7 @@ function clampCam() {
   cam.x = clamp(cam.x, -m + VW / 2 / cam.z * .3, MW * TS + m - VW / 2 / cam.z * .3);
   cam.y = clamp(cam.y, -m + VH / 2 / cam.z * .3, MH * TS + m - VH / 2 / cam.z * .3);
 }
-const ZMIN = .32, ZMAX = 2.6;
+const ZMIN = .2, ZMAX = 2.6;
 function zoomAt(sx, sy, factor) {
   cam.tz = clamp(cam.tz * factor, ZMIN, ZMAX);
   const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.sx = sx; cam.sy = sy;
@@ -740,7 +740,7 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'road' && UIS.plan == null) {
     if (inb(tx, ty)) {
       const i = idx(tx, ty), t = W.ter[i];
-      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} opens in chapter ${W.reg[i]}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
+      if (!S.road[i] && !S.occ[i]) showTip(!tileOpen(i) ? `🔒 ${REGIONS[W.reg[i]].name} ${opensTxt(W.reg[i])}` : t === CLIFF ? 'Cliffs — only cable cars get up here' : t === WATER ? `Bridge · ${fmt(45)}/tile` : t === MTN ? (S.research.tunnels ? `Tunnel · ${fmt(90)}/tile` : 'Mountains — research Road Tunnels (or use rails)') : `Road · ${fmt(10)}/tile`, e.clientX, e.clientY);
       else hideTip();
     }
     return;
@@ -761,7 +761,7 @@ function hoverTip(e, tx, ty) {
     showTip(`<b>${nm}</b> · Lv ${b.lvl}<br><span class="m">${st.msg}</span>`, e.clientX, e.clientY);
   } else if (inb(tx, ty) && !tileOpen(idx(tx, ty))) {
     const r = W.reg[idx(tx, ty)];
-    showTip(`<b>🔒 ${REGIONS[r].name}</b><br><span class="m">Opens in chapter ${r}</span>`, e.clientX, e.clientY);
+    showTip(`<b>🔒 ${REGIONS[r].name}</b><br><span class="m">${opensTxt(r).replace('opens', 'Opens')}</span>`, e.clientX, e.clientY);
   } else if (inb(tx, ty) && W.dep[idx(tx, ty)] && !S.road[idx(tx, ty)]) {
     const d = W.dep[idx(tx, ty)];
     showTip(`<b>${DEP[d].name}</b><br><span class="m">Build a ${DEP[d].b} here</span>`, e.clientX, e.clientY);

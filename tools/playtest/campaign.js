@@ -14,50 +14,54 @@ const fs = require('fs');
   const step = async (fnSrc) => { const r = await pg.evaluate(fnSrc); for (const l of r) console.log(typeof l === 'string' ? l : JSON.stringify(l)); };
   // ---- chapter 1 (generous money) ----
   await step(() => {
-    const { G, near, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
+    const { G, near, nearIn, nearT, gat, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
     S.money = 50000;
     const mb = T('millbrook'), as = T('ashford');
-    for (const [k, x, y] of [['farm', 47, 38], ['farm', 31, 60], ['bakery', 42, 43], ['bakery', 44, 52], ['depot', 40, 50], ['claypit', 28, 34], ['kiln', 36, 40], ['lumber', 50, 28], ['sawmill', 44, 40], ['lumber', 11, 33], ['sawmill', 14, 46], ['depot', 33, 46]]) { const b = near(k, x, y); L.push(k + ' ' + (b ? road(b, k === 'lumber' && x < 20 || k === 'sawmill' && x < 20 ? as : mb) : 'NOPLACE')); }
+    for (const [k, f, to] of [['farm', () => gat('farm', 'millbrook'), mb], ['farm', () => gat('farm', 'millbrook'), mb], ['bakery', () => nearT('bakery', 'millbrook', 4, -3), mb], ['bakery', () => nearT('bakery', 'millbrook', 6, 6), mb],
+      ['depot', () => nearT('depot', 'millbrook', 2, 4), mb], ['claypit', () => gat('claypit', 'millbrook'), mb], ['kiln', () => nearT('kiln', 'millbrook', -4, -5), mb], ['lumber', () => gat('lumber', 'millbrook'), mb], ['sawmill', () => nearT('sawmill', 'millbrook', 6, -5), mb],
+      ['lumber', () => gat('lumber', 'ashford'), as], ['sawmill', () => nearT('sawmill', 'ashford', 3, -6), as], ['depot', () => nearT('depot', 'ashford', -3, 4), as]]) { const b = f(); L.push(k + ' ' + (b ? road(b, to) : 'NOPLACE')); }
     L.push('ash road ' + road(as, mb));
     runUp(30, 1, L);
     L.push(st());
     if (S.chapter === 1) { L.push('force ch1, done=' + S.cdone.join('')); G.completeChapter(); } S.over = 0; S.rep = Math.max(S.rep, 30);
     return L;
   });
-  await shot('ch1.png', 38, 46, 0.7);
+  await shot('ch1.png', 96, 70, 0.7);
   // ---- chapter 2 ----
   await step(() => {
-    const { G, near, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
+    const { G, near, nearIn, nearT, gat, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
     S.money = 60000;
     for (const r of ['rail', 'metallurgy', 'paving', 'trucks2']) L.push(r + ' ' + G.doResearch(r));
     const mb = T('millbrook'), wh = T('woolhaven');
-    const sw = near('station', 58, 45), se = near('station', 76, 45), de = near('depot', 84, 45);
+    const sw = nearIn('station', 120, 64, 1), se = nearIn('station', 140, 64, 2), de = nearT('depot', 'woolhaven', -6, 4);
     L.push('sw ' + road(sw, mb) + ' se ' + road(se, wh) + ' de ' + road(de, wh));
     L.push('rail ' + !!G.buildLink('rail', sw, se, G.planLink('rail', sw, se)));
-    for (const [k, x, y] of [['mine', 77, 58], ['mine', 75, 30], ['colliery', 74, 45], ['smelter', 82, 50], ['lumber', 104, 60], ['sawmill', 96, 52], ['toolsmith', 88, 48], ['claypit', 97, 27], ['kiln', 94, 36], ['farm', 85, 38]]) { const b = near(k, x, y); L.push(k + ' ' + (b ? road(b, wh) : 'NOPLACE')); }
+    for (const [k, f] of [['mine', () => gat('mine', 'woolhaven')], ['mine', () => gat('mine', 'woolhaven')], ['colliery', () => gat('colliery', 'woolhaven')], ['smelter', () => nearT('smelter', 'woolhaven', -4, 6)], ['lumber', () => gat('lumber', 'woolhaven')], ['sawmill', () => nearT('sawmill', 'woolhaven', 6, -4)],
+      ['toolsmith', () => nearT('toolsmith', 'woolhaven', -6, -4)], ['claypit', () => gat('claypit', 'woolhaven')], ['kiln', () => nearT('kiln', 'woolhaven', 5, 5)], ['farm', () => gat('farm', 'woolhaven')]]) { const b = f(); L.push(k + ' ' + (b ? road(b, wh) : 'NOPLACE')); }
     L.push('farm(east has no wheat; expected NOPLACE above maybe)');
-    for (const [k,x,y] of [['farm',52,66],['bakery',48,60]]) { const b = near(k,x,y); L.push(k+' '+(b?road(b,mb):'NOPLACE')); }
+    for (const [k, f] of [['farm', () => gat('farm', 'millbrook')], ['bakery', () => nearT('bakery', 'millbrook', -6, 4)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, mb) : 'NOPLACE')); }
     runUp(28, 2, L);
     L.push(st());
     L.push('iron made ' + (S.stats.made.iron || 0) + ' tools del ' + (S.stats.del.tools || 0) + ' woolhaven ' + (S.stats.town.woolhaven || 0));
     if (S.chapter === 2) { L.push('force ch2, done=' + S.cdone.join('')); G.completeChapter(); } S.over = 0; S.rep = Math.max(S.rep, 30);
     return L;
   });
-  await shot('ch2.png', 68, 46, 0.6);
+  await shot('ch2.png', 130, 64, 0.6);
   // ---- chapter 3 ----
   await step(() => {
-    const { G, near, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
+    const { G, near, nearIn, nearT, gat, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
     S.money = 80000;
     for (const r of ['shipping', 'glassmaking', 'cuisine', 'tunnels']) L.push(r + ' ' + G.doResearch(r));
     const mb = T('millbrook'), sm = T('saltmere');
-    const hv = near('harbour', 37, 72), hc = near('harbour', 36, 85), dc = near('depot', 44, 88);
+    const hv = nearIn('harbour', 80, 108, 1, 20), hc = nearIn('harbour', 62, 124, 4, 20), dc = nearT('depot', 'saltmere', 4, 5);
     L.push('hv ' + (hv && [hv.x, hv.y]) + ' ' + road(hv, mb) + ' hc ' + (hc && [hc.x, hc.y]) + ' ' + road(hc, sm) + ' dc ' + road(dc, sm));
     const sp = G.planLink('sea', hv, hc); L.push('sea plan ' + (sp.reason || 'ok ' + sp.cost));
     L.push('sea ' + !!G.buildLink('sea', hv, hc, sp));
-    for (const [k, x, y] of [['fishery', 30, 82], ['fishery', 62, 82], ['quarry', 20, 92], ['quarry', 60, 92], ['glassworks', 46, 92], ['kitchen', 50, 88], ['bakery', 26, 88], ['farm', 55, 88], ['claypit', 16, 87], ['kiln', 22, 86], ['warehouse', 40, 92]]) { const b = near(k, x, y); L.push(k + ' ' + (b ? road(b, sm) : 'NOPLACE')); }
+    for (const [k, f] of [['fishery', () => gat('fishery', 'saltmere')], ['fishery', () => gat('fishery', 'saltmere')], ['quarry', () => gat('quarry', 'saltmere')], ['quarry', () => gat('quarry', 'saltmere')], ['glassworks', () => nearT('glassworks', 'saltmere', 6, 4)], ['kitchen', () => nearT('kitchen', 'saltmere', -5, 5)],
+      ['bakery', () => nearT('bakery', 'saltmere', -7, -3)], ['farm', () => gat('farm', 'saltmere')], ['claypit', () => gat('claypit', 'saltmere')], ['kiln', () => nearT('kiln', 'saltmere', 8, -3)], ['warehouse', () => nearT('warehouse', 'saltmere', 0, 7)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, sm) : 'NOPLACE')); }
     const wh = S.bld.find(b => b.kind === 'warehouse'); if (wh) { wh.mode.coal = 2; wh.mode.fish = 0; }
     // valley warehouse too
-    const wv = near('warehouse', 40, 56); L.push('wv ' + road(wv, mb));
+    const wv = nearT('warehouse', 'millbrook', -5, 6); L.push('wv ' + road(wv, mb));
     runUp(30, 3, L);
     L.push(st());
     L.push('glass ' + (S.stats.made.glass || 0) + ' pie ' + (S.stats.del.pie || 0) + ' whMax ' + S.stats.whMax + ' saltmere ' + (S.stats.town.saltmere || 0) + ' coalInCoastWH ' + (wh && wh.store.coal));
@@ -65,17 +69,17 @@ const fs = require('fs');
     if (S.chapter === 3) { L.push('force ch3, done=' + S.cdone.join('')); G.completeChapter(); } S.over = 0; S.rep = Math.max(S.rep, 30);
     return L;
   });
-  await shot('ch3.png', 37, 80, 0.75);
+  await shot('ch3.png', 66, 120, 0.6);
   // ---- chapter 4 ----
   await step(() => {
-    const { G, near, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
+    const { G, near, nearIn, nearT, gat, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
     S.money = 90000;
     for (const r of ['cable', 'dairy', 'machinery']) L.push(r + ' ' + G.doResearch(r));
     const mb = T('millbrook'), fh = T('frostholm');
-    const cl = near('cablecar', 55, 26), cu = near('cablecar', 56, 16), du = near('depot', 62, 14);
+    const cl = nearIn('cablecar', 100, 43, 1, 12), cu = nearIn('cablecar', 100, 31, 5, 12), du = nearT('depot', 'frostholm', -6, 3);
     L.push('cl ' + (cl && [cl.x, cl.y]) + ' ' + road(cl, mb) + ' cu ' + (cu && [cu.x, cu.y]) + ' ' + road(cu, fh) + ' du ' + road(du, fh));
     const cp = G.planLink('cable', cl, cu); L.push('cable ' + (cp.reason || 'ok') + ' ' + !!G.buildLink('cable', cl, cu, cp));
-    for (const [k, x, y] of [['colliery', 73, 8], ['dairy', 36, 12], ['dairy', 88, 12], ['creamery', 50, 12], ['lumber', 20, 10], ['sawmill', 40, 8], ['warehouse', 66, 12]]) { const b = near(k, x, y); L.push(k + ' ' + (b ? road(b, fh) : 'NOPLACE')); }
+    for (const [k, f] of [['colliery', () => gat('colliery', 'frostholm')], ['dairy', () => gat('dairy', 'frostholm')], ['dairy', () => gat('dairy', 'frostholm')], ['creamery', () => nearT('creamery', 'frostholm', -7, -2)], ['lumber', () => gat('lumber', 'frostholm')], ['sawmill', () => nearT('sawmill', 'frostholm', 6, -4)], ['warehouse', () => nearT('warehouse', 'frostholm', 4, 5)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, fh) : 'NOPLACE')); }
     const wu = S.bld.filter(b => b.kind === 'warehouse').pop(); wu.mode.coal = 2;
     const seasons = [];
     runUp(32, 4, L);
@@ -85,31 +89,31 @@ const fs = require('fs');
     if (S.chapter === 4) { L.push('force ch4, done=' + S.cdone.join('')); G.completeChapter(); } S.over = 0; S.rep = Math.max(S.rep, 30);
     return L;
   });
-  await shot('ch4.png', 57, 18, 0.75);
+  await shot('ch4.png', 104, 28, 0.7);
   // ---- chapter 5 ----
   await step(() => {
-    const { G, near, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
+    const { G, near, nearIn, nearT, gat, road, run, T, st, upAll, runUp } = H, S = G.S, L = [];
     S.money = 150000;
     for (const r of ['aviation', 'viticulture', 'jets', 'bigships', 'express', 'coldstore', 'greenhouse', 'plough']) L.push(r + ' ' + G.doResearch(r));
     const mb = T('millbrook'), vr = T('vinerest'), ks = T('kingsport'), wh = T('woolhaven');
-    const av = near('airport', 46, 58), avr = near('airport', 92, 88), dv = near('depot', 86, 86);
+    const av = nearT('airport', 'millbrook', -8, 8), avr = nearIn('airport', vr.x - 6, vr.y + 2, 9, 12), dv = nearT('depot', 'vinerest', -3, 4);
     L.push('airports ' + (av && [av.x, av.y]) + ' ' + road(av, mb) + ' ' + (avr && [avr.x, avr.y]) + ' ' + road(avr, vr) + ' dv ' + road(dv, vr));
     L.push('air ' + !!G.buildLink('air', av, avr, G.planLink('air', av, avr)));
-    const he = near('harbour', 112, 47), hk = near('harbour', 124, 47), dk = near('depot', 133, 52);
+    const he = nearIn('harbour', 176, 110, 2, 15), hk = nearIn('harbour', 206, 124, 10, 15), dk = nearT('depot', 'kingsport', -4, 5);
     L.push('harb e ' + (he && [he.x, he.y]) + ' ' + road(he, wh) + ' k ' + (hk && [hk.x, hk.y]) + ' ' + road(hk, ks) + ' dk ' + road(dk, ks));
     const sp = G.planLink('sea', he, hk); L.push('sea2 ' + (sp.reason || 'ok') + ' ' + !!G.buildLink('sea', he, hk, sp));
-    for (const [k, x, y] of [['vineyard', 95, 83], ['vineyard', 99, 88], ['winery', 90, 90]]) { const b = near(k, x, y); L.push(k + ' ' + (b ? road(b, vr) : 'NOPLACE')); }
-    for (const [k, x, y] of [['farm', 128, 39], ['bakery', 130, 44], ['claypit', 127, 60], ['kiln', 132, 56], ['lumber', 139, 36], ['sawmill', 136, 42]]) { const b = near(k, x, y); L.push(k + ' ' + (b ? road(b, ks) : 'NOPLACE')); }
+    for (const [k, f] of [['vineyard', () => gat('vineyard', 'vinerest')], ['vineyard', () => gat('vineyard', 'vinerest')], ['winery', () => nearT('winery', 'vinerest', -5, 0)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, vr) : 'NOPLACE')); }
+    for (const [k, f] of [['farm', () => gat('farm', 'kingsport')], ['bakery', () => nearT('bakery', 'kingsport', 5, -4)], ['claypit', () => gat('claypit', 'kingsport')], ['kiln', () => nearT('kiln', 'kingsport', -5, 6)], ['lumber', () => gat('lumber', 'kingsport')], ['sawmill', () => nearT('sawmill', 'kingsport', 6, 4)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, ks) : 'NOPLACE')); }
     runUp(36, 5, L);
     L.push(st());
     L.push('vinerest ' + (S.stats.town.vinerest || 0) + ' wine ' + (S.stats.made.wine || 0) + ' kingsport ' + (S.stats.town.kingsport || 0) + ' won ' + S.won);
     L.push('done=' + S.cdone.join(''));
     return L;
   });
-  await shot('ch5.png', 110, 70, 0.5);
+  await shot('ch5.png', 180, 130, 0.5);
   // save / load
   await step(() => { const G = window.__game; const a = JSON.stringify(H.st()); G.saveGame(); const ok = G.loadGame(); return ['reload ' + ok, a, JSON.stringify(H.st()), 'links ' + G.S.links.map(l => l.type).join(',')]; });
-  await pg.evaluate(() => { const G = window.__game; G.cam.x = 60 * 32; G.cam.y = 50 * 32; G.cam.z = G.cam.tz = .33; });
+  await pg.evaluate(() => { const G = window.__game; G.cam.x = 120 * 32; G.cam.y = 80 * 32; G.cam.z = G.cam.tz = .22; });
   await pg.waitForTimeout(300); await pg.screenshot({ path: 'late_overview.png' });
   console.log(errs.join('\n') || 'no errors');
   await br.close();

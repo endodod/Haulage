@@ -5,7 +5,7 @@ const BY = new Map();
 let comp = new Int32Array(MW * MH).fill(-1);
 let entOf = new Int32Array(MW * MH);
 let netsDirty = true, roadVersion = 0, bldVersion = 0;
-const fieldCache = new Map();
+const fieldCache = new Map(), FIELD_CACHE_MAX = 120; // distance fields are MW*MH ints each: keep the 120 most recently used
 const HOOK = { toast() {}, float() {}, sound() {}, changed() {}, gameOver() {}, victory() {}, chapter() {} };
 const LANE = 5.5, ACC = 70;
 const DEPOT_COLORS = ['#5b8fd1', '#e0765a', '#58a87a', '#c879c0', '#e3ad3e', '#4fb0b8', '#8f7bd8', '#d9667f'];
@@ -13,7 +13,7 @@ const DEPOT_COLORS = ['#5b8fd1', '#e0765a', '#58a87a', '#c879c0', '#e3ad3e', '#4
 const townCap = b => 8 + 4 * b.lvl;
 const townCons = b => .06 + .02 * b.lvl;
 const isFree = () => S.mode === 'free';
-const regionOpen = r => !r || isFree() || r <= S.chapter;
+const regionOpen = r => !r || (isFree() ? !!REGIONS[r].ch : regionCh(r) <= S.chapter);
 const tileOpen = i => regionOpen(W.reg[i]);
 const dayNum = () => Math.floor(S.t / DAY) + 1;
 const seasonIdx = () => Math.floor(S.t / DAY / SEASON_DAYS) % 4;
@@ -129,7 +129,7 @@ function canPlace(kind, x, y, dir) {
     if (!inb(xx, yy)) { res.bad.add(-1); res.reason = 'Off the map'; continue; }
     const t = W.ter[i];
     if (t === WATER || t === MTN || t === CLIFF) { res.bad.add(i); res.reason = t === WATER ? 'Can’t build on water' : t === CLIFF ? 'Can’t build on cliffs' : 'Can’t build on mountains'; }
-    else if (!tileOpen(i)) { res.bad.add(i); res.reason = 'This region opens in chapter ' + W.reg[i]; }
+    else if (!tileOpen(i)) { res.bad.add(i); res.reason = 'This region ' + opensTxt(W.reg[i]); }
     else if (S.occ[i] || S.road[i] || S.rail[i]) { res.bad.add(i); res.reason = 'Something is in the way'; }
     else if (W.town[i] >= 0) { res.bad.add(i); res.reason = 'Town land is kept free for houses'; }
   }
@@ -217,7 +217,9 @@ function ensureNets() {
 }
 function field(b) {
   ensureNets();
-  let f = fieldCache.get(b.id); if (f) return f;
+  let f = fieldCache.get(b.id);
+  if (f) { fieldCache.delete(b.id); fieldCache.set(b.id, f); return f; } // most recently used last
+  if (fieldCache.size >= FIELD_CACHE_MAX) fieldCache.delete(fieldCache.keys().next().value);
   f = new Int32Array(MW * MH).fill(-1);
   const q = new Int32Array(MW * MH); let h = 0, t = 0;
   if (S.road[b.ent]) { f[b.ent] = 0; q[t++] = b.ent; }
@@ -269,7 +271,7 @@ function planRoad(s, g) {
   const s0 = s * (MAXW + 1) + (W.ter[s] === WATER && !S.road[s] ? 1 : 0);
   gs[s0] = 0; heap.push(s0, hfn(s));
   let found = -1, it = 0;
-  while (heap.size && it++ < 60000) {
+  while (heap.size && it++ < 160000) {
     const st = heap.pop(); if (closed[st]) continue; closed[st] = 1;
     const i = (st / (MAXW + 1)) | 0, wr = st % (MAXW + 1);
     if (i === g) { found = st; break; }
@@ -753,7 +755,7 @@ function planRail(a, b) {
   const hf = i => Math.hypot(i % MW - gx, ((i / MW) | 0) - gy);
   gs[s] = 0; heap.push(s, hf(s));
   let it = 0;
-  while (heap.size && it++ < 120000) {
+  while (heap.size && it++ < 250000) {
     const i = heap.pop(); if (closed[i]) continue; closed[i] = 1;
     if (i === g) break;
     const x = i % MW, y = (i / MW) | 0;
@@ -795,7 +797,7 @@ function planSea(a, b) {
   const wet = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
   for (const i of S0) { gs[i] = 0; heap.push(i, hf(i)); }
   let found = -1, it = 0;
-  while (heap.size && it++ < 150000) {
+  while (heap.size && it++ < 250000) {
     const i = heap.pop(); if (closed[i]) continue; closed[i] = 1;
     if (G.has(i)) { found = i; break; }
     const x = i % MW, y = (i / MW) | 0;
@@ -1020,7 +1022,7 @@ function buildingStatus(b) {
   ensureNets();
   const hasDepot = b.net >= 0 && S.bld.some(o => o.kind === 'depot' && o.net === b.net);
   if (b.kind === 'town') {
-    if (!townOpen(b)) return { t: 'lock', msg: `${REGIONS[TOWNS[b.town].reg].name} opens in chapter ${TOWNS[b.town].reg}` };
+    if (!townOpen(b)) return { t: 'lock', msg: `${REGIONS[TOWNS[b.town].reg].name} ${opensTxt(TOWNS[b.town].reg)}` };
     const miss = townWants(b).filter(g => !(b.stock[g] > 0));
     return miss.length ? { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(', '), icon: 'want', g: miss } : { t: 'ok', msg: 'Well supplied' };
   }
@@ -1145,9 +1147,12 @@ function dayTick() {
   }
   if (seasonIdx() === 2 && (S.day - 1) % SEASON_DAYS === SEASON_DAYS - 1) winterWarning();
 }
-// coal Frostholm can count on: its own stock plus warehouses and stations on its roads
-function frostReserve() {
-  const f = townById('frostholm'); if (!f || !townOpen(f)) return null;
+// towns marked `cold` in TOWNS burn extra coal in winter
+const coldTowns = () => S.bld.filter(b => b.kind === 'town' && TOWNS[b.town].cold && townOpen(b));
+// coal a cold town can count on: its own stock plus warehouses and stations on its roads
+function frostReserve(f) {
+  if (f === undefined) f = coldTowns()[0];
+  if (!f || !TOWNS[f.town].cold || !townOpen(f)) return null;
   ensureNets();
   let have = f.stock.coal || 0;
   if (f.net >= 0) for (const b of S.bld) if (b.net === f.net) have += b.kind === 'warehouse' ? (b.store.coal || 0) : isPort(b.kind) ? (b.recv.coal || 0) : 0;
@@ -1155,22 +1160,24 @@ function frostReserve() {
   return { have: Math.floor(have), need: Math.round(need), f };
 }
 function winterWarning() {
-  const r = frostReserve();
-  if (!r || !r.f.served) { HOOK.toast('❄ <b>Winter starts tomorrow.</b> Farms slow down and trucks crawl.', ''); return; }
-  if (r.have < r.need * .6) HOOK.toast(`❄ <b>Winter starts tomorrow.</b> Frostholm has only ${r.have} coal in reserve and burns about ${r.need} over the winter. Stockpile coal in a warehouse up there!`, 'bad');
-  else HOOK.toast(`❄ <b>Winter starts tomorrow.</b> Frostholm has ${r.have} coal in reserve (needs about ${r.need}). Looking good.`, 'big');
+  const rs = coldTowns().map(frostReserve).filter(r => r && r.f.served);
+  if (!rs.length) { HOOK.toast('❄ <b>Winter starts tomorrow.</b> Farms slow down and trucks crawl.', ''); return; }
+  const low = rs.filter(r => r.have < r.need * .6), nm = r => TOWNS[r.f.town].name;
+  if (low.length) HOOK.toast(`❄ <b>Winter starts tomorrow.</b> ${low.map(r => `${nm(r)} has only ${r.have} coal in reserve and burns about ${r.need}`).join('; ')} over the winter. Stockpile coal in a warehouse up there!`, 'bad');
+  else HOOK.toast(`❄ <b>Winter starts tomorrow.</b> ${rs.map(r => `${nm(r)} has ${r.have} coal in reserve (needs about ${r.need})`).join('; ')}. Looking good.`, 'big');
 }
 function seasonChange(from, to) {
-  if (to === 3) HOOK.toast('<b>Winter is here.</b> Farms, sheep and vines slow down, dairies stop, trucks crawl and Frostholm burns extra coal.', 'big');
+  if (to === 3) HOOK.toast('<b>Winter is here.</b> Farms, sheep and vines slow down, dairies stop, trucks crawl and cold towns burn extra coal.', 'big');
   if (to === 0) HOOK.toast('<b>Spring!</b> Everything is back to full speed.', '');
-  if (from === 3) {
-    const f = townById('frostholm');
-    if (f && townOpen(f) && f.served && f.wTot > 10) {
+  if (from === 3) for (const f of S.bld) {
+    if (f.kind !== 'town' || !TOWNS[f.town].cold) continue;
+    const nm = TOWNS[f.town].name;
+    if (townOpen(f) && f.served && f.wTot > 10) {
       const ok = f.wShort / f.wTot < .35;
-      if (ok) { S.stats.wintersOk++; HOOK.toast('<b>Frostholm</b> got through the winter warm and cozy.', 'goal'); }
-      else repChange(-8, 'Frostholm ran out of coal in winter');
+      if (ok) { S.stats.wintersOk++; HOOK.toast(`<b>${nm}</b> got through the winter warm and cozy.`, 'goal'); }
+      else repChange(-8, `${nm} ran out of coal in winter`);
     }
-    if (f) { f.wShort = 0; f.wTot = 0; }
+    f.wShort = 0; f.wTot = 0;
   }
 }
 
@@ -1263,27 +1270,27 @@ const CHAPTERS = [
       { t: 'Deliver 15 tools', h: 'Toolsmiths need iron and planks.', p: () => del('tools'), n: 15 },
       { t: 'Grow Woolhaven to level 3', h: 'Keep bread, bricks, planks and tools coming.', p: () => tl('woolhaven') >= 3 ? 1 : 0, n: 1 },
     ] },
-  { name: 'The Harbour Coast', days: 30, reg: 3,
+  { name: 'The Harbour Coast', days: 30, reg: 4,
     intro: 'South across the strait lies the Harbour Coast and the fishing town of Saltmere. No bridge can span that water — you’ll need harbours and ferries. Sand from the dunes makes glass, but glassworks burn coal from far away.',
     goals: [
       { t: 'Research Shipping', h: 'Open <b>Research</b> (U).', p: () => res('shipping'), n: 1 },
-      { t: 'Open a ferry route to the coast', h: 'Harbours go right on the shore. Link two of them from the harbour’s panel.', p: () => linkInto('sea', 3), n: 1 },
+      { t: 'Open a ferry route to the coast', h: 'Harbours go right on the shore. Link two of them from the harbour’s panel.', p: () => linkInto('sea', 4), n: 1 },
       { t: 'Make 20 glass', h: 'Research Glassmaking. Glassworks need 2 sand and 1 coal.', p: () => made('glass'), n: 20 },
       { t: 'Hold 40 goods in warehouses', h: 'Warehouses buffer surplus. Set a good to <b>stockpile</b> in a warehouse’s panel.', p: () => Math.floor(S.stats.whMax), n: 40 },
       { t: 'Deliver 20 fish pies', h: 'Pie kitchens need fish and bread. Fish spoils — keep the trips short.', p: () => del('pie'), n: 20 },
       { t: 'Grow Saltmere to level 3', h: 'Saltmere wants bread, fish, bricks and glass.', p: () => tl('saltmere') >= 3 ? 1 : 0, n: 1 },
     ] },
-  { name: 'The Frost Uplands', days: 32, reg: 4,
+  { name: 'The Frost Uplands', days: 32, reg: 5,
     intro: 'High above the cliffs, Frostholm shivers. Nothing with wheels climbs those cliffs — build cable cars. Up here winter bites hard: keep Frostholm stocked with coal or it will freeze.',
     goals: [
       { t: 'Research Cable Cars', h: 'Open <b>Research</b> (U).', p: () => res('cable'), n: 1 },
-      { t: 'Run a cable car up the cliffs', h: 'Place one cable car below the cliffs and one on top, at most 16 tiles apart.', p: () => linkInto('cable', 4), n: 1 },
+      { t: 'Run a cable car up the cliffs', h: 'Place one cable car below the cliffs and one on top, at most 16 tiles apart.', p: () => linkInto('cable', 5), n: 1 },
       { t: 'Deliver 40 coal to Frostholm', h: 'There’s a coal seam in the uplands too.', p: () => tg('frostholm', 'coal'), n: 40 },
       { t: 'Make 20 cheese', h: 'Research Dairy Farming. Milk spoils fast; cheese keeps forever.', p: () => made('cheese'), n: 20 },
       { t: 'Get Frostholm through a winter', h: 'Winter is every 4th season. Stockpile coal in a warehouse beforehand.', p: () => S.stats.wintersOk, n: 1 },
       { t: 'Grow Frostholm to level 3', h: 'Bread and planks have to come up by cable car.', p: () => tl('frostholm') >= 3 ? 1 : 0, n: 1 },
     ] },
-  { name: 'The Archipelago', days: 36, reg: 5,
+  { name: 'The Archipelago', days: 36, reg: 9,
     intro: 'Out in the eastern sea lie the vine island of Vinerest and Kingsport, the capital. Ships are slow, planes are fast but pricey. Make the capital the grandest town on the map.',
     goals: [
       { t: 'Research Aviation', h: 'Open <b>Research</b> (U).', p: () => res('aviation'), n: 1 },
@@ -1394,12 +1401,21 @@ function tick(dt) {
 const incomePerMin = () => S.income.reduce((a, b) => a + b[1], 0) * (S.t < 60 ? 60 / Math.max(10, S.t) : 1);
 
 // ---------------- save / load ----------------
-const SAVE_KEY = 'little-haulage-v3', CKPT_KEY = 'little-haulage-v3-ckpt';
+// v4: the 240 x 160 map. Older saves are for a different map and can't be loaded.
+const SAVE_V = 4, SAVE_KEY = 'little-haulage-v4', CKPT_KEY = 'little-haulage-v4-ckpt', OLD_SAVE_KEYS = ['little-haulage-v3', 'little-haulage-v3-ckpt'];
+// true once per old save: the welcome screen says the map is new, then the old save is dropped
+function oldSaveFound() {
+  try {
+    const had = OLD_SAVE_KEYS.some(k => localStorage.getItem(k) !== null);
+    if (had) for (const k of OLD_SAVE_KEYS) localStorage.removeItem(k);
+    return had;
+  } catch (e) { return false; }
+}
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
   'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
-  const data = { v: 3, stats: S.stats, roads,
+  const data = { v: SAVE_V, stats: S.stats, roads,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, state: L.veh.state, timer: L.veh.timer } })) };
   for (const k of SCALARS) data[k] = S[k];
@@ -1455,13 +1471,13 @@ function deserialize(data) {
 function loadGame() {
   let data;
   try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { data = null; }
-  if (!data || data.v !== 3) return false;
+  if (!data || data.v !== SAVE_V) return false;
   return deserialize(data);
 }
 function retryChapter() {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(CKPT_KEY) || 'null'); } catch (e) { data = null; }
-  if (!data || data.v !== 3) { newGame(); return 1; }
+  if (!data || data.v !== SAVE_V) { newGame(); return 1; }
   deserialize(data);
   S.rep = Math.max(S.rep, 40); S.over = 0;
   return S.chapter;

@@ -23,9 +23,9 @@ const fs = require('fs');
   console.log('chapter', await ev(() => H.G.S.chapter));
   // 2. harbours via UI: place with API, link via clicks
   const pos = await ev(() => {
-    const { G, near, T } = H; G.S.research.shipping = 1;
-    const a = near('harbour', 37, 72), b = near('harbour', 36, 85);
-    G.cam.x = 37 * 32; G.cam.y = 79 * 32; G.cam.z = G.cam.tz = .55;
+    const { G, nearIn, T } = H; G.S.research.shipping = 1;
+    const a = nearIn('harbour', 80, 108, 1, 20), b = nearIn('harbour', 76, 124, 4, 20);
+    G.cam.x = (a.x + b.x) / 2 * 32; G.cam.y = (a.y + b.y) / 2 * 32; G.cam.z = G.cam.tz = .55;
     return [a.id, b.id, a.x, a.y, b.x, b.y];
   });
   await pg.waitForTimeout(200);
@@ -40,7 +40,7 @@ const fs = require('fs');
   console.log('links', await ev(() => H.G.S.links.map(l => l.type + ':' + l.a + '-' + l.b).join(',')));
   await pg.screenshot({ path: 'v_linked.png' });
   // 3. warehouse inspector modes
-  const wp = await ev(() => { const { G, near, road, T } = H; const w = near('warehouse', 40, 56); road(w, T('millbrook')); G.S.stats.made.bread = 5; G.S.stats.made.fish = 3; G.cam.x = (w.x + 1) * 32; G.cam.y = (w.y + 1) * 32; G.cam.z = G.cam.tz = 1; return [w.x, w.y, w.id]; });
+  const wp = await ev(() => { const { G, nearT, road, T } = H; const w = nearT('warehouse', 'millbrook', -5, 6); road(w, T('millbrook')); G.S.stats.made.bread = 5; G.S.stats.made.fish = 3; G.cam.x = (w.x + 1) * 32; G.cam.y = (w.y + 1) * 32; G.cam.z = G.cam.tz = 1; return [w.x, w.y, w.id]; });
   await pg.waitForTimeout(200);
   [sx, sy] = await scr(wp[0] + 1, wp[1] + 1);
   await pg.mouse.click(sx, sy); await pg.waitForTimeout(300);

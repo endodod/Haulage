@@ -1,6 +1,6 @@
 'use strict';
 // ---------- core constants ----------
-const TS = 32, MW = 150, MH = 100;
+const TS = 32, MW = 240, MH = 160;
 const WATER = 0, LAND = 1, HILL = 2, MTN = 3, CLIFF = 4;
 const DIRS = [[0, 1], [-1, 0], [0, -1], [1, 0]]; // 0 S, 1 W, 2 N, 3 E
 const idx = (x, y) => y * MW + x;
@@ -139,19 +139,19 @@ const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
 
 // ---------- towns ----------
 const TOWNS = [
-  { id: 'millbrook', name: 'Millbrook', x: 38, y: 46, reg: 1, pal: ['#e8836a', '#f0b25a', '#e36f6f', '#f39a7b'],
+  { id: 'millbrook', name: 'Millbrook', x: 98, y: 68, reg: 1, pal: ['#e8836a', '#f0b25a', '#e36f6f', '#f39a7b'],
     wants: [['bread'], ['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'pie', 'furniture'], ['bread', 'bricks', 'planks', 'pie', 'furniture', 'tools', 'wine', 'pottery']] },
-  { id: 'ashford', name: 'Ashford', x: 11, y: 51, reg: 1, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
+  { id: 'ashford', name: 'Ashford', x: 72, y: 76, reg: 1, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
     wants: [['planks'], ['planks', 'bread', 'fish'], ['planks', 'bread', 'fish', 'bricks', 'furniture'], ['planks', 'bread', 'fish', 'bricks', 'furniture', 'pottery', 'paper']] },
-  { id: 'woolhaven', name: 'Woolhaven', x: 92, y: 40, reg: 2, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
+  { id: 'woolhaven', name: 'Woolhaven', x: 156, y: 62, reg: 2, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
     wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass', 'paper', 'lanterns']] },
-  { id: 'saltmere', name: 'Saltmere', x: 39, y: 87, reg: 3, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
+  { id: 'saltmere', name: 'Saltmere', x: 54, y: 136, reg: 4, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
     wants: [['bread', 'fish'], ['bread', 'fish', 'bricks', 'glass'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools', 'furniture', 'wine', 'saltfish']] },
-  { id: 'frostholm', name: 'Frostholm', x: 60, y: 9, reg: 4, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
+  { id: 'frostholm', name: 'Frostholm', x: 112, y: 14, reg: 5, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth', 'lanterns', 'saltfish']] },
-  { id: 'vinerest', name: 'Vinerest', x: 88, y: 85, reg: 5, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
+  { id: 'vinerest', name: 'Vinerest', x: 148, y: 135, reg: 9, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
     wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'pottery', 'saltfish']] },
-  { id: 'kingsport', name: 'Kingsport', x: 131, y: 47, reg: 5, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
+  { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
     wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish']] },
 ];
 const LVL_PTS = [40, 140, 360, 700];
@@ -169,10 +169,106 @@ const LANDMARKS = {
 const LM_PRICE = 1.2, LM_GROWTH = 1.25, LM_REP = 10;
 
 // ---------- regions & chapters ----------
+// Region ids follow the planned 10-chapter order; `ch` is the chapter a region opens in
+// (0 = not part of the campaign yet). `lab` is where its name is painted on the map.
 const REGIONS = {
-  1: { name: 'The Valley', cx: 34, cy: 50 },
-  2: { name: 'Eastmoor', cx: 94, cy: 48 },
-  3: { name: 'The Harbour Coast', cx: 40, cy: 92 },
-  4: { name: 'The Frost Uplands', cx: 60, cy: 12 },
-  5: { name: 'The Archipelago', cx: 120, cy: 72 },
+  1: { name: 'The Valley', ch: 1, cx: 96, cy: 72, lab: [92, 44] },
+  2: { name: 'Eastmoor', ch: 2, cx: 157, cy: 72, lab: [158, 84] },
+  3: { name: 'The Lakelands', ch: 0, cx: 32, cy: 76, lab: [32, 50] },
+  4: { name: 'The Harbour Coast', ch: 3, cx: 58, cy: 138, lab: [54, 152] },
+  5: { name: 'The Frost Uplands', ch: 4, cx: 114, cy: 18, lab: [116, 28] },
+  6: { name: 'The Quarry Hills', ch: 0, cx: 210, cy: 82, lab: [210, 96] },
+  7: { name: 'Bramble Heath', ch: 0, cx: 210, cy: 26, lab: [210, 40] },
+  8: { name: 'The Silver Peaks', ch: 0, cx: 32, cy: 20, lab: [32, 32] },
+  9: { name: 'The Archipelago', ch: 5, cx: 152, cy: 136, lab: [150, 124] },
+  10: { name: 'The Crown Coast', ch: 5, cx: 216, cy: 136, lab: [218, 150] },
 };
+const regionCh = r => r && REGIONS[r] ? REGIONS[r].ch || 99 : 0;
+const opensTxt = r => REGIONS[r] && REGIONS[r].ch ? 'opens in chapter ' + REGIONS[r].ch : 'opens later';
+const chapterRegions = ch => Object.keys(REGIONS).map(Number).filter(r => REGIONS[r].ch === ch);
+
+// ---------- the hand-made map ----------
+// Land is the union of the region shapes (rounded rectangles [x0, y0, x1, y1, corner] or
+// ellipses [cx, cy, rx, ry]) with noisy coasts. Inside the land, a tile belongs to the region
+// whose noise-free shape it sits deepest in, so borders between regions are straight lines;
+// every border is covered by a barrier (ridge, cliff, gorge, lake chain or open sea).
+const MAP = {
+  warp: 9,     // how far (tiles) straight lines get bent
+  coast: 14,    // extra large-scale coast noise
+  regions: [
+    { id: 1, rr: [[62, 34, 134, 112, 9]], n: 3, hill: .64 },
+    { id: 2, rr: [[127, 34, 188, 112, 8]], n: 4, hill: .64, pine: .5 },
+    { id: 3, rr: [[3, 34, 66, 112, 8]], n: 3, hill: .66 },
+    { id: 4, rr: [[4, 122, 114, 156, 7]], n: 3, hill: .66 },
+    { id: 5, rr: [[58, 3, 178, 40, 8]], n: 5, hill: .58, snow: 1, pine: 1 },
+    { id: 6, rr: [[180, 44, 237, 112, 8]], n: 4, hill: .52 },
+    { id: 7, rr: [[184, 3, 237, 52, 8]], n: 4, hill: .7 },
+    { id: 8, rr: [[3, 3, 64, 46, 8]], n: 4, hill: .55, snow: 1, pine: 1 },
+    { id: 9, el: [[150, 137, 12, 8], [131, 149, 3.4, 2.6], [170, 127, 4, 3], [178, 149, 3, 2.4], [122, 128, 2.4, 2]], n: 1, hill: .66, isle: 1 },
+    { id: 10, rr: [[198, 122, 237, 157, 8]], n: 3, hill: .66 },
+  ],
+  // mountain ridges: MTN within w, HILL within hw (rails tunnel through, roads need tunnels)
+  ridges: [
+    { pts: [[130.5, 30], [130.5, 120]], w: 3, hw: 4.6, wob: 1.5 },
+    { pts: [[184, 30], [184, 120]], w: 3, hw: 4.6, wob: 1.5 },
+  ],
+  // cliff lines: only cable cars (and later airships) get past
+  cliffs: [
+    { pts: [[58, 37], [192, 37]], w: 1.6 },
+  ],
+  // gorges: deep water that can't be bridged, walled by cliffs
+  gorges: [
+    { pts: [[-2, 40], [61, 40], [61, -2]], w: 2.2, cw: 3.6 },
+  ],
+  // rivers and lakes. `nob`: can't be bridged. All of them are navigable river water.
+  rivers: [
+    { pts: [[64, 35], [63, 50], [65, 66], [63, 82], [64, 100], [64, 118]], w: 1.9, nob: 1 },
+    { pts: [[90, 38], [88, 52], [84, 64], [86, 76], [82, 90], [84, 104], [82, 116]], w: 1.05 },
+    { pts: [[20, 44], [24, 60], [34, 70], [40, 96], [44, 116]], w: 1.05 },
+    { pts: [[186, 50], [200, 49], [214, 51], [228, 48], [240, 49]], w: .9 },
+  ],
+  lakes: [
+    [63, 58, 4, 1], [65, 90, 4.5, 1], [106, 80, 3, 0], [24, 60, 5, 0], [40, 96, 6, 0], [16, 84, 3, 0],
+  ],
+  // land pinned for towns (cleared ground) comes from TOWNS; deposits: [x, y, r, depositId, water?]
+  deposits: [
+    // valley
+    [108, 58, 3.3, 1], [90, 86, 3, 1], [112, 92, 2.5, 1],
+    [86, 50, 2.4, 2], [78, 94, 2.3, 2],
+    [70, 52, 4.5, 3], [114, 46, 3.5, 3], [68, 102, 2.8, 3], [120, 104, 3, 3],
+    [106, 80, 2.6, 5, 1], [96, 116, 3.4, 5, 1],
+    // eastmoor
+    [150, 82, 3.4, 4], [168, 70, 2.8, 4],
+    [140, 48, 2.4, 7], [142, 92, 2.3, 7], [140, 66, 2.4, 8], [172, 48, 2.3, 8],
+    [170, 98, 3.5, 3], [164, 44, 2, 2], [176, 115, 2.6, 5, 1],
+    // harbour coast
+    [22, 142, 3, 9], [88, 142, 2.6, 9], [40, 120, 3, 5, 1], [88, 120, 2.6, 5, 1],
+    [16, 134, 2.2, 2], [74, 136, 2.5, 1], [102, 148, 2.4, 3],
+    [64, 151, 2.4, 11], [12, 146, 2.2, 11],
+    // frost uplands
+    [88, 14, 3.4, 10], [142, 16, 3, 10], [126, 8, 2.4, 8], [72, 12, 3.5, 3], [158, 10, 3, 3], [100, 7, 2, 7],
+    // archipelago
+    [154, 132, 2.4, 6], [158, 140, 2, 6], [143, 134, 2, 3], [150, 150, 3, 5, 1],
+    // crown coast
+    [226, 126, 3.5, 3], [207, 146, 2.4, 2], [229, 148, 2.5, 9], [206, 127, 3, 1], [196, 136, 2.6, 5, 1],
+    // lakelands, quarry hills, bramble heath, silver peaks (content arrives with their chapters)
+    [18, 72, 3.4, 1], [46, 64, 3, 3], [12, 100, 3.5, 3], [24, 60, 3, 5, 1], [50, 84, 2.2, 2],
+    [200, 66, 3, 3], [222, 92, 2.6, 7], [196, 100, 2.4, 2],
+    [204, 16, 3.4, 4], [224, 34, 3, 4], [196, 34, 3, 3], [228, 12, 2.4, 1],
+    [16, 14, 3.5, 3], [44, 10, 2.4, 7], [50, 28, 3, 10],
+  ],
+  // open sea forced between regions that must not touch (water within w, nothing bridges it)
+  channels: [
+    { pts: [[-2, 117], [124, 117]], w: 3.5 },
+    { pts: [[186, 117], [242, 117]], w: 3.5 },
+    { pts: [[178, -2], [178, 34]], w: 3 },
+  ],
+  // sea that can't be bridged even where it is narrow
+  nob: [
+    { pts: [[60, 112], [130, 112]], w: 4 },
+    { pts: [[130.5, 108], [130.5, 124]], w: 5 },
+    { pts: [[184, 108], [184, 124]], w: 5 },
+    { pts: [[186, 116], [240, 116]], w: 5 },
+  ],
+};
+

@@ -17,14 +17,14 @@ const fs = require('fs');
 
   // ---- 1. two parallel rail lines must not ship goods out and back
   let r = await pg.evaluate(() => {
-    const { G, near, road, run, T } = H, S = G.S;
+    const { G, near, nearIn, nearT, gat, road, run, T } = H, S = G.S;
     S.money = 1e6; S.chapter = 2; S.research = { rail: 1 };
     const mb = T('millbrook'), wh = T('woolhaven');
-    const a1 = near('station', 58, 42), b1 = near('station', 76, 42), a2 = near('station', 58, 50), b2 = near('station', 76, 50);
+    const a1 = nearIn('station', 120, 58, 1), b1 = nearIn('station', 140, 58, 2), a2 = nearIn('station', 120, 70, 1), b2 = nearIn('station', 140, 70, 2);
     [road(a1, mb), road(a2, mb), road(b1, wh), road(b2, wh)];
     G.buildLink('rail', a1, b1, G.planLink('rail', a1, b1)); G.buildLink('rail', a2, b2, G.planLink('rail', a2, b2));
-    road(near('depot', 40, 50), mb); road(near('depot', 86, 44), wh);
-    road(near('farm', 47, 38), mb); road(near('bakery', 42, 43), mb);
+    road(nearT('depot', 'millbrook', 2, 4), mb); road(nearT('depot', 'woolhaven', -6, 4), wh);
+    road(gat('farm', 'millbrook'), mb); road(nearT('bakery', 'millbrook', 4, -3), mb);
     let wheatEast = 0;
     for (let k = 0; k < 240; k++) { run(1); wheatEast = Math.max(wheatEast, (b1.recv.wheat || 0) + (b2.recv.wheat || 0) + (b1.sendQ.wheat || 0) + (b2.sendQ.wheat || 0)); }
     return { wheatEast, eastReq: [b1.req, b2.req], bread: S.stats.tg['millbrook:bread'] || 0 };
@@ -84,13 +84,13 @@ const fs = require('fs');
   // ---- 6. new chains: salt flats exist, salt works + curing house make salted fish that does not spoil
   r = await pg.evaluate(() => {
     localStorage.clear();
-    const { G, near, road, run, T } = H;
+    const { G, nearT, gat, road, run, T } = H;
     G.newGame('free', false); const S = G.S;
     S.money = 1e6; for (const r of ['curing', 'cuisine', 'pottery', 'papermaking', 'lamps', 'glassmaking', 'metallurgy']) S.research[r] = 1;
     const sm = T('saltmere');
-    const sw = near('saltworks', 49, 94), f1 = near('fishery', 30, 82), cu = near('curing', 45, 90), dp = near('depot', 42, 92);
+    const sw = gat('saltworks', 'saltmere'), f1 = gat('fishery', 'saltmere'), cu = nearT('curing', 'saltmere', 6, 3), dp = nearT('depot', 'saltmere', 3, 5);
     const out = { salt: !!sw, roads: [sw, f1, cu, dp].map(b => b ? road(b, sm) : 'NOPLACE') };
-    const pot = near('pottery', 30, 40), cp = near('claypit', 28, 34), mb = T('millbrook'), d2 = near('depot', 36, 48);
+    const pot = nearT('pottery', 'millbrook', -6, -6), cp = gat('claypit', 'millbrook'), mb = T('millbrook'), d2 = nearT('depot', 'millbrook', -2, 3);
     out.pot = [pot, cp, d2].map(b => b ? road(b, mb) : 'NOPLACE');
     run(60 * 6);
     out.saltfish = S.stats.made.saltfish || 0; out.pottery = S.stats.made.pottery || 0; out.salt = S.stats.made.salt || 0;

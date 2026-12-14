@@ -676,7 +676,7 @@ function drawTownLabels() {
     ctx.fillStyle = '#4b4038'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(T.name, x + 10, y + 12);
     ctx.fillStyle = locked ? '#a09486' : '#f0b429'; rr(ctx, x + w - 28, y + 5, 20, 14, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(locked ? 'Ch' + TOWNS[b.town].reg : 'L' + b.lvl, x + w - 18, y + 12.5);
+    ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(locked ? 'Ch' + (REGIONS[TOWNS[b.town].reg].ch || '?') : 'L' + b.lvl, x + w - 18, y + 12.5);
     if (con) { ctx.fillStyle = '#7f62c9'; rr(ctx, x + w - 26, y + 22, 18, 13, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('✉' + (con > 1 ? con : ''), x + w - 17, y + 29); }
     if (star) { ctx.fillStyle = '#f0b429'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText('★', x + w - 39, y + 12.5); }
     if (!locked && S.events.some(e => e.type === 'festival' && e.town === T.id)) { ctx.font = '13px sans-serif'; ctx.fillText('🎉', x - 2, y - 2); }
@@ -691,13 +691,12 @@ function drawTownLabels() {
     ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
   }
 }
-const REGION_LABEL_POS = { 1: [30, 27], 2: [96, 58], 3: [36, 95.5], 4: [60, 17], 5: [118, 71] };
 function drawRegionLabels() {
   for (const r in REGIONS) {
     const locked = !regionOpen(+r);
     const a = locked ? Math.max(.25, smooth(1.3, .5, cam.z)) : smooth(.6, .4, cam.z) * .8;
     if (a <= .01) continue;
-    const [x, y] = REGION_LABEL_POS[r], [sx, sy] = w2s(x * TS, y * TS);
+    const [x, y] = REGIONS[r].lab, [sx, sy] = w2s(x * TS, y * TS);
     if (sx < -300 || sy < -100 || sx > VW + 300 || sy > VH + 100) continue;
     ctx.globalAlpha = a; ctx.textAlign = 'center';
     ctx.font = '900 18px Nunito, sans-serif';
@@ -705,7 +704,7 @@ function drawRegionLabels() {
     ctx.fillStyle = locked ? '#5f5a66' : '#5d6b55'; ctx.fillText(REGIONS[r].name, sx, sy);
     if (locked) {
       ctx.font = '800 12px Nunito, sans-serif';
-      const s = `🔒 Chapter ${r}`;
+      const s = REGIONS[r].ch ? `🔒 Chapter ${REGIONS[r].ch}` : '🔒 Coming later';
       ctx.strokeText(s, sx, sy + 18); ctx.fillStyle = '#6d6577'; ctx.fillText(s, sx, sy + 18);
     }
     ctx.globalAlpha = 1;
@@ -880,10 +879,11 @@ function render(t, rdt) {
   const z = cam.z * DPR;
   ctx.setTransform(z, 0, 0, z, (VW / 2 - cam.x * cam.z) * DPR, (VH / 2 - cam.y * cam.z) * DPR);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(TERRAIN, 0, 0, MW * TS, MH * TS);
   // visible tile window
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
   const tx0 = Math.floor(wx0 / TS) - 2, ty0 = Math.floor(wy0 / TS) - 2, tx1 = Math.ceil(wx1 / TS) + 2, ty1 = Math.ceil(wy1 / TS) + 2;
+  TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, 12, z * TS);
+  if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
   drawSeaRoutes(ctx, t);
@@ -894,11 +894,12 @@ function render(t, rdt) {
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t);
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) drawLandmark(ctx, b, t);
   const snowy = winterAmt() > .5;
-  for (const tr of W.trees) {
+  // trees are specks below this zoom; the big map has thousands of them
+  if (cam.z >= .26) for (const tr of W.trees) {
     const x = tr.x / TS, y = tr.y / TS;
     if (x < tx0 || x > tx1 || y < ty0 || y > ty1) continue;
     if (S.occ[tr.i] || S.road[tr.i] || S.rail[tr.i]) continue;
-    drawTree(ctx, tr, snowy || (tr.pine && W.reg[tr.i] === 4));
+    drawTree(ctx, tr, snowy || (tr.pine && tr.snowy));
   }
   for (const tr of S.trucks) {
     if (tr.state === 'home') continue;

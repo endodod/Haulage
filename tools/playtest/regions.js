@@ -1,4 +1,6 @@
+// Region barriers on the big map: which crossings roads, rails, ferries and cable cars can and can't make.
 const { chromium } = require('playwright');
+const fs = require('fs');
 (async () => {
   const br = await chromium.launch();
   const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
@@ -7,31 +9,39 @@ const { chromium } = require('playwright');
   pg.on('console', m => { if (m.type() === 'error') errs.push(m.type() + ' ' + m.text()); });
   await pg.goto('http://localhost:8765/index.html');
   await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
+  await pg.evaluate(() => window.__game.setSpeed(0));
+  await pg.addScriptTag({ content: fs.readFileSync('lib.js', 'utf8') });
   const r = await pg.evaluate(() => {
-    const G = window.__game, S = G.S, out = {};
-    const T = id => G.townById(id);
-    S.money = 1e9; S.chapter = 5;
-    const pr = (a, b) => { const p = G.planRoad(T(a).ent, T(b).ent); if (p.reason) return p.reason; const xs = p.tiles.map(i => [i % 150, (i / 150) | 0]); return 'OK ' + p.tiles.length + ' via ' + JSON.stringify(xs.filter((_, k) => k % 15 === 0)); };
-    for (const [a, b] of [['millbrook', 'ashford'], ['millbrook', 'woolhaven'], ['millbrook', 'saltmere'], ['millbrook', 'frostholm'], ['woolhaven', 'frostholm'], ['woolhaven', 'kingsport'], ['saltmere', 'vinerest']]) out[a + '-' + b] = pr(a, b);
-    // find placement near point
-    const near = (k, cx, cy) => { for (let r = 0; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) for (let d = 0; d < 4; d++) { const c = G.canPlace(k, cx + dx, cy + dy, d); if (c.ok) return G.placeBuilding(k, cx + dx, cy + dy, d); } return null; };
+    const { G, nearIn, openAll } = H, S = G.S, out = [];
+    S.money = 1e9; openAll();
+    const check = (name, got, want) => out.push({ ok: got === want, name, got });
+    // a road tile in each region, as close to its centre as possible
+    const spot = reg => { const R = REGIONS[reg]; let best = -1, bd = 1e9; for (let i = 0; i < MW * MH; i++) if (W.reg[i] === reg && W.ter[i] === LAND && W.town[i] < 0) { const d = Math.hypot(i % MW - R.cx, ((i / MW) | 0) - R.cy); if (d < bd) { bd = d; best = i; } } return best; };
+    const road = (a, b) => G.planRoad(spot(a), spot(b)).tiles.length > 2 && !G.planRoad(spot(a), spot(b)).reason.startsWith('No way');
+    // [a, b, road without tunnels, road with tunnels]
+    const pairs = [[1, 2, false, true], [1, 3, false, false], [1, 4, false, false], [1, 5, false, false], [2, 5, false, false], [2, 6, false, true], [6, 7, true, true],
+      [3, 8, false, false], [5, 8, false, false], [5, 7, false, false], [2, 10, false, false], [6, 10, false, false], [4, 9, false, false], [9, 10, false, false], [3, 4, false, false]];
+    for (const [a, b, w0, w1] of pairs) { S.research.tunnels = 0; check(`road ${a}-${b}`, road(a, b), w0); S.research.tunnels = 1; check(`road ${a}-${b} (tunnels)`, road(a, b), w1); }
     S.research = { rail: 1, shipping: 1, cable: 1, aviation: 1 };
-    const sv = near('station', 55, 45), se = near('station', 80, 45), su = near('station', 55, 15), sh = near('station', 40, 80), sc = near('station', 40, 90);
-    out.st = [sv, se, su, sh, sc].map(b => b && [b.x, b.y]);
-    out.rail_v_e = G.planRail(sv, se).reason || 'OK';
-    out.rail_v_up = G.planRail(sv, su).reason || 'OK';
-    out.rail_v_coast = G.planRail(sv, sc).reason || 'OK'; out.rail_e_coast = G.planRail(se, sc).reason || 'OK'; out.rail_e_king = (()=>{const k=near('station',128,50); return k ? (G.planRail(se,k).reason||'OK') : 'noplace'})();
-    // harbours
-    const h1 = near('harbour', 40, 75), h2 = near('harbour', 40, 85), h3 = near('harbour', 88, 80);
-    out.harb = [h1, h2, h3].map(b => b && [b.x, b.y]);
-    if (h1 && h2) { const p = G.planSea(h1, h2); out.sea12 = p.reason || 'OK cost ' + p.cost; }
-    if (h1 && h3) { const p = G.planSea(h1, h3); out.sea13 = p.reason || 'OK cost ' + p.cost; }
-    const c1 = near('cablecar', 55, 26), c2 = near('cablecar', 55, 16);
-    out.cab = [c1, c2].map(b => b && [b.x, b.y]);
-    if (c1 && c2) out.cable = G.planCable(c1, c2).reason || 'OK';
+    const st = reg => nearIn('station', REGIONS[reg].cx, REGIONS[reg].cy, reg, 30);
+    const s = {}; for (const reg of [1, 2, 3, 4, 5, 6, 8, 10]) s[reg] = st(reg);
+    const rail = (a, b) => G.planRail(s[a], s[b]).ok;
+    for (const [a, b, want] of [[1, 2, true], [2, 6, true], [1, 5, false], [1, 4, false], [1, 3, false], [3, 8, false], [6, 10, false]]) check(`rail ${a}-${b}`, rail(a, b), want);
+    // ferries: valley south coast to the harbour coast; cable car up the cliffs north of Millbrook
+    const h1 = nearIn('harbour', 96, 108, 1, 20), h2 = nearIn('harbour', 90, 126, 4, 20);
+    check('harbours placed', !!(h1 && h2), true);
+    if (h1 && h2) check('ferry valley-coast', G.planSea(h1, h2).ok, true);
+    const c1 = nearIn('cablecar', 100, 43, 1, 12), c2 = nearIn('cablecar', 100, 31, 5, 12);
+    check('cable cars placed', !!(c1 && c2), true);
+    if (c1 && c2) check('cable valley-uplands', G.planCable(c1, c2).ok, true);
+    // every town sits in its own region
+    for (const T of TOWNS) check(`${T.id} in region ${T.reg}`, W.reg[idx(T.x, T.y)], T.reg);
     return out;
   });
-  console.log(JSON.stringify(r, null, 1));
+  let bad = 0;
+  for (const c of r) { if (!c.ok) bad++; console.log((c.ok ? 'PASS ' : 'FAIL ') + c.name + (c.ok ? '' : ' · got ' + c.got)); }
   console.log(errs.join('\n') || 'no errors');
+  console.log(bad ? bad + ' failed' : 'all passed');
   await br.close();
+  process.exit(bad || errs.length ? 1 : 0);
 })();
