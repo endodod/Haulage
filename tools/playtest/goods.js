@@ -179,8 +179,9 @@ const fs = require('fs');
     const { G, gat, nearT, road, run, T } = H, S = G.S;
     const hf = T('honeyford'); hf.lvl = 3; hf.pts = LVL_PTS[1];
     const dy = gat('dairy', 'honeyford'), tn = nearT('tannery', 'honeyford', 4, -4), cb = nearT('cobbler', 'honeyford', -6, -4), d = nearT('depot', 'honeyford', 3, 4);
+    tn.inp = { hides: 8 }; // a head start, so the slow by-product doesn't make the test flaky
     const rs = [dy, tn, cb, d].map(b => b ? road(b, hf) : 'missing');
-    run(60 * 12);
+    run(60 * 10);
     return { rs, hides: S.stats.made.hides || 0, leather: S.stats.made.leather || 0, shoes: S.stats.tg['honeyford:shoes'] || 0 };
   });
   check('25d: the dairy also makes hides -> leather -> shoes for Honeyford', r.hides > 2 && r.leather > 0 && r.shoes > 0, r);

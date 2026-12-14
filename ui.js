@@ -138,11 +138,11 @@ function setMode(m, kind, keepCat) {
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
+  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${S.research.highways ? `<span><kbd>Shift</kbd>-drag: highway · +${fmt(HW_TILE)}/tile</span>` : ''}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
-  else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to link it</span><span>Right-click to cancel</span>`;
+  else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
 }
 
@@ -223,14 +223,19 @@ function renderInspector(force) {
   } else if (isPort(b.kind)) {
     const lt = KINDS[b.kind].link;
     if (b.link) {
-      const L = S.links.find(l => l.id === b.link), o = BY.get(L.a === b.id ? L.b : L.a);
+      const L = S.links.find(l => l.id === b.link), P = linkStops(L), o = P.find(x => x && x !== b) || b, multi = P.length > 2, lowest = Math.min(...P.map(x => x.lvl));
       const req = Object.keys(b.req), sq = Object.keys(b.sendQ).filter(g => b.sendQ[g] >= 1), rv = Object.keys(b.recv).filter(g => b.recv[g] >= 1);
-      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">Linked to the ${LINK_END[lt]} near ${nearTown(o)}. ${LINK_VEH[lt]} carries ${linkCap(L)}${b.lvl !== o.lvl ? ' (limited by the lower-level end — upgrade both)' : ''}. Upkeep ${fmt(UPKEEP[lt])}/day.</div></div>`;
-      const v = L.veh, at = BY.get(v.end ? L.b : L.a), to = BY.get(v.end ? L.a : L.b), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
+      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${LINK_VEH[lt]} carries ${linkCap(L)}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
+      if (multi || (S.research.multistop && MULTI_TYPES.includes(lt))) {
+        h += `<div class="route">${P.map((x, k) => `<div class="row"><span class="rs ${x === b ? 'me' : ''}">${k + 1}</span><span style="flex:1">${x === b ? '<b>This ' + LINK_END[lt] + '</b>' : nearTown(x)}${linkAt(L) === x && L.veh.state === 'wait' ? ' · ' + LINK_VEH[lt].toLowerCase() + ' here' : ''}</span>${multi ? `<button class="btn ghost" style="flex:none;width:auto;padding:2px 8px;font-size:11px" data-act="unstop" data-id="${x.id}">Remove stop</button>` : ''}</div>`).join('')}</div>`;
+        if (isLineEnd(L, b) && MULTI_TYPES.includes(lt)) h += S.research.multistop ? `<button class="btn" data-act="extend">Add a stop after this one</button>` : '';
+      }
+      h += `</div>`;
+      const v = L.veh, at = linkAt(L), to = linkNext(L), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
       const where = v.state === 'go' ? `on the way to ${to === b ? 'this ' + LINK_END[lt] : nearTown(to)}` : `loading at ${at === b ? 'this ' + LINK_END[lt] : nearTown(at)}`;
       h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
       if (RENEW_LINK[L.type]) { const age = vehAge(v); h += `<div class="sec"><h4>${LINK_VEH[lt]} age · ${Math.floor(age)} days${v.broke > S.t ? ' · 🔧 broken down' : ''}</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'It breaks down now and then, more often as it ages.' : `Breakdowns start after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renewveh" ${S.money < RENEW_LINK[L.type] ? 'disabled' : ''}>Renew ${LINK_VEH[lt].toLowerCase()} · ${fmt(RENEW_LINK[L.type])}</button></div>`; }
-      h += `<div class="sec"><h4>The other side needs</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
+      h += `<div class="sec"><h4>${multi ? 'The other stops need' : 'The other side needs'}</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
       if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
       h += `<div class="sec"><button class="btn ghost" data-act="unlink">Remove ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
@@ -324,6 +329,8 @@ function initInspector() {
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'belt') { setMode('belt'); UIS.beltFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'unbelt') { const l = S.belts.find(x => x.id === +a.dataset.id); if (l) { const r = removeBelt(l, true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); } }
+    else if (act === 'extend') { setMode('link'); UIS.linkType = KINDS[b.kind].link; UIS.linkFrom = b.id; UIS.sel = b.id; updateHint(); }
+    else if (act === 'unstop') { const L = S.links.find(l => l.id === b.link), x = BY.get(+a.dataset.id); if (L && x) { const why = removeStop(L, x); if (why) err(why); else { HOOK.toast('Stop removed'); HOOK.sound('remove'); } } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
     else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
     renderInspector(true);
@@ -623,7 +630,7 @@ function initInput() {
     if (e.button === 0) {
       if (UIS.mode === 'road') {
         const s = snapRoad(tx, ty);
-        if (s >= 0) { drag.road = s; drag.pan = false; UIS.plan = planRoad(s, s); }
+        if (s >= 0) { drag.road = s; drag.hw = e.shiftKey && !!S.research.highways; drag.pan = false; UIS.plan = drag.hw ? planHighway(s, s) : planRoad(s, s); }
       } else if (UIS.mode === 'doze') {
         if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
       }
@@ -645,7 +652,7 @@ function initInput() {
       if (d > 6) drag.moved = true;
       if (drag.road != null) {
         const g = snapRoad(tx, ty);
-        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = planRoad(drag.road, g); UIS.plan._g = g; }
+        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = drag.hw ? planHighway(drag.road, g) : planRoad(drag.road, g); UIS.plan._g = g; }
         return;
       }
       if (drag.doze) {
@@ -674,7 +681,8 @@ function initInput() {
     const [tx, ty] = tileAt(e.clientX, e.clientY);
     if (dg.road != null) {
       const p = UIS.plan; UIS.plan = null;
-      if (p && p.tiles.some(i => !S.road[i])) {
+      if (p && p.hw) { if (p.tiles.some(i => S.road[i] !== 2 && !entOf[i])) { if (p.ok) buildHighway(p); else err(p.reason); } }
+      else if (p && p.tiles.some(i => !S.road[i])) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
       return;
@@ -786,11 +794,13 @@ function clickTile(tx, ty) {
     const b = bAt(tx, ty), a = BY.get(UIS.linkFrom), lt = UIS.linkType;
     if (!a) return setMode('select');
     if (!b || !isPort(b.kind) || KINDS[b.kind].link !== lt || b === a) { err(`Click another ${LINK_END[lt]}`); return; }
-    if (b.link) { err('That one is already linked'); return; }
-    const plan = planLink(lt, a, b);
+    if (b.link) { err(b.link === a.link ? 'That stop is already on this line' : 'That one is already linked'); return; }
+    const L = lineOf(a), plan = L ? planExtend(L, a, b) : planLink(lt, a, b);
     if (!plan.ok) { err(plan.reason); return; }
-    buildLink(lt, a, b, plan);
-    HOOK.toast(`${LINK_NAMES[lt]} opened · ${fmt(plan.cost)}`, 'big');
+    if (L) { extendLink(L, a, b, plan); HOOK.toast(`Stop added · ${fmt(plan.cost)} · ${L.stops.length} stops`, 'big'); }
+    else { buildLink(lt, a, b, plan); HOOK.toast(`${LINK_NAMES[lt]} opened · ${fmt(plan.cost)}`, 'big'); }
+    // with Multi-stop Lines, keep adding stops one by one from the new end
+    if (S.research.multistop && MULTI_TYPES.includes(lt)) { UIS.linkFrom = b.id; UIS.linkPlan = null; UIS.sel = b.id; select(b.id); updateHint(); return; }
     const id = a.id; setMode('select'); select(id);
     return;
   }
@@ -813,9 +823,9 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'link') {
     const b = bAt(tx, ty), a = BY.get(UIS.linkFrom), lt = UIS.linkType;
     if (a && b && b !== a && isPort(b.kind) && KINDS[b.kind].link === lt && !b.link) {
-      if (!UIS.linkPlan || UIS.linkPlan._b !== b.id) { UIS.linkPlan = planLink(lt, a, b); UIS.linkPlan._b = b.id; }
+      if (!UIS.linkPlan || UIS.linkPlan._b !== b.id) { const L = lineOf(a); UIS.linkPlan = L ? planExtend(L, a, b) : planLink(lt, a, b); UIS.linkPlan._b = b.id; }
       const p = UIS.linkPlan;
-      showTip(`<b>${LINK_NAMES[lt]}</b> · ${fmt(p.cost)} · upkeep ${fmt(UPKEEP[lt])}/day${p.ok ? '' : `<br><span class="m">${p.reason}</span>`}`, e.clientX, e.clientY);
+      showTip(`<b>${lineOf(a) ? 'New stop' : LINK_NAMES[lt]}</b> · ${fmt(p.cost)} · upkeep +${fmt(UPKEEP[lt])}/day${p.ok ? '' : `<br><span class="m">${p.reason}</span>`}`, e.clientX, e.clientY);
     } else { UIS.linkPlan = null; hideTip(); }
     return;
   }

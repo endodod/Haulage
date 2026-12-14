@@ -202,7 +202,6 @@ function drawBuilding(g, b, t, ghost) {
       g.lineWidth = 1; g.strokeStyle = '#6b5a4a'; g.beginPath(); g.moveTo(x0 + 57, y0 + 12); g.lineTo(x0 + 57, y0 + 24 + Math.sin(t) * 2); g.stroke();
       g.fillStyle = '#c8473a'; rr(g, x0 + 54, y0 + 24 + Math.sin(t) * 2, 6, 5, 1); g.fill();
       for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3, '#7d6a58');
-      g.lineCap = 'butt';
       break;
     }
     case 'mast': {
@@ -391,7 +390,7 @@ function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha) {
 }
 function drawTrain(g, L, t) {
   const v = L.veh, p = L.poly;
-  const movingFwd = v.state === 'go' ? v.end === 0 : v.end === 1; // facing toward B?
+  const movingFwd = vehFwd(v); // facing toward B?
   const sgn = movingFwd ? 1 : -1;
   const cargoList = []; for (const gname in v.cargo) for (let k = 0; k < v.cargo[gname]; k++) cargoList.push(GOODS[gname].c);
   for (let k = 3; k >= 0; k--) {
@@ -415,9 +414,9 @@ function drawTrain(g, L, t) {
 function drawPlane(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI);
-  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 120, edge) : 0;
   const sc = .9 + alt * .45;
   g.save(); g.translate(x + 10 * alt, y + 14 * alt); g.rotate(ang); g.scale(sc, sc);
@@ -432,9 +431,9 @@ function drawPlane(g, L, t) {
 function drawAirship(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const flip = goingB ? 1 : -1;
-  const u = v.s / p.total, edge = Math.min(u, 1 - u) * p.total;
+  const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 90, edge) : 0, bob = Math.sin(t * 1.3 + L.id) * 1.5 * alt;
   const ang = Math.atan2(Math.sin(a), Math.cos(a)) * .15 * flip;
   g.fillStyle = 'rgba(40,35,25,.16)'; g.beginPath(); g.ellipse(x + 14 * alt, y + 20 * alt, 18, 6, 0, 0, 7); g.fill();
@@ -451,7 +450,7 @@ function drawShip(g, L, t) {
   if (L.type === 'river') { drawBarge(g, L, t); return; }
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 2 + L.id) * .06;
   if (v.state === 'go') for (let k = 1; k <= 3; k++) {
     const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 9);
@@ -472,7 +471,7 @@ function drawShip(g, L, t) {
 function drawBarge(g, L, t) {
   const v = L.veh, p = L.poly;
   const [x, y, a] = polyAt(p, v.s);
-  const goingB = v.state === 'go' ? v.end === 0 : v.end === 1;
+  const goingB = vehFwd(v);
   const ang = a + (goingB ? 0 : Math.PI), bob = Math.sin(t * 1.6 + L.id) * .03;
   if (v.state === 'go') for (let k = 1; k <= 2; k++) {
     const [wx, wy] = polyAt(p, v.s - (goingB ? 1 : -1) * k * 10);
@@ -530,7 +529,7 @@ function planeShape(g) {
 }
 
 // ---------------- roads & rails ----------------
-let roadCache = { v: -1, path: null, bridges: [], tunnels: [] };
+let roadCache = { v: -1, path: null, hw: null, bridges: [], tunnels: [] };
 function roadConns(i) {
   const x = i % MW, y = (i / MW) | 0, c = [];
   for (let d = 0; d < 4; d++) {
@@ -542,11 +541,13 @@ function roadConns(i) {
   return c;
 }
 function buildRoadCache() {
-  const p = new Path2D(), bridges = [], tunnels = [];
+  const p = new Path2D(), hwp = new Path2D(), bridges = [], tunnels = [];
+  let hwN = 0;
   for (let i = 0; i < MW * MH; i++) {
     if (!S.road[i]) continue;
     const x = i % MW, y = (i / MW) | 0, cx = (x + .5) * TS, cy = (y + .5) * TS, H = TS / 2;
     const c = roadConns(i);
+    if (S.road[i] === 2) { hwN++; if (!c.length) { hwp.moveTo(cx - .5, cy); hwp.lineTo(cx + .5, cy); } for (const d of c) { hwp.moveTo(cx, cy); hwp.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } }
     if (W.ter[i] === WATER) bridges.push([i, c]);
     if (W.ter[i] === MTN) tunnels.push([i, c]);
     if (!c.length) { p.moveTo(cx - .5, cy); p.lineTo(cx + .5, cy); continue; }
@@ -557,7 +558,7 @@ function buildRoadCache() {
     }
     for (const d of c) { p.moveTo(cx, cy); p.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); }
   }
-  roadCache = { v: roadVersion, path: p, bridges, tunnels };
+  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, bridges, tunnels };
 }
 function drawRoads(g) {
   if (roadCache.v !== roadVersion) buildRoadCache();
@@ -576,6 +577,12 @@ function drawRoads(g) {
   g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);
   g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; g.stroke(roadCache.path);
   if (paved && cam.z > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(roadCache.path); g.setLineDash([]); }
+  // highways: wider, darker asphalt with a double centre line
+  if (roadCache.hw) {
+    g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
+    g.strokeStyle = '#a9a49b'; g.lineWidth = 26; g.stroke(roadCache.hw);
+    if (cam.z > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(roadCache.hw); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; g.stroke(roadCache.hw); }
+  }
   // tunnels: shade the road where it runs under the mountain
   for (const [i, c] of roadCache.tunnels) {
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
@@ -630,7 +637,7 @@ function drawAirRoutes(g, t) {
   for (const L of S.links) {
     if (L.type !== 'air' && L.type !== 'airship') continue;
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5 / Math.max(.6, cam.z); g.setLineDash([10, 10]); g.lineDashOffset = -t * 12;
-    g.beginPath(); g.moveTo(L.poly.X[0], L.poly.Y[0]); g.lineTo(L.poly.X[1], L.poly.Y[1]); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
+    g.beginPath(); L.poly.X.forEach((x, i) => i ? g.lineTo(x, L.poly.Y[i]) : g.moveTo(x, L.poly.Y[i])); g.stroke(); g.setLineDash([]); g.lineDashOffset = 0;
   }
 }
 

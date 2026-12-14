@@ -68,8 +68,8 @@ function renderVehInsp() {
     h += `<div class="st ok"><i></i>${s}</div>`;
     if (dep) h += `<div class="sec"><button class="btn ghost" data-vact="depot">Show depot</button></div>`;
   } else if (L) {
-    const v = L.veh, at = BY.get(v.end ? L.b : L.a), to = BY.get(v.end ? L.a : L.b), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
-    h += `<div class="ih"><div><div class="n">${LINK_VEH[L.type]}</div><span class="l">${LINK_NAMES[L.type]} · ${nearTown(BY.get(L.a))} ↔ ${nearTown(BY.get(L.b))}</span></div><button class="x" data-vact="close" title="Close (Esc)">×</button></div>`;
+    const v = L.veh, at = linkAt(L), to = linkNext(L), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
+    h += `<div class="ih"><div><div class="n">${LINK_VEH[L.type]}</div><span class="l">${LINK_NAMES[L.type]} · ${linkStops(L).map(x => nearTown(x)).join(' ↔ ')}</span></div><button class="x" data-vact="close" title="Close (Esc)">×</button></div>`;
     h += `<div class="st ok"><i></i>${v.state === 'go' ? 'On the way to ' + nearTown(to) : 'Loading at ' + nearTown(at)}</div>`;
     h += `<div class="sec"><h4>Cargo · carries ${linkCap(L)}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
     h += `<div class="sec"><button class="btn ghost" data-vact="end" data-id="${L.a}">Show ${LINK_END[L.type]} near ${nearTown(BY.get(L.a))}</button></div>`;

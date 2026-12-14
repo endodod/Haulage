@@ -95,9 +95,11 @@ Building-to-building link with no vehicle: up to 6 tiles, straight or L-shaped, 
 
 Done: research *Conveyor Belts* (chapter 6). A producer's or warehouse's panel has "Build conveyor belt"; click the building it should feed (workshop, warehouse, town or linked station), up to 6 tiles, straight or L-shaped, on free ground. One good every 2.5 s, $80 + $25/tile, upkeep $3/day. Code in `network.js` (`S.belts`, saved); remove from the panel or with the Remove tool. Playtest: `tools/playtest/transport.js`.
 
-## 8. Multi-stop lines `[ ]`
+## ~~8. Multi-stop lines~~ `[x]` done on `claude/project-thread-esbt24`
 
 Lines with 3+ stops (`stops: [ids]`), per-stop `linkDemand()`, build mode that adds stops one by one, and a route list in the station panel. Biggest change in the plan; research in the Frost Uplands chapter. Depends on: 4.
+
+Done: research *Multi-stop Lines* (chapter 5). Rail, barge, ferry, airship and flight lines can have any number of stops (`L.stops`, one leg per pair, `L.legs`); cable cars stay two-ended. Add stops one by one from either end ("Add a stop after this one" in the station panel; with the research, link mode keeps going from the new end until right-click). The station panel lists the route, with "Remove stop" (a middle stop re-joins its neighbours). The vehicle runs back and forth, drops cargo addressed to each stop (`veh.dest`) and loads what stops ahead need (`L.need`, per stop, from `linkDemand`). Removing a station takes it off its line. Old saves load as 2-stop lines. Playtest: `tools/playtest/transport.js`.
 
 ## 9. Pipelines `[ ]`
 
@@ -215,9 +217,11 @@ A workshop whose input building touches it works 15% faster ("short haul"). One 
 
 ### Transport and network
 
-## 28. Road congestion and highways `[ ]`
+## ~~28. Road congestion and highways~~ `[x]` done on `claude/project-thread-esbt24`
 
 Trucks slow down on road tiles shared with many trucks. Research *Highways* (chapter 6) lets you upgrade a road tile to two lanes (no slowdown). Rendered as a wider road.
+
+Done: a road tile with more than 3 moving trucks slows them (15% per extra truck, down to 45%; building entrances excepted). Research *Highways* (chapter 6): Shift-drag in road mode builds or upgrades roads to highways ($25/tile extra, `S.road = 2`, saved as `hw`), drawn wider with a yellow centre line; trucks never jam there. Code in `network.js`. Playtest: `tools/playtest/transport.js`.
 
 ## 29. Train fuel `[ ]`
 
