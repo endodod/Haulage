@@ -9,7 +9,8 @@ The working list for Little Haulage. When the user says "continue working", take
 - Points 1 and 2 are small and independent. Points from 3 on come from the 10-chapter plan in `docs/HANDOFF.md` and follow its order, so later points can depend on earlier ones (noted under "Depends on").
 - Two agents must not edit the same point at once. Points that touch the same files (for example `ui.js` keyboard handling) should be merged one after the other, not in parallel.
 - Run the game with `python3 -m http.server 8765` and open `index.html`. Playtests are in `tools/playtest/`. Every point adds or updates a playtest and keeps all existing ones passing.
-- Base branch for new work: `claude/project-thread-55odtt` (points 3–6 done; this file has points 14–44 and the workstreams).
+- **This file is the single list of everything still to implement.** Any new idea, request or improvement goes in here as a point (or sub-point) before anyone builds it. Every worker reads this file first, before starting new work, takes its next open point from here, and marks it `[~]` / `[x]`. Nothing gets built that isn't listed here, so no idea gets lost.
+- Base branch for new work: `claude/project-thread-55odtt` (points 3–6 done; this file has points 14–45 and the workstreams).
 
 ---
 
@@ -277,6 +278,85 @@ Store a small minimap snapshot each day; at chapter end, offer to replay the cha
 
 Hide the UI (hotkey `P`) and allow free zoom for screenshots.
 
+### Graphics
+
+## 45. Graphics improvements `[ ]`
+
+Moved here from `GRAPHICS.md`. Everything stays plain Canvas 2D, no assets, same soft pastel style. Each sub-point is its own task with its own status marker. Size: S = under ~50 lines, M = ~50–200, L = 200+ or touches the terrain baker. `render.js` draws each frame, `world.js` bakes terrain into cached chunks (`makeTerrain`, `shadePx`, `landMask`), `ui.js` + `index.html` are the panels.
+
+Overlaps with other points, do them together: 45.D1 is the render half of 33 (day and night), 45.F3 includes 40 (supply overlay), 45.E6 is 41 (route view), 45.F1 (minimap) can feed 43 (timelapse). Suggested first batch after 45.H0: A1, D2, B1, B2, E1–E3, A3, C3.
+
+**45A. Terrain and water**
+
+- 45.A1 `[ ]` **Animated water.** Water is baked into the terrain chunks, so it never moves. Draw a cheap moving layer on top of visible water: drifting light glints and a slow shimmer, clipped to a water mask. Where: new `drawWater(g,t)` in `render.js`, called after `TERRAIN.draw`; water mask via `landMask` in `world.js`. Size M.
+- 45.A2 `[ ]` **Shore foam that breathes.** A thin white line along coasts that pulses in and out. Precompute the coast tile edges once. Where: `world.js` (coast edge list), `render.js` draw pass. Size M.
+- 45.A3 `[ ]` **Seasonal ground tint.** Only winter changes the land today. Add a warm golden autumn tint and a fresh spring green, faded in like the snow mask. Where: `drawOverlays` + `winterAmt`-style `seasonAmt()` in `render.js`. Size S.
+- 45.A4 `[ ]` **Ambient occlusion under buildings.** A soft dark blur around each building footprint so they sit in the ground instead of floating. Where: `drawBuilding` start, or a shadow pass before buildings in `render()`. Size S.
+- 45.A5 `[ ]` **Resource patch detail.** Patches (ore, clay, fish, salt) are colour blobs. Add small scattered rocks, clay cracks, salt crystals, fish shadows. Where: `shadePx` / chunk paint in `world.js` (baked, so no frame cost). Size M.
+- 45.A6 `[ ]` **Grass and flower specks.** Tiny scattered tufts and flowers on open grass, baked into chunks. Where: `shadePx` in `world.js`. Size S.
+- 45.A7 `[ ]` **Cliff and hill edges with depth.** Darker underside and a lit top rim on hills and the upland cliffs, so height reads at a glance. Where: `shadePx` (hill/mountain branch) in `world.js`. Size M.
+
+**45B. Buildings and towns**
+
+- 45.B1 `[ ]` **Working animations.** Windmill sails turning, sawmill blade spinning, mine cart moving, smoke only when working (smoke already exists for some). Where: `drawBuilding` in `render.js` (it gets `t` already). Size M.
+- 45.B2 `[ ]` **Visible stockpiles.** Crates/sacks piling up beside a building as its output store fills, coloured by good. Shows at a glance where goods are stuck. Where: `drawBuilding`, reading `b.out`. Size S.
+- 45.B3 `[ ]` **Upgrade level visible.** Each building level adds something (extra chimney, flag, bigger roof, fence). Where: `drawBuilding` per kind, uses `b.lvl`. Size M.
+- 45.B4 `[ ]` **Town house variety.** Houses are one shape. Add 3–4 shapes (L-shape, two-storey, cottage with garden, shop with awning), picked from the plot seed; level 3+ towns get taller houses. Where: `drawHouse` in `render.js`. Size M.
+- 45.B5 `[ ]` **Town growth pop-in.** New houses scale up with a little bounce and a dust puff instead of appearing. Where: `drawHouse` + spawn time on the plot (`sim.js` sets it). Size S.
+- 45.B6 `[ ]` **Idle/stalled look.** Buildings that are out of input slightly desaturate; the badge already says why, this makes it visible when zoomed out. Where: `drawBuilding` with `buildingStatus(b)`. Size S.
+- 45.B7 `[ ]` **Construction scaffolding.** New buildings and landmarks under construction show scaffolding that fills in with progress. Where: `drawBuilding`, `drawLandmark`. Size M.
+
+**45C. Vehicles**
+
+- 45.C1 `[ ]` **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.
+- 45.C2 `[ ]` **Turning and braking.** Trucks lean slightly into turns, small dust puff when starting on dirt roads. Where: `drawTruckShape`, `emitSmoke`. Size S.
+- 45.C3 `[ ]` **Wakes behind ships and barges.** A fading V-shaped wake trail. Where: `drawShip`, `drawBarge` + FX. Size S.
+- 45.C4 `[ ]` **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.
+- 45.C5 `[ ]` **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.
+- 45.C6 `[ ]` **Vehicle headlights** at night (pairs with FEATURES #33 Day and night). Where: `drawTruckShape`, `drawTrain`. Size S.
+
+**45D. Lighting, weather and atmosphere**
+
+- 45.D1 `[ ]` **Day/night tint and warm window lights.** The render side of FEATURES #33: multiply-blended colour over the world, lit windows and street lamps in towns. Where: end of world pass in `render()`; `win()` gets a lit colour. Size M.
+- 45.D2 `[ ]` **Drifting cloud shadows.** Large soft blobs sliding slowly across the map. Very cheap, big mood gain. Where: screen-space pass in `render()`. Size S.
+- 45.D3 `[ ]` **Fog in the uplands / morning mist** over water and valleys, light alpha noise. Where: screen-space pass, uses region at camera. Size S.
+- 45.D4 `[ ]` **Better storm.** Lightning flash every few seconds, wind-bent rain, darker sea. Where: `drawStorm`. Size S.
+- 45.D5 `[ ]` **Autumn leaves and spring petals** falling, like the snowfall. Where: new `drawLeaves` beside `drawSnowfall`. Size S.
+- 45.D6 `[ ]` **Vignette and slight colour grade** at the screen edges. Where: end of `render()`. Size S.
+
+**45E. Effects and feedback**
+
+- 45.E1 `[ ]` **Build/demolish juice.** Building drops in with a squash-and-stretch, dust ring on placement, debris puff on demolish. Where: `HOOK.float` / `addFX` types, `drawBuilding` scale. Size S.
+- 45.E2 `[ ]` **Delivery sparkle.** When a town gets a delivery, a small burst of the good's colour above the town. Where: `addFX` new type, triggered from `sim.js` delivery hook. Size S.
+- 45.E3 `[ ]` **Level-up celebration.** Town level up: confetti burst and a ring pulse. Where: `addFX`, `drawFX`. Size S.
+- 45.E4 `[ ]` **Road placement preview** animates along the drag path, red where blocked. Where: `drawGhosts`. Size S.
+- 45.E5 `[ ]` **Selection outline.** Selected building gets a soft animated glow outline instead of a plain box. Where: `drawGhosts` / selection draw. Size S.
+- 45.E6 `[ ]` **Route highlight.** Hovering a depot or link draws the routes its trucks drive, with moving dashes. Where: new pass in `render()`, data from `S.trucks` / links. Size M.
+
+**45F. Camera and map views**
+
+- 45.F1 `[ ]` **Minimap** in a corner with camera box, click to jump. The 1-px-per-tile `low` canvas already exists. Where: `ui.js` + small canvas in `index.html`; uses `TERRAIN.low`. Size M.
+- 45.F2 `[ ]` **Zoomed-out map mode.** Below a zoom level, switch to clean flat icons for buildings and town names (looks tidier than tiny sprites). Where: `render()` branch on `cam.z`. Size M.
+- 45.F3 `[ ]` **Overlay views**: supply (towns coloured by shortage), traffic heat on roads, region borders. Toggle with a key. Where: new `drawDataOverlay` in `render.js`, key in `ui.js`. Size M.
+- 45.F4 `[ ]` **Smooth camera glide** when jumping to a building or region (eased pan + zoom). Where: `cam` handling in `render.js` / `ui.js`. Size S.
+- 45.F5 `[ ]` **Locked region look.** Locked regions are a flat grey tint; make them a soft fog/parchment with a dashed border and the chapter number. Where: `drawOverlays`, `drawRegionLabels`. Size S.
+
+**45G. UI look**
+
+- 45.G1 `[ ]` **Goods icons.** Goods are coloured dots/text; draw small icons (log, wheat, fish, crate…) once to canvases and use them in panels, badges and trucks' cargo. Where: new icon atlas in `render.js`, used in `ui.js`. Size M.
+- 45.G2 `[ ]` **Panel transitions.** Slide/fade for panels, modals and toasts, button press feedback. Where: CSS in `index.html`. Size S.
+- 45.G3 `[ ]` **Money counter tick-up** and coloured flash on big income/expenses. Where: top bar in `ui.js`. Size S.
+- 45.G4 `[ ]` **Tool cursor previews.** Cursor shows the tool icon; hover tooltip shows building cost and inputs/outputs with icons. Where: `ui.js`, `index.html`. Size S.
+- 45.G5 `[ ]` **Dark mode / high-contrast option** using the existing CSS variables. Where: `index.html` `:root` vars, settings toggle in `ui.js`. Size S.
+
+**45H. Performance (keeps the new effects smooth)**
+
+- 45.H0 `[ ]` **Fix lag on zoom in and out.** Do this first in 45: zooming stutters. Profile it (45.H3 helps), then check the likely causes: `TERRAIN.draw` swapping between mini and full chunks and painting new chunks inside the frame (12 ms budget), the full-map `lockMask` / `snowMask` drawn scaled every frame in `drawOverlays`, `roadCache.path` stroked for the whole map instead of the visible part, and thousands of trees near the 0.26 zoom cutoff. Done when a zoom from fully out to fully in stays smooth on the big map. Where: `render()`, `drawOverlays`, `drawRoads` in `render.js`; `makeTerrain().draw` in `world.js`. Size M.
+- 45.H1 `[ ]` **Cache static layers.** Trees and houses are redrawn every frame; bake them per chunk like the terrain and only redraw on change. Where: `render.js` + chunk cache like `makeTerrain`. Size L.
+- 45.H2 `[ ]` **Skip invisible links.** Ships, trains, cables are drawn even when off-screen; cull with the existing `vis()` check. Where: `render()`. Size S.
+- 45.H3 `[ ]` **FPS / draw-time readout** behind a debug key, to measure the above. Where: `main.js` loop. Size S.
+
+
 ---
 
 ## Workstreams for parallel agents
@@ -288,7 +368,8 @@ Grouped so that each workstream mostly touches different code. `data.js` and `si
 - **C. Economy and towns** (`sim.js` selling, town growth and contracts; town panel): 14, 16, 20, 21, 22, 24, 23, 19.
 - **D. World, events and rival** (`world.js`, events in `sim.js`, render overlays): 15, 18, 33, 34, 39.
 - **E. UI, content and quality of life** (`ui.js` mostly): 1, 2, 40, 41, 42, 36, 37, 35, 43, 44, 38.
-- **After all five are merged, in order:** 11 (difficulty), 12 (balance bot), 13 (docs, tests, screenshots).
+- **F. Graphics** (`render.js` drawing, `world.js` terrain baking, CSS): 45.H0 first, then 45.H2, 45.H3, then the rest of 45 starting with the suggested first batch. Vehicle drawing (45C) touches the same functions as workstream A, so merge after A's vehicle changes; 45.D1 goes with 33 (D), 45.E6 / 45.F3 with 41 / 40 (E).
+- **After workstreams A–E are merged, in order:** 11 (difficulty), 12 (balance bot), 13 (docs, tests, screenshots).
 
 Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) needs 16 (C); 38 (E) needs 25 (B); 39 (D) needs 19 (C); 29 (A) adds coal demand at stations, coordinate with B's charcoal (25a). Do those points late in their workstream.
 
