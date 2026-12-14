@@ -138,7 +138,7 @@ function setMode(m, kind, keepCat) {
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
+  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${S.research.highways ? `<span><kbd>Shift</kbd>-drag: highway · +${fmt(HW_TILE)}/tile</span>` : ''}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
@@ -629,7 +629,7 @@ function initInput() {
     if (e.button === 0) {
       if (UIS.mode === 'road') {
         const s = snapRoad(tx, ty);
-        if (s >= 0) { drag.road = s; drag.pan = false; UIS.plan = planRoad(s, s); }
+        if (s >= 0) { drag.road = s; drag.hw = e.shiftKey && !!S.research.highways; drag.pan = false; UIS.plan = drag.hw ? planHighway(s, s) : planRoad(s, s); }
       } else if (UIS.mode === 'doze') {
         if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
       }
@@ -651,7 +651,7 @@ function initInput() {
       if (d > 6) drag.moved = true;
       if (drag.road != null) {
         const g = snapRoad(tx, ty);
-        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = planRoad(drag.road, g); UIS.plan._g = g; }
+        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = drag.hw ? planHighway(drag.road, g) : planRoad(drag.road, g); UIS.plan._g = g; }
         return;
       }
       if (drag.doze) {
@@ -680,7 +680,8 @@ function initInput() {
     const [tx, ty] = tileAt(e.clientX, e.clientY);
     if (dg.road != null) {
       const p = UIS.plan; UIS.plan = null;
-      if (p && p.tiles.some(i => !S.road[i])) {
+      if (p && p.hw) { if (p.tiles.some(i => S.road[i] !== 2 && !entOf[i])) { if (p.ok) buildHighway(p); else err(p.reason); } }
+      else if (p && p.tiles.some(i => !S.road[i])) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
       return;

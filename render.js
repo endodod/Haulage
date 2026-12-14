@@ -202,7 +202,6 @@ function drawBuilding(g, b, t, ghost) {
       g.lineWidth = 1; g.strokeStyle = '#6b5a4a'; g.beginPath(); g.moveTo(x0 + 57, y0 + 12); g.lineTo(x0 + 57, y0 + 24 + Math.sin(t) * 2); g.stroke();
       g.fillStyle = '#c8473a'; rr(g, x0 + 54, y0 + 24 + Math.sin(t) * 2, 6, 5, 1); g.fill();
       for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3, '#7d6a58');
-      g.lineCap = 'butt';
       break;
     }
     case 'mast': {
@@ -530,7 +529,7 @@ function planeShape(g) {
 }
 
 // ---------------- roads & rails ----------------
-let roadCache = { v: -1, path: null, bridges: [], tunnels: [] };
+let roadCache = { v: -1, path: null, hw: null, bridges: [], tunnels: [] };
 function roadConns(i) {
   const x = i % MW, y = (i / MW) | 0, c = [];
   for (let d = 0; d < 4; d++) {
@@ -542,11 +541,13 @@ function roadConns(i) {
   return c;
 }
 function buildRoadCache() {
-  const p = new Path2D(), bridges = [], tunnels = [];
+  const p = new Path2D(), hwp = new Path2D(), bridges = [], tunnels = [];
+  let hwN = 0;
   for (let i = 0; i < MW * MH; i++) {
     if (!S.road[i]) continue;
     const x = i % MW, y = (i / MW) | 0, cx = (x + .5) * TS, cy = (y + .5) * TS, H = TS / 2;
     const c = roadConns(i);
+    if (S.road[i] === 2) { hwN++; if (!c.length) { hwp.moveTo(cx - .5, cy); hwp.lineTo(cx + .5, cy); } for (const d of c) { hwp.moveTo(cx, cy); hwp.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } }
     if (W.ter[i] === WATER) bridges.push([i, c]);
     if (W.ter[i] === MTN) tunnels.push([i, c]);
     if (!c.length) { p.moveTo(cx - .5, cy); p.lineTo(cx + .5, cy); continue; }
@@ -557,7 +558,7 @@ function buildRoadCache() {
     }
     for (const d of c) { p.moveTo(cx, cy); p.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); }
   }
-  roadCache = { v: roadVersion, path: p, bridges, tunnels };
+  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, bridges, tunnels };
 }
 function drawRoads(g) {
   if (roadCache.v !== roadVersion) buildRoadCache();
@@ -576,6 +577,12 @@ function drawRoads(g) {
   g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);
   g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; g.stroke(roadCache.path);
   if (paved && cam.z > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(roadCache.path); g.setLineDash([]); }
+  // highways: wider, darker asphalt with a double centre line
+  if (roadCache.hw) {
+    g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
+    g.strokeStyle = '#a9a49b'; g.lineWidth = 26; g.stroke(roadCache.hw);
+    if (cam.z > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(roadCache.hw); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; g.stroke(roadCache.hw); }
+  }
   // tunnels: shade the road where it runs under the mountain
   for (const [i, c] of roadCache.tunnels) {
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;

@@ -1,6 +1,7 @@
 'use strict';
 // ======================= transport network extras =======================
 // 7. Conveyor belts: a short building-to-building link with no vehicle.
+// 28. Road congestion and highways.
 // sim.js calls into this file through a few small hooks (look for "belt" there).
 
 // ---------------- 7. conveyor belts ----------------
@@ -108,4 +109,47 @@ function beltLoad(data, idmap) {
     const a = idmap.get(d.a), b = idmap.get(d.b); if (!a || !b) continue;
     buildBelt(a, b, { ok: true, tiles: d.tiles, cost: d.cost || 0 }, true);
   }
+}
+
+// ---------------- 28. road congestion and highways ----------------
+// Trucks slow down on a road tile shared with many other trucks; highway tiles (S.road = 2) never jam.
+const CONGEST_FREE = 3, CONGEST_STEP = .15, CONGEST_MIN = .45, HW_TILE = 25;
+let congest = null, congestList = [];
+const truckTile = tr => { const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); return inb(x, y) ? idx(x, y) : -1; };
+function congestTick() {
+  if (!congest) congest = new Uint8Array(MW * MH);
+  for (const i of congestList) congest[i] = 0;
+  congestList.length = 0;
+  for (const tr of S.trucks) {
+    if (tr.state !== 'move') continue;
+    const i = truckTile(tr); if (i < 0) continue;
+    if (!congest[i]) congestList.push(i);
+    if (congest[i] < 255) congest[i]++;
+  }
+}
+const congestAt = i => congest && i >= 0 ? congest[i] : 0;
+function congestMult(tr) {
+  const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
+  const n = congestAt(i);
+  return n <= CONGEST_FREE ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - CONGEST_FREE));
+}
+// a highway plan: the road plan plus the upgrade of every tile that isn't a highway yet
+function planHighway(s, g) {
+  const p = planRoad(s, g); p.hw = true;
+  if (!S.research.highways) { p.ok = false; p.reason = 'Needs research: Highways'; return p; }
+  if (!p.tiles.length || (p.reason && p.reason !== 'Not enough money')) return p;
+  const up = p.tiles.filter(i => S.road[i] !== 2 && !entOf[i]).length;
+  p.cost += up * HW_TILE; p.up = up;
+  p.ok = p.cost <= S.money; p.reason = p.ok ? '' : 'Not enough money';
+  return p;
+}
+function buildHighway(plan) {
+  if (!plan || !plan.ok) return false;
+  let n = 0;
+  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] !== 2) { S.road[i] = 2; n++; } }
+  if (!n) return false;
+  spend(plan.cost);
+  roadsChanged(); HOOK.sound('road');
+  checkTrucksAfterRoadChange();
+  return true;
 }

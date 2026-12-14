@@ -664,7 +664,7 @@ function updateTruck(tr, dt) {
   if (N < 2) return arrive(tr);
   let vmax = truckSpeed();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
-  vmax *= sl * truckEnvMult(tr);
+  vmax *= sl * truckEnvMult(tr) * congestMult(tr);
   const end = tr.pending ? 1e9 : p.total - tr.s;
   vmax = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, end)) + 3);
   // keep distance to the truck in front
@@ -1730,6 +1730,7 @@ function tick(dt) {
       if (rerouteTo(tr, src, 'src', -1)) { tr.job = job; reserve(job); }
     }
   }
+  congestTick();
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
   beltTick(dt);
@@ -1756,7 +1757,8 @@ const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline
   'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
-  const data = { v: SAVE_V, stats: S.stats, roads,
+  const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
+  const data = { v: SAVE_V, stats: S.stats, roads, hw,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
@@ -1777,6 +1779,7 @@ function deserialize(data) {
     S.today = Object.assign(freshToday(), S.today || {}); if (!S.chapSum) S.chapSum = [];
     econLoadTowns();
     for (const i of data.roads) S.road[i] = 1;
+    for (const i of data.hw || []) if (S.road[i]) S.road[i] = 2;
     const idmap = new Map();
     for (const d of data.bld) {
       const b = addBuilding(d.kind, d.x, d.y, d.dir, true);

@@ -160,6 +160,28 @@ const fs = require('fs');
   check('multi-stop: needs research; a 3-stop line serves both far towns and stops in the middle', r.noRes.includes('Multi-stop') && r.ok && r.upkeep[1] > r.upkeep[0] && r.seenMid > 0 && r.got.wh > 0 && r.got.sb > 0, r);
   check('multi-stop: saved with all stops; removing a middle stop and adding one at the front keep it running', r.loaded.stops === 3 && r.why === '' && r.afterRm.stops === 2 && !r.afterRm.bLinked && r.okF && r.front && r.sbMore > 0 && r.s >= 0 && r.s <= r.total, r);
 
+  // ---- 28. road congestion and highways
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, road, T } = H, S = G.S;
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 6); road(dep, mb);
+    const trs = S.trucks.filter(t => t.depot === dep.id);
+    // park all trucks on one road tile next to the town and pretend they are driving
+    const i = idx(TOWNS[mb.town].x - 2, TOWNS[mb.town].y + 3), x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS;
+    for (const t of trs) { t.state = 'move'; t.x = x; t.y = y; }
+    while (S.trucks.filter(t => t.depot === dep.id).length < 6) { const t = G.S.trucks[G.S.trucks.push({ ...trs[0], id: 9999 + G.S.trucks.length }) - 1]; }
+    congestTick();
+    const slow = congestMult(trs[0]);
+    const noRes = planHighway(mb.ent, dep.ent).reason;
+    S.research.highways = 1;
+    const p = planHighway(i, i + 3), m0 = S.money, built = buildHighway(p), paid = m0 - S.money;
+    congestTick();
+    const fast = congestMult(trs[0]);
+    G.saveGame(); G.loadGame();
+    return { reason: p.reason, slow, noRes, built, paid, up: p.up, fast, kept: G.S.road[i] === 2, road: G.S.road[i + 3] };
+  });
+  check('congestion: a crowded road tile slows trucks, a highway does not; needs research; saved', r.slow < 1 && r.noRes.includes('Highways') && r.built && r.paid > 0 && r.fast === 1 && r.kept, r);
+
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   await br.close();

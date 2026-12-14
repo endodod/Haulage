@@ -217,9 +217,11 @@ A workshop whose input building touches it works 15% faster ("short haul"). One 
 
 ### Transport and network
 
-## 28. Road congestion and highways `[ ]`
+## ~~28. Road congestion and highways~~ `[x]` done on `claude/project-thread-esbt24`
 
 Trucks slow down on road tiles shared with many trucks. Research *Highways* (chapter 6) lets you upgrade a road tile to two lanes (no slowdown). Rendered as a wider road.
+
+Done: a road tile with more than 3 moving trucks slows them (15% per extra truck, down to 45%; building entrances excepted). Research *Highways* (chapter 6): Shift-drag in road mode builds or upgrades roads to highways ($25/tile extra, `S.road = 2`, saved as `hw`), drawn wider with a yellow centre line; trucks never jam there. Code in `network.js`. Playtest: `tools/playtest/transport.js`.
 
 ## 29. Train fuel `[ ]`
 
