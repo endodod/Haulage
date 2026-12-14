@@ -461,6 +461,21 @@ Busy road tiles wear down with truck traffic. Worn tiles slow trucks down (like 
 ## ~~59. Bandits on remote roads~~ `[x]` done in `harder.js` (`banditTick`, `safeTiles`, building **Watch Post** $250 in Logistics). From chapter 7 a loaded truck on a road more than 20 tiles from every town and 12 from every Watch Post is robbed about 0.6 times per day spent there and loses half its load (counted as lost in transit and `stats.robbed`). Toast explains the Watch Post the first time. Test `tools/playtest/harder.js`.
 From chapter 7, trucks on roads more than 20 tiles from any town or Watch Post can be robbed now and then (cargo lost, shown as an event). A Watch Post ($, Logistics) protects roads within 12 tiles. Rail, water and air are safe.
 
+## Late-game content round 2 (points 60–63, 2026-12-14, transport thread)
+New content and late-game goals that reward linking regions together. Order = priority. Owner: `claude/project-thread-esbt24`.
+
+## 60. Regional specialties `[ ]`
+Each region has one specialty good it makes best (Valley bread, Eastmoor tools, Lakelands pottery, Harbour Coast salted fish, Frost Uplands cheese, Quarry Hills stonework, Bramble Heath honey, Silver Peaks jewellery, Archipelago wine, Crown Coast water). A specialty made in its home region and sold in a town of another region pays +40% (shown as ⭐ in the goods tooltip and the town panel). Pushes long cross-region routes instead of local loops.
+
+## 61. Grand Exhibition in Kingsport `[ ]`
+From chapter 9 (and in free play), Kingsport hosts a Grand Exhibition: deliver 5 of each of 12 different goods to it (any goods, specialties count double). Progress shown in Kingsport's panel; finishing pays $8,000 and +15 reputation once, and Kingsport keeps a +10% price bonus. A free-play goal too.
+
+## 62. Lighthouses `[ ]`
+A Lighthouse (Logistics, research Shipping, $700, coast tile, upkeep $4) makes ferries 20% faster on legs that start or end within 20 tiles of it, and storms only hold back ferries whose harbours have no lighthouse in range. The light shows at night.
+
+## 63. Relief convoys after hazards `[ ]`
+When a region hazard hits (flood, rockfall, wildfire, avalanche, blizzard, tides), the nearest town asks for a relief load: 20 of one of its base wants within 4 days. Delivered in time: +6 reputation and a cash reward; missed: −3 reputation. Shown as a contract with a red cross.
+
 ## Workstreams for parallel agents
 
 Grouped so that each workstream mostly touches different code. `data.js` and `sim.js` are shared by almost everything, so each workstream merges into the base branch one after another, rebasing first. Inside a workstream, do the points in the order listed.
