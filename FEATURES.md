@@ -131,6 +131,7 @@ Also balance everything the new features added, in a full campaign:
 - Teach the campaign bot to build and use the new chains (cider, ice, stonework, honey and candles, jewellery, mail, waste and recycling, water, imports, and later 25a–25i), the new transport (barges, belts, pipelines, multi-stop lines) and the economy features (saturation, market, loans).
 - Tune prices, recipe times, research costs and chapters, town wants, waste and mail rates, deposit reserves (point 17) and event frequency, so every chain is worth building and no single good dominates income.
 - Check that each new mechanic shows up in its chapter (for example ice in chapter 5, mail in 7, waste in 10) and doesn't punish the player before they can deal with it.
+- **The game gets harder over time (user, 2026-12-14).** Each chapter should ask for more logistics (more towns at once, longer and mixed routes, transfers between transport types), more chains that combine several resources (3-input goods, goods made from other made goods), and more care with money (upkeep, loans, prices that move). Early chapters stay simple. If the current content can't carry that ramp, add the content needed (see 46-48).
 - Done when: the bot finishes all 10 chapters on time using the new chains, and the table shows no chapter that is too easy or too hard.
 
 ## 13. Docs, tests and screenshots `[ ]`
@@ -383,6 +384,18 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 - 45.H4 `[ ]` **Bake seasonal tints into the terrain composites.** Autumn/spring tint and snow are still a screen-sized overlay when zoomed in; baking them per season into the chunk images (as the zoomed-out composites already do with snow) would save a full-screen blit per frame and let the tint follow the painted coast instead of 1 px-per-tile steps. Where: `compositeChunk` / `drawSeasonTint` in `render.js`. Size M.
 - 45.H5 `[ ]` **Check zoom smoothness on a real GPU browser.** 45.H0 was measured in headless Chromium without a GPU (6–12 ms per frame). Use F3 on a real machine, zoom fully out and in, and note any remaining stutter here. Size S.
 
+
+## 46. Late-chapter goals that need combined chains `[ ]`
+
+From chapter 6 on, each chapter has at least one goal built on a 3-input or 2-step chain (clocks, books, fine cloth, remedies, lanterns, stonework for landmarks), and chapter 9-10 goals mix 3+ regions and two transport types. Part of the difficulty ramp in point 12.
+
+## 47. Finances that matter later `[ ]`
+
+Money pressure that grows with the realm: upkeep rising with network size (more than linear past a threshold), loan interest that bites if you over-borrow, and a quarterly summary that shows profit per chain so the player sees which chain loses money. Part of the difficulty ramp in point 12.
+
+## 48. Logistics tools for big networks `[ ]`
+
+As the networks grow, give the player tools to manage them: depot assignments (a depot serves only chosen goods or buildings), transfer hubs (a warehouse that sorts goods between road networks and links), and a fleet panel showing idle and overloaded depots. Part of the difficulty ramp in point 12.
 
 ---
 
