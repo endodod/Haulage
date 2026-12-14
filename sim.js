@@ -28,7 +28,7 @@ const truckSpeed = () => TS * 1.8 * (S.research.paving ? 1.4 : 1) * (isWinter() 
 const sum = o => { let s = 0; for (const k in o) s += o[k]; return s; };
 const add = (o, k, n) => { o[k] = (o[k] || 0) + n; if (Math.abs(o[k]) < 1e-6) delete o[k]; };
 const NO_WANTS = [];
-const townWants = b => b.site ? NO_WANTS : townWantsAt(TOWNS[b.town], b.lvl); // a village site wants nothing yet (econ.js)
+const townWants = b => { if (b.site) return NO_WANTS; const w = townWantsAt(TOWNS[b.town], b.lvl), f = typeof fashionOf === 'function' && fashionOf(b); return f && !w.includes(f) ? w.concat(f) : w; }; // a village site wants nothing yet (econ.js); point 56 adds the in-fashion good
 const lmDef = b => (b.lm && b.lm.stage === 2 ? LANDMARKS2 : LANDMARKS)[TOWNS[b.town].id];
 const lmBuilding = b => b.lm && b.lm.st === 1;
 const lmDone = b => !!(b.lm && (b.lm.st === 2 || b.lm.stage === 2)); // the first landmark stands
@@ -769,10 +769,10 @@ function deliver(b, g, n, tr) {
     }
     const sold = n - toLm;
     if (sold > 0 && wanted) add(b.stock, g, sold);
-    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * lmPrice(b) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n));
+    const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * lmPrice(b) * eventPrice(tid, g) * satFactor(b, g) * fineMult(tr, n) * (typeof fashMult === 'function' ? fashMult(b, g) : 1));
     if (sold > 0) addSat(b, g, sold);
     if (pay > 0) { earn(pay); finSale(g, pay); }
-    b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b); b.served = 1; if (wanted) b.got[g] = 1;
+    b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b) * (typeof fashGrow === 'function' ? fashGrow(b, g) : 1); b.served = 1; if (wanted) b.got[g] = 1;
     add(S.stats.del, g, n); add(S.stats.town, tid, n); add(S.stats.tg, tid + ':' + g, n); S.today.del += n; add(S.today.g, g, n); add(S.today.tw, tid, n);
     for (const c of S.contracts) if (c.town === tid && c.g === g && c.got < c.n) c.got = Math.min(c.n, c.got + n);
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
@@ -1485,6 +1485,7 @@ function dayTick() {
   econDay(); // loan interest, market prices (econ.js)
   finDay(u, (S.hist[S.hist.length - 1] || {}).int || 0); creditorsDay(); // quarter report, creditors (finance.js)
   chainsDay(); // ice, waste, imports (chains.js)
+  if (typeof fashionDay === 'function') fashionDay(); // point 56 (harder.js)
   timelapseDay(); // a minimap frame for the chapter replay (extras.js)
   S.today = freshToday();
   const bad = [];
@@ -1863,7 +1864,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);

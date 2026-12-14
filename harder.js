@@ -35,8 +35,8 @@ function neglectNote(b) {
 }
 
 // ---------------- save / load ----------------
-function harderSave(b) { return b.neg ? { neg: b.neg } : {}; }
-function harderLoad(b, d) { if (d.neg) b.neg = d.neg; }
+function harderSave(b) { const o = {}; if (b.neg) o.neg = b.neg; if (b.fash) o.fash = b.fash; return o; }
+function harderLoad(b, d) { if (d.neg) b.neg = d.neg; if (d.fash) b.fash = d.fash; }
 
 // ---------------- 55. chapter conditions ----------------
 // From chapter 4, each chapter offers two conditions on its opening screen; the player keeps one for the whole chapter.
@@ -66,4 +66,30 @@ function condChoiceHTML() {
 function condLineHTML() {
   if (!S.cond || !CONDS[S.cond] || isFree() || S.chal) return '';
   const C = CONDS[S.cond]; return `<div class="condl" title="${C.desc}">${C.icon} ${C.name}: ${C.desc}</div>`;
+}
+
+// ---------------- 56. changing tastes in big towns ----------------
+// A town at level 3+ wants one extra "in fashion" luxury, re-drawn each season from goods the company already makes.
+// It counts as a normal want (stock, happiness, shortages); delivering it pays FASH_PRICE and grows FASH_GROW faster.
+const FASH_LVL = 3, FASH_PRICE = 1.3, FASH_GROW = 1.5, FASH_MIN_PRICE = 24;
+const fashionOf = b => b.kind === 'town' && !b.site && b.lvl >= FASH_LVL && b.fash && GOODS[b.fash] ? b.fash : null;
+const fashMult = (b, g) => fashionOf(b) === g ? FASH_PRICE : 1;
+const fashGrow = (b, g) => fashionOf(b) === g ? FASH_GROW : 1;
+function fashionPool(b) {
+  const base = townWantsAt(TOWNS[b.town], b.lvl);
+  return Object.keys(S.stats.made || {}).filter(g => S.stats.made[g] > 0 && GOODS[g] && (PRICE[g] || 0) >= FASH_MIN_PRICE && !base.includes(g));
+}
+function fashionDay() {
+  if (typeof seasonIdx !== 'function') return;
+  const se = Math.floor(S.t / DAY / SEASON_DAYS); // counts up, so every new season re-draws
+  if (S.fashSe === se) return;
+  const first = S.fashSe == null; S.fashSe = se;
+  const news = [];
+  for (const b of S.bld) {
+    if (b.kind !== 'town' || b.site || b.lvl < FASH_LVL || !townOpen(b)) { if (b.kind === 'town') b.fash = null; continue; }
+    const all = fashionPool(b), pool = all.filter(g => g !== b.fash);
+    b.fash = pool.length ? pool[(Math.random() * pool.length) | 0] : all.includes(b.fash) ? b.fash : null;
+    if (b.fash) news.push(`${TOWNS[b.town].name}: ${GOODS[b.fash].name.toLowerCase()}`);
+  }
+  if (news.length && !first) HOOK.toast(`👒 <b>New fashions this season.</b> ${news.slice(0, 4).join(', ')}${news.length > 4 ? '…' : ''}. In-fashion goods pay ${Math.round((FASH_PRICE - 1) * 100)}% more.`, 'big');
 }

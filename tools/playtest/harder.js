@@ -60,6 +60,25 @@ const fs = require('fs');
   });
   check('55: the goals card shows the condition, and each one takes effect and is saved', r.line && Object.values(r.f).every(x => x), r);
 
+  // ---- 56. changing tastes
+  r = await pg.evaluate(() => {
+    const { G, run, T } = H; G.newGame(); const S = G.S; S.nextEvent = 1e12; S.chapter = 10; S.deadline = 999;
+    const mb = T('millbrook'), ash = T('ashford');
+    mb.lvl = 3; mb.pts = lvlPts(2); ash.lvl = 1;
+    S.stats.made = { cider: 5, jewellery: 2, clocks: 3, bread: 50 };
+    S.fashSe = -1; fashionDay();
+    const f1 = mb.fash, inWants = townWants(mb).includes(f1), smallTown = ash.fash || null;
+    // delivering it pays more than the same good without the fashion
+    const p0 = S.money; mb.fash = 'cider'; deliver(mb, 'cider', 4); const pay1 = S.money - p0;
+    mb.fash = 'jewellery'; const p1 = S.money; deliver(mb, 'cider', 4); const pay2 = S.money - p1;
+    G.saveGame(); G.loadGame(); const saved = H.T('millbrook').fash;
+    // a new season re-draws
+    const S2 = G.S; S2.fashSe = -5; const before = H.T('millbrook').fash; const dbg = { made: S2.stats.made, lvl: H.T('millbrook').lvl, pool: fashionPool(H.T('millbrook')) }; fashionDay();
+    return { dbg, f1, inWants, smallTown, pay1, pay2, saved, before, after: H.T('millbrook').fash, panel: (select(H.T('millbrook').id), document.getElementById('insp').textContent.includes('👒')) };
+  });
+  check('56: a level-3 town gets an in-fashion luxury the company makes; small towns don\'t', ['cider', 'jewellery', 'clocks'].includes(r.f1) && r.inWants && !r.smallTown, r);
+  check('56: the fashion pays more, is saved, re-draws each season and shows in the panel', r.pay1 > r.pay2 && r.saved === 'jewellery' && r.after && r.after !== r.before && r.panel, r);
+
   check('no page errors', errs.length === 0, errs.slice(0, 5));
   await br.close();
   process.exit(fails ? 1 : 0);
