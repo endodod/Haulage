@@ -55,6 +55,45 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(/Chapters/.test(await ev(() => document.getElementById('modal').textContent)), 'chapter table shown');
   await pg.keyboard.press('Escape');
 
+  // ---- 2. copy hotkey ----
+  const cp = await ev(() => {
+    const { G, nearT, T } = H; G.setSpeed(0); G.S.money = 50000;
+    const d = nearT('depot', 'millbrook', -6, 8); d.skip = { bread: 1 }; d.prio = 1;
+    let w = null; const m = T('millbrook');
+    for (let r = 8; r < 30 && !w; r++) for (let dx = -r; dx <= r && !w; dx++) if (G.canPlace('warehouse', m.x + dx, m.y + r, 2).ok) w = G.placeBuilding('warehouse', m.x + dx, m.y + r, 2);
+    w.mode = { bread: 2 };
+    G.cam.x = (d.x + 1) * 32; G.cam.y = (d.y + 1) * 32; G.cam.z = G.cam.tz = 1;
+    return { d: [d.x, d.y, d.dir], w: [w.x, w.y, w.dir] };
+  });
+  await pg.waitForTimeout(200);
+  let [sx, sy] = await scr(cp.d[0] + .5, cp.d[1] + .5);
+  await pg.mouse.move(sx, sy); await pg.waitForTimeout(100);
+  await pg.keyboard.press('c'); await pg.waitForTimeout(150);
+  let ui = await ev(() => ({ m: H.G.UIS.mode, k: H.G.UIS.kind, dir: H.G.UIS.dir, copy: H.G.UIS.copy, card: !!document.querySelector('#fly .card.on[data-k="depot"]') }));
+  ok(ui.m === 'build' && ui.k === 'depot' && ui.dir === cp.d[2] && ui.card, 'C over a depot enters build mode with its kind, direction and card highlighted');
+  // place the copy somewhere free
+  const spot = await ev(() => { const G = H.G, d = H.T('millbrook'); for (let r = 6; r < 30; r++) for (let dx = -r; dx <= r; dx++) { const x = d.x + dx, y = d.y + r; if (G.canPlace('depot', x, y, G.UIS.dir).ok) return [x, y]; } return null; });
+  await ev(([x, y]) => { const G = H.G; G.cam.x = (x + .5) * 32; G.cam.y = (y + .5) * 32; }, spot); await pg.waitForTimeout(150);
+  [sx, sy] = await scr(spot[0] + .5, spot[1] + .5);
+  await pg.mouse.click(sx, sy); await pg.waitForTimeout(150);
+  const placed = await ev(([x, y]) => { const b = H.G.S.bld.find(b => b.kind === 'depot' && b.x === x && b.y === y); return b && { skip: b.skip, prio: b.prio, dir: b.dir, lvl: b.lvl }; }, spot);
+  ok(placed && placed.skip && placed.skip.bread && placed.prio === 1 && placed.dir === cp.d[2] && placed.lvl === 1, 'copied depot keeps goods filter, priority and direction, at level 1: ' + JSON.stringify(placed));
+  await pg.keyboard.press('Escape');
+  // rotated warehouse via Ctrl+C
+  await ev(w => { const G = H.G, b = G.S.bld.find(b => b.kind === 'warehouse' && b.x === w[0]); G.cam.x = (b.x + 1) * 32; G.cam.y = (b.y + 1) * 32; }, cp.w); await pg.waitForTimeout(150);
+  [sx, sy] = await scr(cp.w[0] + .5, cp.w[1] + .5);
+  await pg.mouse.move(sx, sy); await pg.waitForTimeout(100);
+  await pg.keyboard.press('Control+c'); await pg.waitForTimeout(150);
+  ui = await ev(() => ({ m: H.G.UIS.mode, k: H.G.UIS.kind, dir: H.G.UIS.dir, copy: H.G.UIS.copy }));
+  ok(ui.k === 'warehouse' && ui.dir === cp.w[2] && ui.copy.mode.bread === 2, 'Ctrl+C copies a warehouse with its modes');
+  await pg.keyboard.press('Escape');
+  // nothing under cursor / too poor
+  await pg.mouse.move(5, 450); await ev(() => { H.G.UIS.hover = [1, 1]; }); await pg.keyboard.press('c'); await pg.waitForTimeout(100);
+  ok(await ev(() => H.G.UIS.mode) === 'select', 'C over empty ground does nothing');
+  await ev(() => { H.G.S.money = 10; }); await pg.mouse.move(sx, sy); await pg.waitForTimeout(100); await pg.keyboard.press('c'); await pg.waitForTimeout(100);
+  ok(await ev(() => H.G.UIS.mode) === 'select', 'C without money shows an error and stays in select');
+  await ev(() => { H.G.S.money = 50000; });
+
   console.log(errs.join('\n') || 'no errors');
   await br.close();
   if (fails) { console.log(fails + ' failed'); process.exit(1); }

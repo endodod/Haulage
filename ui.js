@@ -126,7 +126,7 @@ function refreshDock() {
 
 // ---------- modes ----------
 function setMode(m, kind, keepCat) {
-  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.dozeTiles = null; UIS.linkPlan = null;
+  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.copy = null; UIS.dozeTiles = null; UIS.linkPlan = null;
   if (m !== 'link') { UIS.linkFrom = null; UIS.linkType = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
@@ -138,7 +138,7 @@ function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
-  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
+  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to link it</span><span>Right-click to cancel</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -433,7 +433,7 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button></div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -683,6 +683,7 @@ function initInput() {
     else if (k === '1') toggleCat('gather');
     else if (k === '2') toggleCat('make');
     else if (k === '3') toggleCat('logi');
+    else if (k === 'c' && !e.altKey && !e.metaKey) { copyBuilding(); e.preventDefault(); }
     else if (k === 'r') { if (UIS.mode === 'build') { UIS.dir = (UIS.dir + (e.shiftKey ? 3 : 1)) % 4; HOOK.sound('click'); } }
     else if (k === 'u') openResearch();
     else if (k === 'l') openLedger();
@@ -695,6 +696,27 @@ function initInput() {
   window.addEventListener('keyup', e => KEYS.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => KEYS.clear());
 }
+// pipette: C (or Ctrl+C) over a building starts placing a copy with the same direction and settings
+function copyBuilding() {
+  const h = UIS.hover, b = h && bAt(h[0], h[1]);
+  if (!b || b.kind === 'town') { HOOK.toast('Point at one of your buildings and press <kbd>C</kbd> to copy it'); return false; }
+  const K = KINDS[b.kind];
+  if (!isUnlocked(b.kind)) { err(`${K.name} needs research: <b>${RBYID[K.req].name}</b>`); return false; }
+  if (S.money < K.cost) { err(`Not enough money for a ${K.name} (${fmt(K.cost)})`); return false; }
+  setMode('build', b.kind); UIS.dir = b.dir;
+  const c = { kind: b.kind, prio: b.prio || 0 };
+  if (b.skip) c.skip = Object.assign({}, b.skip);
+  if (b.kind === 'warehouse' && b.mode) c.mode = Object.assign({}, b.mode);
+  UIS.copy = c;
+  HOOK.sound('click'); refreshDock(); updateHint();
+  return true;
+}
+function applyCopy(b, c) {
+  if (c.kind !== b.kind) return;
+  if (c.skip) b.skip = Object.assign({}, c.skip);
+  if (c.mode) b.mode = Object.assign({}, c.mode);
+  if (c.prio) b.prio = c.prio;
+}
 function clickTile(tx, ty) {
   const m = UIS.mode;
   if (m === 'build') {
@@ -703,6 +725,7 @@ function clickTile(tx, ty) {
     const c = canPlace(UIS.kind, x, y, UIS.dir);
     if (!c.ok) { err(c.reason); return; }
     const b = placeBuilding(UIS.kind, x, y, UIS.dir);
+    if (b && UIS.copy) applyCopy(b, UIS.copy);
     if (b && isPort(b.kind)) { setMode('select'); select(b.id); }
     refreshDock();
     return;
