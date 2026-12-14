@@ -130,7 +130,7 @@ From the brainstorm doc "Little Haulage: new ideas". Same rules as above: one ag
 
 ### Economy and towns
 
-## 14. Dynamic prices and saturation `[ ]`
+## ~~14. Dynamic prices and saturation~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Each town keeps a per-good saturation value that rises with each delivery and decays over about 3 days. Sale price = `PRICE[g] × (1 − sat)`, floor 40%. Hook: the sale in `sim.js` (around line 692, `const pay = …`). Show the current price factor in the town panel. Done when: flooding one good visibly lowers its price, it recovers over days, saved and loaded.
 
@@ -144,7 +144,7 @@ New entries in `EVENT_INFO` and the event picker (`eventTick`, `sim.js` around l
 - Crown Coast: tides, harbours load at half speed.
 Done when: each event fires in its region only, shows a toast, has a visible effect, and a playtest forces each one.
 
-## 16. Export market at Kingsport `[ ]`
+## ~~16. Export market at Kingsport~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Kingsport's harbour (a harbour within N tiles of Kingsport) buys any good. Prices per good change every week (random walk, 60–160% of `PRICE`, or a base price for raw goods). A small "Market" panel lists this week's prices. Depends on: 3. Done when: goods delivered to that harbour are sold at the weekly price and the panel shows it.
 
@@ -156,27 +156,27 @@ Mines, quarries, clay pits and salt works have a reserve per deposit (for exampl
 
 Deposits in a region are hidden until surveyed. A Survey Office (cheap logistics building) or a survey action reveals deposits in a radius over a day. Chapter 1's region starts surveyed. Render: deposits drawn only where `W.seen`. Done when: a newly opened region shows no deposits until surveyed, and saves keep the surveyed area.
 
-## 19. Founding a village `[ ]`
+## ~~19. Founding a village~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 In chapters 8+ and free play, marked village sites appear. Delivering bricks 40, planks 40, tools 10 founds a new level-0 town with its own wants. Needs `TOWNS` entries created at runtime (saved in `S`). Done when: a village can be founded, grows, and survives save/load.
 
-## 20. Loans `[ ]`
+## ~~20. Loans~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Borrow $2k / $5k / $10k from the ledger; daily interest (about 1%), repay any time. Debt shows in the ledger and the statistics screen. Done when: borrow, interest and repay work and are saved.
 
-## 21. Chained town requests `[ ]`
+## ~~21. Chained town requests~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Some contracts become three-step stories ("first 20 bricks, then 10 glass, then help build the lighthouse") with a bigger reward at the end. Builds on the contracts code (`contractTick`, `sim.js` around line 1210). Done when: a chain offers its next step after the previous one is done.
 
-## 22. Town happiness from variety `[ ]`
+## ~~22. Town happiness from variety~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Town growth points count variety: supplying more different wants gives a bonus, one good alone gives less. Show a happiness face in the town panel. Pairs with 14.
 
-## 23. Workers `[ ]`
+## ~~23. Workers~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Buildings need workers from a town within a radius (for example 40 tiles); towns provide workers by level. Unstaffed buildings work slower. Big change: balance with the campaign bot. Depends on: 22.
 
-## 24. Pollution and parks `[ ]`
+## ~~24. Pollution and parks~~ `[x]` done on `claude/project-thread-ae8q5c` (in `econ.js`, playtest `economy.js`)
 
 Smelters, kilns, glassworks and coal mines lower growth in towns within 12 tiles. A cheap Park / Tree Belt decoration cancels pollution in its radius. Show pollution as an overlay while placing.
 

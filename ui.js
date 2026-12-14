@@ -165,7 +165,7 @@ function renderInspector(force) {
   const K = KINDS[b.kind], st = buildingStatus(b);
   let h = '';
   const name = b.kind === 'town' ? TOWNS[b.town].name : K.name;
-  h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.kind === 'town' ? 'Town · ' : ''}Level ${b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
+  h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.site ? 'Village site' : b.kind === 'town' ? 'Town · Level ' + b.lvl : isDeco(b.kind) ? 'Decoration' : 'Level ' + b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
   h += `<div class="st ${st.t}"><i></i>${st.msg}</div>`;
   if (isGather(b.kind)) {
     const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
@@ -237,11 +237,13 @@ function renderInspector(force) {
       h += `<div class="sec"><p class="muted">${txt} Each side forwards whatever the other side’s network needs.</p>
         <button class="btn" data-act="link">Build ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
     }
-  } else if (b.kind === 'town') {
+  } else if (b.kind === 'town' && b.site) h += siteHTML(b);
+  else if (b.kind === 'town') {
     const T = TOWNS[b.town], maxL = T.wants.length;
     if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}</h4><div class="row">${bar(b.pts / LVL_PTS[b.lvl - 1], 'g')}<span class="v">${b.pts} / ${LVL_PTS[b.lvl - 1]}</span></div></div>`;
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
-    h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}<span class="v">${fmt(PRICE[g])}</span></div>`).join('') + `</div>`;
+    h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}${priceCell(b, g)}</div>`).join('') + `</div>`;
+    h += econTownHTML(b);
     if (b.lvl < maxL) { const nw = T.wants[b.lvl].filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
     if (T.cold && townOpen(b)) { const r = frostReserve(b); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
     const fe = S.events.filter(e => e.type === 'festival' && e.town === T.id);
@@ -262,13 +264,15 @@ function renderInspector(force) {
     if (cs.length) h += `<div class="sec"><h4>Contracts</h4>${cs.map(c => `<div class="row">${gdot(c.g)}<span style="flex:1">${GOODS[c.g].name}</span>${bar(c.got / c.n)}<span class="v">${c.got}/${c.n}</span></div>`).join('')}</div>`;
     h += `<p class="muted">${S.stats.town[T.id] || 0} goods delivered so far. Prices ×${priceMult().toFixed(2)} at your reputation.</p>`;
   }
+  h += econBuildingHTML(b); // workers, Kingsport market (econ.js)
   // priority (for anything trucks deliver to)
   if (isMake(b.kind) || b.kind === 'town' || b.kind === 'warehouse' || (isPort(b.kind) && b.link)) {
     if (b.kind !== 'town' || townOpen(b)) h += `<div class="sec"><h4>Delivery priority</h4><div class="seg3">${['Low', 'Normal', 'High'].map((t, k) => `<button data-act="prio" data-p="${k - 1}" class="${(b.prio || 0) === k - 1 ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   }
   // upgrade
   if (b.kind !== 'town') {
-    if (b.lvl < 3) {
+    if (isDeco(b.kind)) { /* tree belts don't level up */ }
+    else if (b.lvl < 3) {
       const c = upCost(b.kind, b.lvl);
       let eff = '';
       if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks`;
@@ -357,10 +361,10 @@ function renderContracts() {
   let h = '<h4>Contracts</h4>';
   for (const c of S.contracts) {
     const left = (c.due - S.t) / DAY;
-    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span></div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h'} left</span><span class="rw">+${fmt(c.reward)} · +5 rep</span></div>${S.rival && c.rvRate ? `<div class="row rv"><span class="rn">${RIVAL}</span>${bar((c.rv || 0) / c.n)}<span class="v">${Math.floor(c.rv || 0)}/${c.n}</span></div>` : ''}</div>`;
+    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span></div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h'} left</span><span class="rw">+${fmt(c.reward)} · +5 rep</span></div>${c.chain ? `<div class="fine">📜 ${chainLabel(c)}</div>` : ''}${S.rival && c.rvRate ? `<div class="row rv"><span class="rn">${RIVAL}</span>${bar((c.rv || 0) / c.n)}<span class="v">${Math.floor(c.rv || 0)}/${c.n}</span></div>` : ''}</div>`;
   }
   for (const o of S.offers) {
-    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span></div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div><div class="fine">Failing costs 7 reputation.${S.rival && o.rivalAt ? ` ${RIVAL} will grab it in ${Math.max(1, Math.round((o.rivalAt - S.t) / DAY * 24))} h.` : ''}</div></div>`;
+    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span></div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div>${o.chain ? `<div class="fine">📜 ${chainLabel(o)}</div>` : ''}<div class="fine">Failing costs 7 reputation.${S.rival && o.rivalAt ? ` ${RIVAL} will grab it in ${Math.max(1, Math.round((o.rivalAt - S.t) / DAY * 24))} h.` : ''}</div></div>`;
   }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
@@ -420,6 +424,7 @@ function renderLedger() {
   h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div><div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
   h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
   h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
+  h += loanHTML();
   if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / ${CHAPTERS.length * 3}</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
   h += `</div></div>`;
   if (m._h !== h) { m.innerHTML = h; m._h = h; }
@@ -477,6 +482,8 @@ function initModal() {
     if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
+    if (a && a.dataset.act === 'borrow') { borrow(+a.dataset.n); renderLedger(); renderTop(); return; }
+    if (a && a.dataset.act === 'repay') { repay(); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
     if (a && a.dataset.act === 'newc') { const m = $('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startNew(); return; }
     if (a && (a.dataset.act === 'free0' || a.dataset.act === 'free1')) { closeModal(); setSpeed(1); startNew('free', a.dataset.act === 'free1'); return; }
