@@ -184,7 +184,9 @@ function pipeFlow(L, dt) {
 // ---------------- 29. train fuel ----------------
 // From chapter 5 (CHAPTERS[].fuel) and in free play, each train trip burns 1 coal. Trains carry a small
 // tender (TANK trips) and fill it at any stop that has coal; rail stations ask trucks for coal.
-const FUEL_CAP = 8, TANK = 4;
+// A train with an empty tender does not stall (that deadlocked lines with no coal nearby); it burns
+// wood and crawls at NOFUEL_SPEED until it finds coal again.
+const FUEL_CAP = 8, TANK = 4, NOFUEL_SPEED = 0.4;
 const fuelOn = () => isFree() || !!(CHAPTERS[S.chapter - 1] && CHAPTERS[S.chapter - 1].fuel);
 const burnsFuel = b => b && b.link && KINDS[b.kind].link === 'rail' && fuelOn();
 const fuelNeed = b => burnsFuel(b) ? Math.max(0, FUEL_CAP - (b.fuel || 0)) : 0;
@@ -197,11 +199,11 @@ function trainFuelOk(L, here) {
   const t = trainTank(v), f = Math.min(TANK - t, Math.floor(here.fuel || 0));
   if (f > 0) { here.fuel -= f; v.tank = t + f; }
   v.nofuel = trainTank(v) < 1 ? 1 : 0;
-  return !v.nofuel;
+  return true;
 }
 function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(0, trainTank(L.veh) - 1); }
 function fuelTick() {
   if (!fuelOn() || S.fuelNote) return;
   S.fuelNote = 1;
-  if (S.links.some(L => L.type === 'rail')) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations.', 'big');
+  if (S.links.some(L => L.type === 'rail')) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations. Without coal, trains crawl along at less than half speed.', 'big');
 }

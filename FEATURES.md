@@ -275,9 +275,11 @@ A short note from a town's mayor at each chapter start and when a landmark is bu
 
 A second, bigger landmark per town at level 4 using the new goods (rope, clocks, books). Depends on: 25.
 
-## 39. Endless free play `[ ]`
+## ~~39. Endless free play~~ `[x]` done on `claude/project-thread-esbt24`
 
 After chapter 10 (and in free play), towns level past 4 with growing wants, and village sites (point 19) keep appearing. Depends on: 19.
+
+Done: in free play (and after winning the campaign) towns keep growing up to level 12. Each level past a town's top adds one more wanted good from a fixed per-town list of luxuries (`endlessExtra`), and needs 60% more growth points than the last. Ten more hand-placed village sites appear once the first nine are used. Campaign towns still stop at their top level. Code in `endless.js`. Playtest: `tools/playtest/transport.js`.
 
 ### Quality of life
 
@@ -331,12 +333,12 @@ Overlaps with other points, do them together: 45.D1 is the render half of 33 (da
 
 **45C. Vehicles**
 
-- 45.C1 `[ ]` **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.
+- ~~45.C1 **Distinct vehicle types.** Reefer trucks get a white box with a blue stripe, later-tier trucks are longer. Where: `drawTruckShape`. Size S.~~ `[x]` Done: reefer depots' trucks (driving and parked) have a closed white box with a blue stripe; with Bigger Trucks the box is longer and shows more cargo (`truckLong`).
 - 45.C2 `[ ]` **Turning and braking.** Trucks lean slightly into turns, small dust puff when starting on dirt roads. Where: `drawTruckShape`, `emitSmoke`. Size S.
 - 45.C3 `[ ]` **Wakes behind ships and barges.** A fading V-shaped wake trail. Where: `drawShip`, `drawBarge` + FX. Size S.
-- 45.C4 `[ ]` **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.
-- 45.C5 `[ ]` **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.
-- 45.C6 `[ ]` **Vehicle headlights** at night (pairs with FEATURES #33 Day and night). Where: `drawTruckShape`, `drawTrain`. Size S.
+- ~~45.C4 **Train smoke and cars by cargo.** Steam puffs from the engine, wagon colour/shape by cargo (open for coal, tank for milk). Where: `drawTrain`. Size S.~~ `[x]` Done: steam puffs from moving engines (thin puffs when out of coal), open hopper wagons with a heap for bulk goods, round tank wagons for liquids, covered vans for the rest (`wagonKind`).
+- ~~45.C5 **Plane and airship shadows** on the ground, offset by altitude, and plane takeoff/landing scale. Where: `drawPlane`, `drawAirship`. Size S.~~ `[x]` Done: planes already had both; airships now also grow as they climb and their shadow fades and shrinks with height.
+- ~~45.C6 **Vehicle headlights** at night (pairs with FEATURES #33 Day and night). Where: `drawTruckShape`, `drawTrain`. Size S.~~ `[x]` Done: trucks already had headlights (#33); trains now throw a headlamp beam and flying planes blink red/green wing lights (`drawNight` in events.js).
 
 **45D. Lighting, weather and atmosphere**
 
@@ -403,10 +405,11 @@ Cross-workstream dependencies: 9 (pipelines, A) needs 10f (water, B); 25j (B) ne
 Found while building; fix or tune these as their own points.
 
 - ~~Bug: `tools/playtest/transport.js` multi-stop check failed about 1 run in 3.~~ `[x]` Cause: a random rockfall in the Quarry Hills blocked the road to the far station. The playtest now switches random events off.
-- Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed once in 4 runs (saltfish 0) on main after 25a–25i; likely random events or the new chains taking the fish. Not caused by transport changes; worth switching events off in that test too.
-- Balance (for 12): train fuel can stall rail lines that have no coal on any stop's roads, for example a line inside the Valley, as soon as chapter 5 starts. The campaign bot has to feed coal (or charcoal) to its stations, and the chapter 5 intro could mention it.
+- ~~Bug (flaky test): `fixes-and-content.js` "salt works + curing house make salted fish" failed about 1 run in 4.~~ `[x]` Random events are now off in that test. The "rival snaps up an offer" test in the same file (flaky about half the time) now only checks its own offer, since a new random offer can appear meanwhile.
+- ~~Bug: train fuel stalled rail lines that have no coal on any stop's roads (for example a line inside the Valley) as soon as chapter 5 starts.~~ `[x]` A train with an empty tender no longer stops: it crawls at 40% speed (`NOFUEL_SPEED` in network.js) until it finds coal, and the station still shows the warning. Balance (for 12): check 40% is a strong enough push to bring coal.
 - Balance (for 12): congestion (more than 3 trucks on a tile) and the $3/$5 tolls are untested in a long game; check they matter without hurting.
 - Balance (for 12): conveyor belts (24 goods a day) and pipelines (40 a day each way) are fixed rates; check they are worth their cost next to trucks.
+- Balance (for 12): endless levels add one luxury good per level with 60% more points each; check late free play stays fun and towns can actually reach the higher levels.
 - Idea: multi-stop lines only run back and forth; a "loop" option (last stop back to the first) would suit ferries and planes.
 - Idea: keep timelapse frames across reloads (small JPEG data URLs in a separate localStorage key, not the save).
 - Idea: a per-challenge best time on the welcome screen, next to the achievements.

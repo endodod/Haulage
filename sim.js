@@ -28,7 +28,7 @@ const truckSpeed = () => TS * 1.8 * (S.research.paving ? 1.4 : 1) * (isWinter() 
 const sum = o => { let s = 0; for (const k in o) s += o[k]; return s; };
 const add = (o, k, n) => { o[k] = (o[k] || 0) + n; if (Math.abs(o[k]) < 1e-6) delete o[k]; };
 const NO_WANTS = [];
-const townWants = b => b.site ? NO_WANTS : TOWNS[b.town].wants[b.lvl - 1]; // a village site wants nothing yet (econ.js)
+const townWants = b => b.site ? NO_WANTS : townWantsAt(TOWNS[b.town], b.lvl); // a village site wants nothing yet (econ.js)
 const lmDef = b => (b.lm && b.lm.stage === 2 ? LANDMARKS2 : LANDMARKS)[TOWNS[b.town].id];
 const lmBuilding = b => b.lm && b.lm.st === 1;
 const lmDone = b => !!(b.lm && (b.lm.st === 2 || b.lm.stage === 2)); // the first landmark stands
@@ -96,7 +96,7 @@ function earn(n) { S.money += n; S.income.push([S.t, n]); S.today.inc += n; }
 const HOUSES_AT = [9, 16, 24, 32, 40];
 function growHouses(b) {
   if (b.site) return;
-  const want = HOUSES_AT[b.lvl - 1];
+  const want = housesAt(b.lvl);
   let n = 0;
   for (const p of b.plots) {
     if (n >= want) break;
@@ -769,9 +769,9 @@ function deliver(b, g, n, tr) {
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
-    while (b.lvl < T.wants.length && b.pts >= LVL_PTS[b.lvl - 1]) {
+    while (b.lvl < townMaxLvl(b) && b.pts >= lvlPts(b.lvl)) {
       b.lvl++; growHouses(b);
-      const nw = T.wants[b.lvl - 1].filter(x => !T.wants[b.lvl - 2].includes(x)).map(x => GOODS[x].name);
+      const nw = townWantsAt(T, b.lvl).filter(x => !townWantsAt(T, b.lvl - 1).includes(x)).map(x => GOODS[x].name);
       HOOK.toast(`<b>${T.name}</b> grew to level ${b.lvl}!` + (nw.length ? ` Now also wants ${nw.join(', ')}.` : ''), 'big');
       HOOK.sound('level');
     }
@@ -1129,7 +1129,7 @@ function updateLink(L, dt) {
     if (linkHalted(L)) { v.timer = 1; return; }
     if (v.at + (v.end ? -1 : 1) < 0 || v.at + (v.end ? -1 : 1) >= n) v.end = 1 - v.end;
     const here = P[v.at];
-    if (!trainFuelOk(L, here)) { v.timer = 1; return; }
+    trainFuelOk(L, here);
     loadLink(L, P, here, Math.floor(linkCap(L) * linkLoadMult(L, here)) - sum(v.cargo));
     if (sum(v.cargo) > 0 || P.some((p, j) => j !== v.at && sum(p.sendQ) >= 1)) { v.state = 'go'; v.v = 0; v.face = v.end ? -1 : 1; chainsDepart(L, here); burnFuel(L); HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
     else v.timer = 1;
@@ -1139,7 +1139,7 @@ function updateLink(L, dt) {
   const nxt = clamp(v.at + (v.end ? -1 : 1), 0, n - 1), target = L.stopS[nxt];
   const dir = Math.sign(target - v.s), rem = Math.abs(target - v.s);
   const acc = L.type === 'sea' || L.type === 'river' ? 10 : L.type === 'cable' || L.type === 'airship' ? 20 : L.type === 'rail' ? 30 : 40;
-  const vmax = Math.min(linkSpeed(L), Math.sqrt(2 * acc * rem) + 4);
+  const vmax = Math.min(linkSpeed(L) * (v.nofuel ? NOFUEL_SPEED : 1), Math.sqrt(2 * acc * rem) + 4);
   v.v = v.v < vmax ? Math.min(vmax, v.v + acc * dt) : vmax;
   v.s += dir * Math.min(rem, v.v * dt);
   if (Math.abs(target - v.s) < .05) {
@@ -1344,7 +1344,7 @@ function buildingStatus(b) {
     if (hz && linkLoadMult(hz, b) < 1) return { t: 'warn', msg: 'Spring tides: loading at half speed' };
     if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link] || `No ${LINK_NAMES[KINDS[b.kind].link].toLowerCase()} yet`, icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
-    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.nofuel) return { t: 'bad', msg: 'The train is out of coal. Bring coal to a station on this line.', icon: 'want', g: ['coal'] }; }
+    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.nofuel) return { t: 'bad', msg: 'The train is out of coal and crawls at less than half speed. Bring coal to a station on this line.', icon: 'want', g: ['coal'] }; }
     { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'busy' }; }
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };
     const starve = Object.keys(b.req).filter(g => b.req[g] >= 4 && !(b.sendQ[g] >= 1) && S.t - (b.lastSrv[g] != null ? b.lastSrv[g] : b.born) > DAY * .75);
