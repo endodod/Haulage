@@ -289,7 +289,8 @@ function renderInspector(force) {
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
       else if (isPort(b.kind)) eff = `${{ rail: 'Trains', sea: 'Ferries', cable: 'Gondolas', air: 'Planes' }[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
-      h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%</p><button class="btn" data-act="up" ${S.money < c ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
+      const blk = chainsUpBlock(b);
+      h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
     } else h += `<div class="up"><p><b>Max level.</b> This one is as good as it gets.</p></div>`;
     h += `<div class="sec"><button class="btn danger ${armDemolish ? 'armed' : ''}" data-act="demolish">${armDemolish ? 'Click again to demolish' : 'Demolish'} <small>+${fmt(b.spent * .5)}</small></button></div>`;
   }

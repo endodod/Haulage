@@ -191,18 +191,18 @@ Smelters, kilns, glassworks and coal mines lower growth in towns within 12 tiles
 
 ### Production and goods
 
-## 25. New goods and chains `[~]` 25j done; 25a–25i open
+## ~~25. New goods and chains~~ `[x]` all done (workstream B, `chains.js`, playtest `goods.js`)
 
 Same checklist as point 10 (`docs/HANDOFF.md`, section 3). One agent per chain, merged one at a time.
-- 25a. Charcoal Burner: 2 logs → coal (slow). Lets coal-less regions heat cold towns.
-- 25b. Flax (new lakeside deposit) → Linen → Rope. Rope is needed to upgrade harbours and docks to level 2/3.
-- 25c. Tar Kiln: logs + coal → tar. Ferries and barges use a little tar per trip.
-- 25d. Leather: the Dairy also makes hides (first building with two outputs) → Tannery → Shoes, wanted by towns at level 3.
-- 25e. Heath flowers (Bramble Heath deposit) → Dye Works → dye; Weaver with dye makes fine cloth.
-- 25f. Herbs + honey → Remedies, plus a "sickness" event a town recovers from with remedies. Depends on: 10d.
-- 25g. Clockmaker: iron + glass + tools → clocks (luxury, Kingsport level 5).
-- 25h. Bookbinder: paper + leather → books. Depends on: 25d.
-- 25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.
+- ~~25a. Charcoal Burner: 2 logs → coal (slow). Lets coal-less regions heat cold towns.~~ `[x]` Research *Charcoal Burning* (ch. 5), 10 s per craft.
+- ~~25b. Flax (new lakeside deposit) → Linen → Rope. Rope is needed to upgrade harbours and docks to level 2/3.~~ `[x]` Flax fields by the Lakelands lakes; Flax Farm → Linen Mill → Ropewalk, research *Ropemaking* (ch. 3). Docks and harbours ask for rope and need 10 / 20 delivered to reach level 2 / 3.
+- ~~25c. Tar Kiln: logs + coal → tar. Ferries and barges use a little tar per trip.~~ `[x]` Research *Tar Boiling* (ch. 4). Linked docks and harbours ask for tar; a ferry or barge leaving with tar uses 1 and sails 25% faster (a bonus, not a penalty, so old routes keep working).
+- ~~25d. Leather: the Dairy also makes hides (first building with two outputs) → Tannery → Shoes, wanted by towns at level 3.~~ `[x]` Research *Tanning* (ch. 7): dairies also make hides (1 per 2 milk) → Tannery (leather) → Cobbler (shoes). Honeyford, Stonebridge, Vinerest and Kingsport want shoes from level 3.
+- ~~25e. Heath flowers (Bramble Heath deposit) → Dye Works → dye; Weaver with dye makes fine cloth.~~ `[x]` Research *Dyeing* (ch. 7): Flower Meadow on heath flowers → Dye Works. A weaver with dye in stock makes fine cloth ($62) instead of cloth.
+- ~~25f. Herbs + honey → Remedies, plus a "sickness" event a town recovers from with remedies. Depends on: 10d.~~ `[x]` Research *Herbal Remedies* (ch. 7, needs Beekeeping): Herb Garden on meadows + honey → Apothecary. After that research a town of level 2+ can fall sick (about 1 day in 8): half growth until 10 remedies arrive; cured +3 reputation, not cured in 5 days −4.
+- ~~25g. Clockmaker: iron + glass + tools → clocks (luxury, Kingsport level 5).~~ `[x]` Research *Clockmaking* (ch. 9), $110.
+- ~~25h. Bookbinder: paper + leather → books. Depends on: 25d.~~ `[x]` Research *Bookbinding* (ch. 8). Woolhaven and Silverdale (level 4) and Kingsport (level 5) want books.
+- ~~25i. Peat bog (Lakelands deposit), a weaker fuel cold towns accept instead of coal.~~ `[x]` Peat bogs in the Lakelands, Peat Cutter, research *Peat Cutting* (ch. 3). Cold towns ask for peat; 1 peat warms like 0.6 coal.
 - ~~25j. Imported spices and tea: random shipments arrive at Kingsport's harbour; towns pay a lot. Depends on: 16.~~ `[x]` Every 2–4 days a ship lands 8–14 spices or tea at the market harbour; trucks take them to towns (Kingsport level 5, Saltmere and Woolhaven level 4).
 
 ## 26. Building specialisation at level 3 `[ ]`

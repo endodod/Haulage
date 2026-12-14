@@ -59,9 +59,24 @@ const GOODS = {
   waste: { name: 'Waste', c: '#7d8a5a' },
   spices: { name: 'Spices', c: '#c4562d' },
   tea: { name: 'Tea', c: '#5f8f3f' },
+  flax: { name: 'Flax', c: '#8fb0d9' },
+  linen: { name: 'Linen', c: '#e9e2cf', light: 1 },
+  rope: { name: 'Rope', c: '#b89a6a' },
+  tar: { name: 'Tar', c: '#2f2a26' },
+  hides: { name: 'Hides', c: '#a8784e' },
+  leather: { name: 'Leather', c: '#8a5232' },
+  shoes: { name: 'Shoes', c: '#5a3a2a' },
+  flowers: { name: 'Flowers', c: '#c678d6' },
+  dye: { name: 'Dye', c: '#3f5fd0' },
+  finecloth: { name: 'Fine Cloth', c: '#b44ad0' },
+  herbs: { name: 'Herbs', c: '#6fae5a' },
+  remedies: { name: 'Remedies', c: '#e0607a' },
+  clocks: { name: 'Clocks', c: '#c9a24a' },
+  books: { name: 'Books', c: '#6a3f8a' },
+  peat: { name: 'Peat', c: '#5a4636' },
 };
-const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 8, cider: 40, stonework: 34, honey: 26, candles: 44, jewellery: 120, mail: 10, spices: 70, tea: 60 };
-const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3, water: 1, cider: 3, stonework: 2, honey: 2, candles: 3, jewellery: 4, mail: 1, spices: 3, tea: 3 };
+const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 8, cider: 40, stonework: 34, honey: 26, candles: 44, jewellery: 120, mail: 10, spices: 70, tea: 60, rope: 30, linen: 26, shoes: 46, finecloth: 62, remedies: 50, clocks: 110, books: 80, peat: 8 };
+const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3, water: 1, cider: 3, stonework: 2, honey: 2, candles: 3, jewellery: 4, mail: 1, spices: 3, tea: 3, rope: 2, linen: 2, shoes: 3, finecloth: 3, remedies: 2, clocks: 4, books: 3, peat: 1 };
 
 // deposits (tile resources)
 const DEP = {
@@ -81,6 +96,8 @@ const DEP = {
   14: { id: 'rock', name: 'Rock outcrop', b: 'Stone Quarry' },
   15: { id: 'flowers', name: 'Heath flowers', b: 'Beehives' },
   16: { id: 'silver', name: 'Silver vein', b: 'Silver Mine' },
+  17: { id: 'flax', name: 'Flax field', b: 'Flax Farm' },
+  18: { id: 'bog', name: 'Peat bog', b: 'Peat Cutter' },
 };
 
 // ---------- buildings ----------
@@ -93,7 +110,7 @@ const KINDS = {
   mine: { name: 'Iron Mine', cat: 'gather', w: 2, h: 2, cost: 350, dep: 7, out: 'ore', time: 5, roof: '#7b7b86', up: 3, req: 'metallurgy', desc: 'Digs iron ore out of the hills.' },
   colliery: { name: 'Coal Mine', cat: 'gather', w: 2, h: 2, cost: 330, dep: 8, out: 'coal', time: 4.5, roof: '#4b4746', up: 3, req: 'metallurgy', desc: 'Digs coal. Towns burn it, smelters and glassworks need it.' },
   quarry: { name: 'Sand Quarry', cat: 'gather', w: 2, h: 2, cost: 300, dep: 9, out: 'sand', time: 4, roof: '#d8b36a', up: 3, req: 'glassmaking', desc: 'Scoops sand from the dunes.' },
-  dairy: { name: 'Dairy', cat: 'gather', w: 2, h: 2, cost: 380, dep: 10, out: 'milk', time: 4.5, roof: '#6aa0c8', up: 3, seasonal: 1, req: 'dairy', desc: 'Milks cows on alpine pasture. Milk spoils! Stops in winter.' },
+  dairy: { name: 'Dairy', cat: 'gather', w: 2, h: 2, cost: 380, dep: 10, out: 'milk', by: { hides: .5 }, byReq: 'tanning', time: 4.5, roof: '#6aa0c8', up: 3, seasonal: 1, req: 'dairy', desc: 'Milks cows on alpine pasture. Milk spoils! Stops in winter.' },
   vineyard: { name: 'Vineyard', cat: 'gather', w: 2, h: 2, cost: 320, dep: 6, out: 'grapes', time: 5, roof: '#8a5aa8', up: 3, seasonal: 1, req: 'viticulture', desc: 'Picks grapes on vine slopes. Half speed in winter.' },
   saltworks: { name: 'Salt Works', cat: 'gather', w: 2, h: 2, cost: 280, dep: 11, out: 'salt', time: 4.5, roof: '#8fb3c4', up: 3, req: 'curing', desc: 'Rakes salt from the coastal salt flats.' },
   bakery: { name: 'Bakery', cat: 'make', w: 2, h: 2, cost: 250, inp: { wheat: 2 }, out: 'bread', time: 5, roof: '#e9965a', desc: 'Bakes 2 wheat into bread.' },
@@ -116,6 +133,20 @@ const KINDS = {
   stonequarry: { name: 'Stone Quarry', cat: 'gather', w: 2, h: 2, cost: 320, dep: 14, out: 'stone', time: 5, roof: '#8f8a80', up: 3, req: 'masonry', desc: 'Cuts stone from rock outcrops.' },
   beehive: { name: 'Beehives', cat: 'gather', w: 2, h: 2, cost: 260, dep: 15, out: 'honey', by: { wax: .5 }, time: 5, roof: '#e9b84a', up: 3, seasonal: 1, req: 'apiary', desc: 'Bees on the heath flowers make honey, and wax on the side. Half speed in winter.' },
   silvermine: { name: 'Silver Mine', cat: 'gather', w: 2, h: 2, cost: 600, dep: 16, out: 'silver', time: 7, roof: '#9fa8b8', up: 3, req: 'silver', desc: 'Digs silver from rare veins in the peaks. Slow, but silver is precious.' },
+  flaxfarm: { name: 'Flax Farm', cat: 'gather', w: 2, h: 2, cost: 230, dep: 17, out: 'flax', time: 4.5, roof: '#7f9fc9', up: 3, seasonal: 1, req: 'ropemaking', desc: 'Grows flax by the lakes. Half speed in winter.' },
+  flowerfarm: { name: 'Flower Meadow', cat: 'gather', w: 2, h: 2, cost: 220, dep: 15, out: 'flowers', time: 4.5, roof: '#c678d6', up: 3, seasonal: 1, req: 'dyeing', desc: 'Picks heath flowers for dye. Half speed in winter.' },
+  herbgarden: { name: 'Herb Garden', cat: 'gather', w: 2, h: 2, cost: 240, dep: 4, out: 'herbs', time: 5, roof: '#6fae5a', up: 3, seasonal: 1, req: 'remedies', desc: 'Grows healing herbs on a meadow. Half speed in winter.' },
+  peatcutter: { name: 'Peat Cutter', cat: 'gather', w: 2, h: 2, cost: 200, dep: 18, out: 'peat', time: 4, roof: '#6a5444', up: 3, req: 'peat', desc: 'Cuts peat from a bog. Cold towns burn it instead of coal, but it gives less heat.' },
+  charcoal: { name: 'Charcoal Burner', cat: 'make', w: 2, h: 2, cost: 380, inp: { logs: 2 }, out: 'coal', time: 10, roof: '#4b4746', req: 'charcoal', desc: 'Slowly smoulders 2 logs into coal. Heats cold towns that have no coal seam.' },
+  linenmill: { name: 'Linen Mill', cat: 'make', w: 2, h: 2, cost: 420, inp: { flax: 2 }, out: 'linen', time: 6, roof: '#c9c0a8', req: 'ropemaking', desc: 'Spins 2 flax into linen.' },
+  ropewalk: { name: 'Ropewalk', cat: 'make', w: 2, h: 2, cost: 450, inp: { linen: 2 }, out: 'rope', time: 6, roof: '#b89a6a', req: 'ropemaking', desc: 'Twists 2 linen into rope. Docks and harbours need rope to upgrade.' },
+  tarkiln: { name: 'Tar Kiln', cat: 'make', w: 2, h: 2, cost: 450, inp: { logs: 1, coal: 1 }, out: 'tar', time: 6, roof: '#3b3530', req: 'tar', desc: 'Boils logs with coal into tar. Ferries and barges with tarred hulls sail 25% faster.' },
+  tannery: { name: 'Tannery', cat: 'make', w: 2, h: 2, cost: 500, inp: { hides: 2 }, out: 'leather', time: 6, roof: '#a8784e', req: 'tanning', desc: 'Tans 2 hides from dairies into leather.' },
+  cobbler: { name: 'Cobbler', cat: 'make', w: 2, h: 2, cost: 550, inp: { leather: 1 }, out: 'shoes', time: 6, roof: '#5a3a2a', req: 'tanning', desc: 'Makes shoes from leather. Towns of level 3 want them.' },
+  dyeworks: { name: 'Dye Works', cat: 'make', w: 2, h: 2, cost: 480, inp: { flowers: 2 }, out: 'dye', time: 6, roof: '#3f5fd0', req: 'dyeing', desc: 'Boils 2 flowers into dye. A weaver with dye makes fine cloth.' },
+  apothecary: { name: 'Apothecary', cat: 'make', w: 2, h: 2, cost: 600, inp: { herbs: 1, honey: 1 }, out: 'remedies', time: 6, roof: '#e0607a', req: 'remedies', desc: 'Mixes herbs and honey into remedies. Sick towns need them.' },
+  clockmaker: { name: 'Clockmaker', cat: 'make', w: 2, h: 2, cost: 1000, inp: { iron: 1, glass: 1, tools: 1 }, out: 'clocks', time: 8, roof: '#c9a24a', req: 'clocks', desc: 'Builds clocks from iron, glass and tools. A luxury for the capital.' },
+  bookbinder: { name: 'Bookbinder', cat: 'make', w: 2, h: 2, cost: 800, inp: { paper: 1, leather: 1 }, out: 'books', time: 7, roof: '#6a3f8a', req: 'books', desc: 'Binds paper in leather into books.' },
   cidery: { name: 'Cider Press', cat: 'make', w: 2, h: 2, cost: 450, inp: { fruit: 2 }, out: 'cider', time: 6, roof: '#e0a43a', req: 'cider', desc: 'Presses 2 apples into cider.' },
   mason: { name: 'Mason', cat: 'make', w: 2, h: 2, cost: 550, inp: { stone: 2 }, out: 'stonework', time: 6, roof: '#7d7a8c', req: 'masonry', desc: 'Carves 2 stone into stonework. Later landmarks need it.' },
   chandler: { name: 'Candle Maker', cat: 'make', w: 2, h: 2, cost: 500, inp: { wax: 2 }, out: 'candles', time: 6, roof: '#e8c25a', req: 'apiary', desc: 'Pours 2 wax into candles.' },
@@ -180,6 +211,15 @@ const RESEARCH = [
   { id: 'post', ch: 7, name: 'Post Office', cost: 2000, desc: 'Towns of level 2 and up send mail to other towns. Every letter you deliver pays.' },
   { id: 'silver', ch: 8, name: 'Silversmithing', cost: 3200, desc: 'Unlocks the Silver Mine and the Jeweller.' },
   { id: 'recycling', ch: 10, name: 'Recycling', cost: 2800, desc: 'Unlocks the Recycling Plant. Big towns make waste that has to be hauled away.' },
+  { id: 'ropemaking', ch: 3, name: 'Ropemaking', cost: 1500, desc: 'Unlocks the Flax Farm, Linen Mill and Ropewalk. River docks and harbours need rope to upgrade.' },
+  { id: 'peat', ch: 3, name: 'Peat Cutting', cost: 1000, desc: 'Unlocks the Peat Cutter. Cold towns take peat instead of coal.' },
+  { id: 'tar', ch: 4, name: 'Tar Boiling', cost: 1600, desc: 'Unlocks the Tar Kiln. Ferries and barges that leave with tar sail 25% faster.' },
+  { id: 'charcoal', ch: 5, name: 'Charcoal Burning', cost: 1600, desc: 'Unlocks the Charcoal Burner: coal from logs, slowly.' },
+  { id: 'tanning', ch: 7, name: 'Tanning', cost: 2200, desc: 'Dairies also make hides. Unlocks the Tannery and the Cobbler.' },
+  { id: 'dyeing', ch: 7, name: 'Dyeing', cost: 2200, desc: 'Unlocks the Flower Meadow and Dye Works. Weavers with dye make fine cloth.' },
+  { id: 'remedies', ch: 7, name: 'Herbal Remedies', cost: 2400, needs: 'apiary', desc: 'Unlocks the Herb Garden and the Apothecary. From now on towns can fall sick and need remedies.' },
+  { id: 'books', ch: 8, name: 'Bookbinding', cost: 2600, needs: 'tanning', desc: 'Unlocks the Bookbinder.' },
+  { id: 'clocks', ch: 9, name: 'Clockmaking', cost: 3000, desc: 'Unlocks the Clockmaker.' },
   { id: 'waterworks', ch: 10, name: 'Waterworks', cost: 2000, desc: 'Unlocks the Water Well. Kingsport drinks a lot of water.' },
 ];
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
@@ -191,23 +231,23 @@ const TOWNS = [
   { id: 'ashford', name: 'Ashford', x: 72, y: 76, reg: 1, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
     wants: [['planks'], ['planks', 'bread', 'fish'], ['planks', 'bread', 'fish', 'bricks', 'furniture'], ['planks', 'bread', 'fish', 'bricks', 'furniture', 'pottery', 'paper']] },
   { id: 'woolhaven', name: 'Woolhaven', x: 156, y: 62, reg: 2, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
-    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass', 'paper', 'lanterns', 'tea']] },
+    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass', 'paper', 'lanterns', 'tea', 'books']] },
   { id: 'saltmere', name: 'Saltmere', x: 54, y: 136, reg: 4, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
     wants: [['bread', 'fish'], ['bread', 'fish', 'bricks', 'glass'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools', 'furniture', 'wine', 'saltfish', 'spices']] },
   { id: 'frostholm', name: 'Frostholm', x: 112, y: 14, reg: 5, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth', 'lanterns', 'saltfish']] },
   { id: 'vinerest', name: 'Vinerest', x: 148, y: 135, reg: 9, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
-    wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'pottery', 'saltfish']] },
+    wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'shoes'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'pottery', 'saltfish', 'shoes', 'finecloth']] },
   { id: 'fernwick', name: 'Fernwick', x: 24, y: 78, reg: 3, pal: ['#6fb08a', '#e9c46a', '#d9826a', '#8fb7d9'],
     wants: [['bread', 'planks'], ['bread', 'planks', 'fish', 'pottery'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'cider'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'furniture', 'tools', 'cider']] },
   { id: 'stonebridge', name: 'Stonebridge', x: 208, y: 80, reg: 6, pal: ['#a8988a', '#c9805a', '#7f9fb8', '#d9b45a'],
-    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'stonework'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'lanterns', 'furniture', 'stonework']] },
+    wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'stonework', 'shoes'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'lanterns', 'furniture', 'stonework', 'shoes']] },
   { id: 'honeyford', name: 'Honeyford', x: 210, y: 24, reg: 7, pal: ['#e9b84a', '#e88aa6', '#9ac46a', '#c98fd6'],
-    wants: [['bread', 'cloth'], ['bread', 'cloth', 'planks', 'cheese', 'honey'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'honey', 'candles'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'wine', 'paper', 'honey', 'candles']] },
+    wants: [['bread', 'cloth'], ['bread', 'cloth', 'planks', 'cheese', 'honey'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'honey', 'candles', 'shoes'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'wine', 'paper', 'honey', 'candles', 'shoes', 'finecloth']] },
   { id: 'silverdale', name: 'Silverdale', x: 30, y: 20, reg: 8, pal: ['#8f9fc4', '#c4c9d6', '#d98f6a', '#6f8f9e'], cold: 1,
-    wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish', 'jewellery']] },
+    wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish', 'jewellery', 'books']] },
   { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
-    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'water'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'water', 'stonework', 'candles'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish', 'water', 'stonework', 'candles', 'jewellery', 'spices', 'tea']] },
+    wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'water', 'shoes'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'water', 'stonework', 'candles', 'shoes'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish', 'water', 'stonework', 'candles', 'jewellery', 'spices', 'tea', 'shoes', 'finecloth', 'clocks', 'books']] },
 ];
 const LVL_PTS = [40, 140, 360, 700];
 
@@ -324,6 +364,9 @@ const MAP = {
     [208, 90, 3, 14], [230, 60, 2.6, 14],
     [214, 16, 3, 15], [232, 28, 2.6, 15], [202, 44, 2.4, 15],
     [28, 8, 2.4, 16], [56, 20, 2.2, 16],
+    // flax by the lakes, peat bogs (lakelands)
+    [32, 64, 2.4, 17], [48, 100, 2.4, 17],
+    [30, 106, 2.6, 18], [8, 56, 2.4, 18],
   ],
   // open sea forced between regions that must not touch (water within w, nothing bridges it)
   channels: [

@@ -205,8 +205,8 @@ function removeBuilding(b) {
 function upgradeBuilding(b) {
   if (b.kind === 'town' || b.lvl >= 3 || isDeco(b.kind)) return false;
   const c = upCost(b.kind, b.lvl);
-  if (S.money < c) return false;
-  spend(c); b.spent += c; b.lvl++;
+  if (S.money < c || chainsUpBlock(b)) return false;
+  spend(c); b.spent += c; b.lvl++; chainsUpgraded(b, b.lvl - 1);
   if (b.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
   HOOK.sound('upgrade');
   return true;
@@ -738,6 +738,7 @@ function afterDrop(tr) {
   goHome(tr);
 }
 function deliver(b, g, n, tr) {
+  if (chainsDeliver(b, g, n, tr)) return; // rope, tar, peat, remedies (chains.js)
   if (isMake(b.kind)) add(b.inp, g, n);
   else if (b.kind === 'warehouse') add(b.store, g, n);
   else if (isPort(b.kind)) { const ship = isMarket(b) ? marketSell(b, g, n, tr) : n; if (ship > 0) add(b.sendQ, g, ship); }
@@ -757,7 +758,7 @@ function deliver(b, g, n, tr) {
     const pay = Math.round((PRICE[g] || 0) * sold * priceMult() * (lmDone(b) ? LM_PRICE : 1) * eventPrice(tid, g) * satFactor(b, g));
     if (sold > 0) addSat(b, g, sold);
     if (pay > 0) earn(pay);
-    b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b); b.served = 1; if (wanted) b.got[g] = 1;
+    b.pts += (PTS[g] || 0) * n * (lmDone(b) ? LM_GROWTH : 1) * townGrowth(b) * sickMult(b); b.served = 1; if (wanted) b.got[g] = 1;
     add(S.stats.del, g, n); add(S.stats.town, tid, n); add(S.stats.tg, tid + ':' + g, n); S.today.del += n; add(S.today.g, g, n); add(S.today.tw, tid, n);
     for (const c of S.contracts) if (c.town === tid && c.g === g && c.got < c.n) c.got = Math.min(c.n, c.got + n);
     if (pay > 0) { HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
@@ -965,7 +966,7 @@ function linkCap(L) {
 }
 function linkSpeed(L) {
   const t = L.type;
-  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5);
+  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5) * tarMult(L);
 }
 function updateLink(L, dt) {
   const v = L.veh, A = BY.get(L.a), B = BY.get(L.b);
@@ -977,7 +978,7 @@ function updateLink(L, dt) {
     if (linkHalted(L)) { v.timer = 1; return; }
     let room = Math.floor(linkCap(L) * linkLoadMult(L, here)) - sum(v.cargo);
     for (const g in here.sendQ) { const n = Math.min(room, Math.floor(here.sendQ[g])); if (n > 0) { add(v.cargo, g, n); add(here.sendQ, g, -n); room -= n; } }
-    if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
+    if (sum(v.cargo) > 0 || sum(there.sendQ) >= 1) { v.state = 'go'; v.v = 0; chainsDepart(L, here); HOOK.sound(L.type === 'air' || L.type === 'airship' ? 'plane' : L.type === 'sea' || L.type === 'river' ? 'ship' : 'train'); }
     else v.timer = 1;
     return;
   }
@@ -1063,7 +1064,9 @@ function updateBuilding(b, dt) {
     b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b);
     if (b.prog >= 1) {
       if (b.out >= prodCap(b)) { b.prog = 1; b.state = 'full'; return; }
-      b.prog = 0; b.busy = false; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b);
+      b.prog = 0; b.busy = false; b.made++;
+      if (!chainsCraft(b)) { b.out++; add(S.stats.made, K.out, 1); } // a weaver with dye makes fine cloth (chains.js)
+      chainsMade(b);
     }
   } else if (b.kind === 'town') {
     if (!townOpen(b)) return;
