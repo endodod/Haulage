@@ -327,7 +327,7 @@ function drawBuilding(g, b, t, ghost) {
       }
       // parked trucks peek
       const home = ghost ? 0 : S.trucks.filter(tr => tr.depot === b.id && tr.state === 'home').length;
-      for (let k = 0; k < Math.min(home, 4); k++) drawTruckShape(g, x0 + 14 + k * 11, y0 + 52, -Math.PI / 2, roof, null, .9, .8);
+      for (let k = 0; k < Math.min(home, 4); k++) drawTruckShape(g, x0 + 14 + k * 11, y0 + 52, -Math.PI / 2, roof, null, .9, .8, { reefer: b.reefer });
       break;
     }
     case 'survey': drawSurvey(g, b, t, x0, y0); break;
@@ -418,26 +418,45 @@ function drawTree(g, tr, snow) {
 }
 
 // ---------------- vehicles ----------------
-function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha) {
+// opt.reefer: white insulated box with a blue stripe (45.C1); opt.long: extra box length for bigger trucks
+function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha, opt) {
   g.save(); g.translate(x, y); g.rotate(ang); g.scale(sc || 1, sc || 1);
   if (alpha != null) g.globalAlpha = alpha;
-  g.fillStyle = 'rgba(40,35,25,.22)'; rr(g, -7, -3.5, 17, 9, 3); g.fill();
-  g.fillStyle = '#f6f1e7'; rr(g, -8.5, -4.5, 11.5, 9, 2.5); g.fill();
-  if (cargo) {
-    g.fillStyle = GOODS[cargo.g].c;
-    const n = Math.min(4, Math.ceil(cargo.n / 2));
-    for (let k = 0; k < n; k++) { rr(g, -7.5 + (k % 2) * 5, -3.5 + ((k / 2) | 0) * 3.6, 4.4, 3.2, 1); g.fill(); }
-    if (cargo.g === 'wool') { g.strokeStyle = '#cbbfae'; g.lineWidth = .6; g.strokeRect(-7.5, -3.5, 9.4, 6.8); }
+  const ln = opt && opt.long || 0, bx = -8.5 - ln, bw = 11.5 + ln;
+  g.fillStyle = 'rgba(40,35,25,.22)'; rr(g, -7 - ln, -3.5, 17 + ln, 9, 3); g.fill();
+  if (opt && opt.reefer) {
+    g.fillStyle = '#fdfdfb'; rr(g, bx, -4.8, bw, 9.6, 2); g.fill();
+    g.strokeStyle = 'rgba(90,110,130,.45)'; g.lineWidth = .6; g.stroke();
+    g.fillStyle = '#4f8fd6'; g.fillRect(bx + .6, -.9, bw - 1.2, 1.8);
+    g.fillStyle = '#9fc9ee'; rr(g, bx + 1.2, -3.8, 2.4, 2, .6); g.fill();
+  } else {
+    g.fillStyle = '#f6f1e7'; rr(g, bx, -4.5, bw, 9, 2.5); g.fill();
+    if (cargo) {
+      g.fillStyle = GOODS[cargo.g].c;
+      const n = Math.min(4 + (ln > 0 ? 2 : 0), Math.ceil(cargo.n / 2)), cols = ln > 0 ? 3 : 2, cw = (bw - 2) / cols;
+      for (let k = 0; k < n; k++) { rr(g, bx + 1 + (k % cols) * cw, -3.5 + ((k / cols) | 0) * 3.6, cw - .6, 3.2, 1); g.fill(); }
+      if (cargo.g === 'wool') { g.strokeStyle = '#cbbfae'; g.lineWidth = .6; g.strokeRect(bx + 1, -3.5, bw - 2, 6.8); }
+    }
   }
   g.fillStyle = col; rr(g, 3, -4.5, 6, 9, 3); g.fill();
   g.fillStyle = '#cfe8f4'; rr(g, 6.6, -3.3, 1.8, 6.6, .9); g.fill();
   g.restore();
 }
+// how long the truck box is, by truck research tier (45.C1)
+const truckLong = () => S.research.trucks3 ? 5 : S.research.trucks2 ? 2.5 : 0;
+// wagon look by cargo (45.C4): open hoppers for bulk, round tanks for liquids, covered vans for the rest
+const BULK = new Set(['coal', 'ore', 'sand', 'clay', 'stone', 'salt', 'peat', 'logs', 'waste']);
+const wagonKind = gs => !gs.length ? 'van' : gs.every(g => isLiquid(g)) ? 'tank' : BULK.has(gs[0]) ? 'open' : 'van';
+function trainWagons(v) {
+  const list = []; for (const gname in v.cargo) for (let k = 0; k < v.cargo[gname]; k++) list.push(gname);
+  const W = [[], [], []]; list.forEach((gname, i) => { const w = (i / 4) | 0; if (w < 3) W[w].push(gname); });
+  return W;
+}
 function drawTrain(g, L, t) {
   const v = L.veh, p = L.poly;
   const movingFwd = vehFwd(v); // facing toward B?
   const sgn = movingFwd ? 1 : -1;
-  const cargoList = []; for (const gname in v.cargo) for (let k = 0; k < v.cargo[gname]; k++) cargoList.push(GOODS[gname].c);
+  const W = trainWagons(v);
   for (let k = 3; k >= 0; k--) {
     const [x, y, a] = polyAt(p, v.s - sgn * k * 17);
     if (inMtn(x, y)) continue;
@@ -447,11 +466,30 @@ function drawTrain(g, L, t) {
     if (k === 0) {
       g.fillStyle = '#d65b4c'; rr(g, -8, -5, 17, 10, 3.5); g.fill();
       g.fillStyle = '#3f4a56'; rr(g, -7, -3.5, 6, 7, 2); g.fill();
+      g.fillStyle = '#2f3438'; circ(g, 3.5, 0, 2.2, '#2f3438');
       g.fillStyle = '#f4c35a'; rr(g, 6, -2.5, 2.5, 5, 1); g.fill();
     } else {
-      g.fillStyle = '#5f7f9b'; rr(g, -7.5, -4.5, 15, 9, 2.5); g.fill();
-      g.fillStyle = '#efe8da'; rr(g, -6.3, -3.3, 12.6, 6.6, 1.5); g.fill();
-      for (let c = 0; c < 4; c++) { const ci = (k - 1) * 4 + c; if (ci < cargoList.length) { g.fillStyle = cargoList[ci]; rr(g, -6 + (c % 2) * 6.2, -3 + ((c / 2) | 0) * 3.2, 5.6, 2.8, .8); g.fill(); } }
+      const gs = W[k - 1], kind = wagonKind(gs);
+      if (kind === 'tank') {
+        const c = GOODS[gs[0]].c;
+        g.fillStyle = '#4a4f57'; rr(g, -7.5, -4, 15, 8, 2); g.fill();
+        g.fillStyle = c; rr(g, -7, -4.6, 14, 9.2, 4.6); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.35)'; rr(g, -5.5, -3.6, 11, 2, 1); g.fill();
+        g.fillStyle = 'rgba(0,0,0,.25)'; circ(g, 0, 0, 1.4, 'rgba(0,0,0,.25)');
+      } else if (kind === 'open') {
+        g.fillStyle = '#8a6d52'; rr(g, -7.5, -4.5, 15, 9, 1.5); g.fill();
+        g.fillStyle = '#a88a6c'; g.fillRect(-7.5, -.4, 15, .8);
+        g.fillStyle = '#5a4838'; rr(g, -6.3, -3.3, 12.6, 6.6, 1); g.fill();
+        if (gs.length) { // a heap of lumps, bigger with more load
+          const c = GOODS[gs[0]].c, hi = shade(c, .35), m = Math.min(gs.length, 4);
+          for (let j = 0; j < 3 + m * 2; j++) { const lx = -5 + ((j * 37) % 11), ly = -2.2 + ((j * 23) % 5) * .9; circ(g, lx, ly, 1.5, c); }
+          for (let j = 0; j < m + 1; j++) circ(g, -4 + j * 2.4, -1.2 + (j % 2) * 1.6, .7, hi);
+        }
+      } else {
+        g.fillStyle = '#5f7f9b'; rr(g, -7.5, -4.5, 15, 9, 2.5); g.fill();
+        g.fillStyle = '#efe8da'; rr(g, -6.3, -3.3, 12.6, 6.6, 1.5); g.fill();
+        for (let c = 0; c < gs.length; c++) { g.fillStyle = GOODS[gs[c]].c; rr(g, -6 + (c % 2) * 6.2, -3 + ((c / 2) | 0) * 3.2, 5.6, 2.8, .8); g.fill(); }
+      }
     }
     g.restore();
   }
@@ -481,8 +519,9 @@ function drawAirship(g, L, t) {
   const edge = stopDist(L);
   const alt = v.state === 'go' ? smooth(0, 90, edge) : 0, bob = Math.sin(t * 1.3 + L.id) * 1.5 * alt;
   const ang = Math.atan2(Math.sin(a), Math.cos(a)) * .15 * flip;
-  g.fillStyle = 'rgba(40,35,25,.16)'; g.beginPath(); g.ellipse(x + 14 * alt, y + 20 * alt, 18, 6, 0, 0, 7); g.fill();
-  g.save(); g.translate(x, y - 10 * alt + bob); g.rotate(ang); g.scale(flip * Math.sign(Math.cos(a)) || 1, 1);
+  g.fillStyle = `rgba(40,35,25,${.2 - .08 * alt})`; g.beginPath(); g.ellipse(x + 14 * alt, y + 20 * alt, 18 - 3 * alt, 6 - alt, 0, 0, 7); g.fill();
+  const asc = .9 + alt * .25; // bigger as it climbs, like planes (45.C5)
+  g.save(); g.translate(x, y - 10 * alt + bob); g.rotate(ang); g.scale((flip * Math.sign(Math.cos(a)) || 1) * asc, asc);
   g.fillStyle = '#5b4b3c'; rr(g, -6, 7, 12, 5, 2); g.fill();
   g.strokeStyle = 'rgba(60,50,45,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-4, 7); g.lineTo(-6, 3); g.moveTo(4, 7); g.lineTo(6, 3); g.stroke();
   g.fillStyle = '#b07fc0'; g.beginPath(); g.ellipse(0, -2, 18, 8, 0, 0, 7); g.fill();
@@ -760,6 +799,13 @@ function emitSmoke(dt) {
     else if (b.kind === 'kiln') { x = b.x * TS + 42; y = b.y * TS + 18; }
     else continue;
     if (Math.random() < .5) addFX({ type: 'smoke', x, y, vx: 3 + Math.random() * 3, vy: -9 - Math.random() * 4, r: 2.6 + Math.random(), life: 2 });
+  }
+  // steam puffs from moving trains (45.C4); a train out of coal puffs thin and grey-brown
+  for (const L of S.links) {
+    if (L.type !== 'rail' || L.veh.state !== 'go' || !linkVis(L) || Math.random() < .35) continue;
+    const [x, y, a] = polyAt(L.poly, L.veh.s); if (inMtn(x, y)) continue;
+    const f = vehFwd(L.veh) ? 1 : -1;
+    addFX({ type: 'smoke', x: x + Math.cos(a) * 3.5 * f, y: y + Math.sin(a) * 3.5 * f - 5, vx: -Math.cos(a) * 6 * f, vy: -10 - Math.random() * 4, r: L.veh.nofuel ? 1.8 : 3 + Math.random(), life: 1.6 });
   }
 }
 
@@ -1227,7 +1273,7 @@ function render(t, rdt) {
   for (const tr of S.trucks) {
     if (tr.state === 'home' || tr.x < tx0 * TS || tr.x > tx1 * TS || tr.y < ty0 * TS || tr.y > ty1 * TS) continue;
     const dep = BY.get(tr.depot);
-    drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha);
+    drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha, { reefer: dep && dep.reefer, long: truckLong() });
     if (tr.broke > S.t && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
   }
   for (const L of S.links) if (L.type === 'rail' && linkVis(L)) drawTrain(ctx, L, t);
