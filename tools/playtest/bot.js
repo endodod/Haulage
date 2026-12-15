@@ -5,6 +5,7 @@ window.BOT = (() => {
   const { G, near, gat, road, run, T, st, surveyed } = H;
   const B = { grant: 0, built: {}, log: [], minRep: 100, overs: 0 };
   const S = () => G.S;
+  B.inc = 0; const origEarn = window.earn; window.earn = (n, lump) => { B.inc += n; return origEarn(n, lump); };
   // where reputation goes: sum of losses by reason
   B.rep = {};
   const origRep = window.repChange;
@@ -18,7 +19,7 @@ window.BOT = (() => {
     return origRep(n, why);
   };
   // top up money when a build can't be paid; the table reports it
-  const fund = (c, why) => { const s = S(); if (s.money >= c + 200) return; const g = Math.ceil(c + 1500 - s.money); s.money += g; B.grant += g; if (why) B.log.push(`grant ${g} for ${why}`); };
+  const fund = (c, why) => { const s = S(); if (s.money >= c + 200 || B.own) return; const g = Math.ceil(c + 1500 - s.money); s.money += g; B.grant += g; if (why) B.log.push(`grant ${g} for ${why}`); };
   const towns = () => S().bld.filter(b => b.kind === 'town' && townOpen(b) && !b.site);
   const speedOf = b => (LV.speed[(b.lvl || 1) - 1] || 1) * (b.staff == null ? 1 : .5 + .5 * b.staff);
   const prodRate = b => { const K = KINDS[b.kind]; if (!K || !K.out || !K.time) return 0; return speedOf(b) / K.time * (isGather(b.kind) ? .75 : 1) * (depleted(b) ? 0 : 1); };
@@ -70,10 +71,6 @@ window.BOT = (() => {
   }
   // build one producer of g for town t's network (and the first link of its inputs)
   function build(g, t, depth) {
-    // an upgrade adds output without adding to the network size (finance surcharge)
-    G.ensureNets();
-    const up = S().bld.filter(b => b.net === t.net && b.kind !== 'town' && KINDS[b.kind] && KINDS[b.kind].out === g && b.lvl < 3 && !(depleted(b))).sort((a, b) => a.lvl - b.lvl)[0];
-    if (up) { fund(upCost(up.kind, up.lvl), 'upgrade ' + up.kind); if (G.upgradeBuilding(up)) { B.built['up:' + up.kind] = (B.built['up:' + up.kind] || 0) + 1; if (depth < 3 && KINDS[up.kind].inp) { const bal = balance(up.net); for (const i in KINDS[up.kind].inp) if ((bal.sup[i] || 0) < (bal.dem[i] || 0) * .9) build(i, t, depth + 1); } return up; } }
     for (const k of kindsFor(g)) {
       const b = isGather(k) ? placeGather(k, t) : placeNear(k, t);
       if (!b) continue;
@@ -91,16 +88,28 @@ window.BOT = (() => {
   function depots() {
     G.ensureNets();
     const s = S();
+    // one check per road network: a depot when there is none, or when its trucks are nearly all busy
+    // (a truck-starved network makes half of what its buildings could, see the diag column)
+    const seen = new Set();
     for (const t of towns()) {
-      if (t.net < 0) continue;
+      if (t.net < 0 || seen.has(t.net)) continue; seen.add(t.net);
       const ds = s.bld.filter(b => b.kind === 'depot' && b.net === t.net), n = s.bld.filter(b => b.net === t.net && b.kind !== 'town').length;
       const tr = s.trucks.filter(x => { const d = BY.get(x.depot); return d && d.net === t.net; }), idle = tr.filter(x => x.state === 'home').length;
-      if (!ds.length || (ds.every(d => d.lvl >= 3) && idle < Math.max(1, tr.length * .08) && n > 6 * ds.length)) { const d = placeNear('depot', t); if (d) B.built.depot = (B.built.depot || 0) + 1; }
+      // full gatherers waiting for pick-up also mean too few trucks
+      const full = s.bld.filter(b => b.net === t.net && isGather(b.kind) && b.out >= prodCap(b)).length;
+      const starved = idle < Math.max(1, tr.length * .06) && (full >= 3 || ds.every(d => d.lvl >= 2));
+      const want = !ds.length ? 1 : starved ? (full >= 6 ? 2 : 1) : n > 6 * ds.length ? 1 : 0;
+      const twn = towns().filter(x => x.net === t.net);
+      for (let i = 0; i < want && ds.length + i < 40; i++) { const d = placeNear('depot', twn[(Math.random() * twn.length) | 0]); if (d) B.built.depot = (B.built.depot || 0) + 1; }
     }
   }
   // each day: fill the worst gap on every network, a few builds a day
   function day() {
-    const s = S(); G.ensureNets(); depots(); G.ensureNets();
+    const s = S(); B.own = 1; // day-to-day builds use the bot's own money, like a player (point 12)
+    try { dayInner(s); } finally { B.own = 0; }
+  }
+  function dayInner(s) {
+    G.ensureNets(); depots(); G.ensureNets();
     let builds = 0;
     const seen = new Set();
     for (const t of towns()) {
@@ -133,12 +142,12 @@ window.BOT = (() => {
   function upgrades() {
     const s = S();
     for (const b of s.bld) if (b.kind === 'depot' && b.lvl < 3 && s.money > 2500) G.upgradeBuilding(b);
-
+    for (const b of s.bld) if (b.kind !== 'town' && KINDS[b.kind] && b.lvl < 3 && (isGather(b.kind) || isMake(b.kind) || b.kind === 'depot') && s.money > 8000) G.upgradeBuilding(b);
   }
   // run a chapter: up to `max` days, building as it goes. Returns a row for the table.
   function chapter(ch, max) {
     const s = S(), t0 = s.t, g0 = B.grant, del0 = Object.values(s.stats.del).reduce((a, b) => a + b, 0), sp0 = s.stats.spoiled, m0 = s.money;
-    B.minRep = s.rep; B.overs = 0; B.rep = {}; B.idle = 0; B.trk = 0; const made0 = Object.assign({}, s.stats.made);
+    B.minRep = s.rep; B.overs = 0; const inc0 = B.inc; B.rep = {}; B.idle = 0; B.trk = 0; const made0 = Object.assign({}, s.stats.made);
     let natural = 0;
     for (let d = 0; d < max; d++) {
       if (s.chapter !== ch || s.won) { natural = 1; break; }
@@ -149,7 +158,7 @@ window.BOT = (() => {
     const C = CHAPTERS[ch - 1];
     const row = { ch, days: Math.round((s.t - t0) / DAY), limit: C.days, natural, goals: (s.chapter !== ch || s.won) ? C.goals.length + '/' + C.goals.length : s.cdone.filter(Boolean).length + '/' + C.goals.length,
       grant: B.grant - g0, money: Math.round(s.money), rep: Math.round(s.rep), minRep: Math.round(B.minRep), overs: B.overs,
-      del: Object.values(s.stats.del).reduce((a, b) => a + b, 0) - del0, spoil: s.stats.spoiled - sp0, towns: s.bld.filter(b => b.kind === 'town').map(b => b.lvl).join(''), idle: Math.round(100 * B.idle / Math.max(1, B.trk)) + '% of ' + s.trucks.length, diag: diag(made0, (s.t - t0) / DAY), repLoss: Object.entries(B.rep).sort((a, b) => a[1] - b[1]).slice(0, 6).map(e => e[0] + ' ' + e[1]).join(' | ') };
+      del: Object.values(s.stats.del).reduce((a, b) => a + b, 0) - del0, spoil: s.stats.spoiled - sp0, towns: s.bld.filter(b => b.kind === 'town').map(b => b.lvl).join(''), idle: Math.round(100 * B.idle / Math.max(1, B.trk)) + '% of ' + s.trucks.length, diag: diag(made0, (s.t - t0) / DAY), incDay: Math.round((B.inc - inc0) / Math.max(1, (s.t - t0) / DAY)), assets: netAssets(), umult: +netUpkeepMult().toFixed(2), upkeep: s.upkeepLast, debt: Math.round(s.debt || 0), repLoss: Object.entries(B.rep).sort((a, b) => a[1] - b[1]).slice(0, 6).map(e => e[0] + ' ' + e[1]).join(' | ') };
     if (s.chapter === ch && !s.won) { row.missing = C.goals.filter((_, i) => !s.cdone[i]).map(G => G.t).join('; '); if (ch < CHAPTERS.length) G.completeChapter(); }
     return row;
   }

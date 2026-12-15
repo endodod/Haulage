@@ -1731,7 +1731,7 @@ CHAPTERS.forEach((C, ci) => C.goals.forEach(G => { G.r = 150 + 100 * (ci + 1); }
 // difficulty (point 11): every chapter carries a diff table, filled from its number unless the chapter sets its own values
 function defaultDiff(ch, days) {
   const k = ch - 1;
-  return { cons: 1 + .06 * k, upkeep: 1 + .05 * k, events: 1 + .06 * k, penCap: 3 + Math.floor(k / 4), coal: 1 + .04 * k,
+  return { cons: 1 + .06 * k, upkeep: 1 + .03 * k, events: 1 + .06 * k, penCap: 3 + Math.floor(k / 4), coal: 1 + .04 * k,
     early: Math.max(3, Math.round((days || 30) / 6)), goals: 1 + .03 * k };
 }
 const scaleGoalN = (n, f) => n >= 10 && f > 1 ? Math.round(n * f / 5) * 5 : n;
