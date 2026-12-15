@@ -116,6 +116,13 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .tl .sw{width:16px;height:9px;border-radius:3px}
 
 /* minimap */
+#tipcard{position:fixed;left:14px;bottom:166px;width:330px;max-width:calc(100vw - 28px);padding:12px 14px;z-index:6;animation:slide .18s ease-out}
+#tipcard .tk{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--accent-d)}
+#tipcard .tk .x{white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:0;text-transform:none;background:none;border:0;color:var(--muted);cursor:pointer;padding:2px 4px}
+#tipcard .tt{font-size:15px;font-weight:900;margin:3px 0 4px}
+#tipcard .tx{font-size:13px;line-height:1.4;font-weight:600}
+#tipcard .tb{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+#tipcard .tb .btn{width:auto;height:32px;padding:0 14px;font-size:13px}
 #mini{position:fixed;left:14px;bottom:16px;padding:6px;line-height:0}
 #mini canvas{border-radius:12px;cursor:pointer}
 
@@ -398,6 +405,7 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
 <script src="signals.js"></script>
 <script src="extras.js"></script>
 <script src="polish.js"></script>
+<script src="tips.js"></script>
 <script src="audio.js"></script>
 <script src="main.js"></script>
 </body>

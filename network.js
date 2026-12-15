@@ -228,5 +228,5 @@ function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(
 function fuelTick() {
   if (!fuelOn() || S.fuelNote) return;
   S.fuelNote = 1;
-  if (S.links.some(L => L.type === 'rail')) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations. Without coal, trains crawl along at less than half speed.', 'big');
+  if (S.links.some(L => L.type === 'rail') && !tipsOn()) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations. Without coal, trains crawl along at less than half speed.', 'big');
 }

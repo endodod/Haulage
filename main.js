@@ -7,6 +7,7 @@ function boot() {
   const loaded = loadGame();
   if (!loaded) newGame();
   initUI();
+  initTips();
   focusChapter();
   if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound()); }
   else if (S.over) HOOK.gameOver('reputation hit zero');
@@ -19,7 +20,7 @@ function boot() {
     const sdt = rdt * SPEED;
     let rem = sdt;
     while (rem > 1e-6) { const st = Math.min(rem, 1 / 30); tick(st); rem -= st; }
-    updateFX(rdt); emitSmoke(sdt);
+    updateFX(rdt); emitSmoke(sdt); tipsTick(rdt);
     render(now / 1000, rdt);
     uiT -= rdt; if (uiT <= 0) { uiT = .2; renderTop(); renderGoal(); renderContracts(); renderInspector(); renderResearch(); renderProblems(); refreshDock(); renderFleet(); }
     ledT -= rdt; if (ledT <= 0) { ledT = 1; renderLedger(); renderStats(); }
