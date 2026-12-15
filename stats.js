@@ -103,6 +103,29 @@ function kindRows(kinds, what) {
     return `<div class="kv"><span>${K.name}${rec}</span><b>${n ? n + ' built' : '<span class="muted">none</span>'}</b></div>`;
   }).join('');
 }
+// ---- flow table (point 100): every good in one table, per minute (1 game day = 1 minute at normal speed) ----
+// made, turned into other goods by workshops, delivered to towns, spoiled or lost, and what is left over (piling up)
+function flowRates(D) {
+  const frac = (S.t % DAY) / DAY, mins = D.length + frac, T0 = S.today || {}, keys = ['mk', 'us', 'g', 'sp', 'lo'];
+  const o = {};
+  const put = (src, w) => { for (const k of keys) for (const g in (src && src[k]) || {}) { if (!GOODS[g]) continue; (o[g] = o[g] || { mk: 0, us: 0, g: 0, sp: 0, lo: 0 })[k] += src[k][g] * w; } };
+  for (const d of D) put(d, 1);
+  put(T0, 1);
+  return { mins, rows: Object.entries(o).map(([g, v]) => ({ g, mk: v.mk / mins, us: v.us / mins, dl: v.g / mins, ls: (v.sp + v.lo) / mins })) };
+}
+const rate = v => !v ? '<span class="muted">0</span>' : v < 0.05 ? '<0.1' : v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US');
+function flowTable(D, sel) {
+  const F = flowRates(D);
+  if (F.mins < .25 || !F.rows.length) return `<div class="lcard wide flow"><h4>Flow per minute</h4><p class="muted">Fills in once goods are made.</p></div>`;
+  const rows = F.rows.filter(r => r.mk + r.us + r.dl + r.ls > 0).sort((a, b) => b.mk - a.mk || b.dl - a.dl);
+  let h = `<div class="lcard wide flow"><h4><span>Flow per minute</span> <span class="key">${F.mins >= 1.5 ? 'average over ' + Math.round(F.mins) + ' minutes' : 'so far today'} · 1 game day = 1 minute at normal speed</span></h4>`;
+  h += `<table class="lt flowt"><tr><th>Good</th><th class="n">Made</th><th class="n">Into other goods</th><th class="n">To towns</th><th class="n">Spoiled or lost</th><th class="n" title="Made minus everything above: positive piles up in storage, negative comes out of stock">Left over</th></tr>`;
+  for (const r of rows) {
+    const left = r.mk - r.us - r.dl - r.ls, lc = Math.abs(left) < .05 ? '' : left > 0 ? ' fup' : ' fdn';
+    h += `<tr data-sgood="${r.g}" class="${r.g === sel ? 'on' : ''}"><td>${gdot(r.g)}${goodName(r.g)}</td><td class="n">${rate(r.mk)}</td><td class="n">${rate(r.us)}</td><td class="n">${rate(r.dl)}</td><td class="n">${rate(r.ls)}</td><td class="n${lc}">${Math.abs(left) < .05 ? '<span class="muted">0</span>' : (left > 0 ? '+' : '−') + rate(Math.abs(left))}</td></tr>`;
+  }
+  return h + `</table><p class="muted" style="margin:4px 0 0">Click a row for its charts below. Left over: plus piles up in storage or on trucks, minus comes out of stock.</p></div>`;
+}
 function resStats(D) {
   const gs = resGoods(D);
   if (!gs.length) return `<div class="lg"><div class="lcard wide"><p class="muted">No goods made yet. Build a farm, mine or other producer and its numbers show up here at the end of each day.</p></div></div>`;
@@ -111,7 +134,7 @@ function resStats(D) {
   const mk = per('mk'), us = per('us'), dl = per('g'), sp = per('sp'), lo = per('lo'), rv = per('rv');
   const loss = sp.map((v, i) => v + lo[i]), stD = D.filter(d => d.st), stock = stockNow()[g] || 0;
   const old = D.filter(d => !d.mk).length;
-  let h = `<div class="sgoods">${gs.map(x => `<button data-sgood="${x}" class="${x === g ? 'on' : ''}">${gdot(x)}${goodName(x)}</button>`).join('')}</div>`;
+  let h = `<div class="lg">${flowTable(D, g)}</div><div class="sgoods">${gs.map(x => `<button data-sgood="${x}" class="${x === g ? 'on' : ''}">${gdot(x)}${goodName(x)}</button>`).join('')}</div>`;
   h += `<div class="lg">`;
   h += `<div class="lcard wide"><h4><span>${gdot(g)}${goodName(g)} per day</span> <span class="key"><i style="background:#5b8fd1"></i>made <i style="background:#e9a23b"></i>used by workshops <i style="background:#58a87a"></i>delivered to towns <i style="background:#e0765a"></i>spoiled or lost</span></h4>${svgChart(D, [{ v: mk, c: '#5b8fd1', name: 'made' }, { v: us, c: '#e9a23b', name: 'used' }, { v: dl, c: '#58a87a', name: 'delivered' }, { v: loss, c: '#e0765a', name: 'spoiled or lost' }], null, { h: 100, label: goodName(g) + ' per day' })}${old ? `<p class="muted" style="margin:4px 0 0">${old} older day${old === 1 ? '' : 's'} from before this tab only have deliveries and spoilage.</p>` : ''}</div>`;
   const avg = tot('g') ? tot('rv') / tot('g') : 0;

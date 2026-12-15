@@ -51,6 +51,15 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(rs.chips.includes('wheat') && rs.chips.includes('bread'), `resource chips list wheat and bread (${rs.chips.join(',')})`);
   ok(rs.wheatMade > 0 && rs.wheatUsed > 0 && rs.st && rs.rv, `daily entries record made ${rs.wheatMade} / used ${rs.wheatUsed} / stock / income per good`);
   ok(rs.svg >= 3 && /Made by/.test(rs.txt) && /Used by/.test(rs.txt) && /Farm/.test(rs.txt + '') , 'resource tab shows charts and made-by / used-by');
+  // flow table (point 100)
+  const ft = await ev(() => { const t = document.querySelector('#modal table.flowt'); if (!t) return null;
+    const row = g => { const r = t.querySelector(`tr[data-sgood="${g}"]`); return r ? [...r.cells].map(c => c.textContent) : null; };
+    return { head: [...t.rows[0].cells].map(c => c.textContent), wheat: row('wheat'), bread: row('bread') }; });
+  ok(ft && ft.head.join('|') === 'Good|Made|Into other goods|To towns|Spoiled or lost|Left over', `flow table has its columns (${ft && ft.head.join('|')})`);
+  ok(ft && ft.wheat && +ft.wheat[1] > 0 && +ft.wheat[2] > 0, `wheat row shows made and into other goods per minute (${ft && ft.wheat})`);
+  ok(ft && ft.bread && +ft.bread[1] > 0, `bread row shows made per minute (${ft && ft.bread})`);
+  await pg.click('table.flowt tr[data-sgood="bread"]'); await pg.waitForTimeout(200);
+  ok(await ev(() => document.querySelector('[data-sgood="bread"].on') !== null && /Bakery/.test(document.getElementById('modal').textContent)), 'clicking a flow row picks that good');
   await pg.click('[data-sgood="bread"]'); await pg.waitForTimeout(200);
   const rb = await ev(() => document.getElementById('modal').textContent);
   ok(/Bakery/.test(rb) && /Delivered to towns/.test(rb), 'picking bread shows the bakery as maker');
