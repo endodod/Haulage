@@ -68,6 +68,16 @@ const fs = require('fs');
   });
   check('a farm and the bakery right next to it both get the adjacency bonus', adj.placed && adj.f && adj.b, adj);
   check('Machinery says 20% (point 104)', /20%/.test(adj.txt), adj.txt);
+  // point 105: every fish shoal on the campaign map has a shore spot a fishery can use (3 shoal tiles)
+  const sh = await pg.evaluate(() => {
+    const G = H.G; G.newGame('campaign'); H.openAll(); G.S.money = 1e9; H.surveyed(); for (const r of RESEARCH) G.S.research[r.id] = 1;
+    const none = [];
+    for (const [cx, cy, rr, t] of MAP.deposits) { if (t !== 5) continue; let n = 0;
+      for (let y = Math.floor(cy - rr - 6); y <= cy + rr + 6; y++) for (let x = Math.floor(cx - rr - 6); x <= cx + rr + 6; x++) if (inb(x, y)) for (let d = 0; d < 4; d++) if (G.canPlace('fishery', x, y, d).ok) { n++; break; }
+      if (!n) none.push([cx, cy]); }
+    return none;
+  });
+  check('every fish shoal has a spot where a fishery touches 3 shoal tiles', !sh.length, sh);
   check('no page errors', !errs.length, errs);
   await br.close();
   process.exit(fails ? 1 : 0);

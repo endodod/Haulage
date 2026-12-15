@@ -109,7 +109,8 @@ function genWorld() {
       dep[i] = t;
     }
   };
-  for (const [x, y, r, t, wet] of MAP.deposits) blob(x, y, r, t, wet);
+  // point 105: shoals are 1.6 tiles wider, so every one has shore spots that touch the 3 shoal tiles a fishery needs
+  for (const [x, y, r, t, wet] of MAP.deposits) blob(x, y, t === 5 ? r + 1.6 : r, t, wet);
   W.ter = ter; W.dep = dep; W.town = town; W.reg = reg; W.nob = nob; W.river = river; W.gorge = gorge;
   // trees (visual)
   const trees = [];
