@@ -1510,6 +1510,8 @@ const EVENT_INFO = {
   cavein: { name: 'Cave-in', icon: '⛏' },
 };
 const eventOn = type => S.events.some(e => e.type === type);
+// point 85: how much of a wanted good a town eats per game day right now (same factors as the town update)
+const townEatDay = (b, g) => { const T = TOWNS[b.town]; return townCons(b) * DAY * (T.cold && g === 'coal' && isWinter() ? 2.5 * curDiff().coal : 1) * (festival(T.id, g) ? 3 : 1); };
 const festival = (tid, g) => S.events.some(e => e.type === 'festival' && e.town === tid && e.g === g);
 const eventPrice = (tid, g) => festival(tid, g) ? 1.5 : 1;
 const caveIn = b => S.events.some(e => e.type === 'cavein' && e.x === b.x && e.y === b.y);

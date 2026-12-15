@@ -304,7 +304,7 @@ function renderInspector(force) {
     if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}${b.lvl >= T.wants.length ? ' · endless' : ''}</h4><div class="row">${bar(b.pts / lvlPts(b.lvl), 'g')}<span class="v">${Math.floor(b.pts)} / ${lvlPts(b.lvl)}</span></div></div>`;
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
     { const ng = typeof neglectNote === 'function' ? neglectNote(b) : ''; if (ng) h += `<div class="sec"><p class="muted" style="color:var(--bad);font-weight:800">🏚 ${ng}</p></div>`; }
-    h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row" ${typeof fashionOf === 'function' && fashionOf(b) === g ? 'title="In fashion this season: pays more and grows the town faster"' : ''}>${gdot(g)}<span style="width:74px">${GOODS[g].name}${typeof fashionOf === 'function' && fashionOf(b) === g ? ' 👒' : ''}${typeof isSpec === 'function' && isSpec(b, g) ? ' <span title="' + specLabel(g) + ': pays more here">⭐</span>' : ''}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}${priceCell(b, g)}</div>`).join('') + `</div>`;
+    h += `<div class="sec"><h4>Wants · shelf ${townCap(b)} each</h4>` + townWants(b).map(g => `<div class="row" ${typeof fashionOf === 'function' && fashionOf(b) === g ? 'title="In fashion this season: pays more and grows the town faster"' : ''}>${gdot(g)}<span style="width:74px">${GOODS[g].name}${typeof fashionOf === 'function' && fashionOf(b) === g ? ' 👒' : ''}${typeof isSpec === 'function' && isSpec(b, g) ? ' <span title="' + specLabel(g) + ': pays more here">⭐</span>' : ''}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}<span class="v shelf" title="On the shelf / shelf size. Eats about ${fmtEat(townEatDay(b, g))} a day.">${Math.floor(b.stock[g] || 0)}/${townCap(b)}</span><span class="v eat" title="Eaten per day">−${fmtEat(townEatDay(b, g))}/d</span>${priceCell(b, g)}</div>`).join('') + `<p class="muted">Trucks only bring more when there is room on the shelf. Higher levels hold and eat more.</p></div>`;
     h += econTownHTML(b); if (typeof lateTownHTML === 'function') h += lateTownHTML(b);
     if (b.lvl < maxL) { const nw = townWantsAt(T, b.lvl + 1).filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
     if (T.cold && townOpen(b)) { const r = frostReserve(b); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
@@ -410,6 +410,7 @@ function initInspector() {
   });
 }
 
+const fmtEat = x => x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10);
 // ---------- chapter card ----------
 let goalCollapsed = false;
 function renderGoal() {
