@@ -656,19 +656,6 @@ function closeModal() {
 }
 function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
-// point 13: a short guide to every system, folded away on the welcome / help screen (H)
-const GUIDE = [
-  ['Transport', 'Trucks serve everything on their depot’s roads. Lines (rail, barge, ferry, airship, plane) join regions; add more stops from a station’s panel. Ferry, plane and airship lines with 3+ stops can loop.'],
-  ['Belts and pipes', 'Conveyor belts (ch. 6) feed a neighbour up to 6 tiles away with no vehicles. Pipelines (ch. 10) carry milk, wine, water and cider between pumps; with Multi-stop Lines one pipeline can join more than two pumps.'],
-  ['Roads', 'More than 3 trucks on a tile slow each other down. Junctions (a road tile with 3 or 4 road neighbours) slow trucks to 70%, and less when several cross at once; the traffic view (<kbd>M</kbd>) marks them and the problems list names busy ones. <kbd>Shift</kbd>-drag in road mode builds highways (ch. 6), where oncoming trucks no longer count; <kbd>Ctrl</kbd>-drag builds four-lane roads that take twice the traffic, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>-drag marks a fast lane for express and perishable loads (+30%). <kbd>Alt</kbd>-drag (or One-way in the road bar) makes a road one-way in the drag direction (again to make it two-way): no oncoming traffic, so it counts half the trucks for congestion, but every network needs a way back. Long bridges and tunnels charge a toll. From chapter 3, through-traffic crawls along town streets at 80% (build bypasses), and towns of level 3+ crowd nearby roads at rush hour, mornings and evenings. Click a junction for roundabouts, traffic lights and priority signs (Traffic Control, ch. 3).'],
-  ['Vehicles', 'From chapter 5 trains burn coal; without it they crawl. Vehicles over 30 days old break down now and then: renew them from the depot or station.'],
-  ['Depots', 'Switch goods off, mark one as express, refit to cold trucks (ch. 7), or choose the buildings its trucks serve. Warehouses can become transfer hubs. <kbd>F</kbd> shows the whole fleet.'],
-  ['Production', 'Deposits run dry; forests and shoals regrow when rested. Build a Survey Office to reveal new land. At level 3 a building picks a specialisation; neighbours of their supplier get a short-haul bonus.'],
-  ['Towns', 'Flooding a town with one good lowers its price. Variety makes towns happy; smoke from industry slows them (tree belts help). Workshops need workers from nearby towns. Lanterns keep night traffic moving.'],
-  ['Money', 'Upkeep grows faster once you own more than 60 assets. Loans get dearer the more you borrow. Every season the ledger (<kbd>L</kbd>) shows profit per chain.'],
-  ['World', 'Each region has its own hazard (floods, rockfalls, wildfire, avalanches, blizzards, tides). A rival may build depots near your towns: out-deliver them for a week to push them out.'],
-];
-const guideHTML = () => `<details class="guide"><summary>Systems guide</summary>${GUIDE.map(([h, t]) => `<div class="step"><div><b>${h}.</b> ${t}</div></div>`).join('')}</details>`;
 function openWelcome(oldSave) {
   const C = CHAPTERS[0];
   showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
@@ -678,9 +665,9 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts, debt and missed chapter deadlines cost reputation. At zero you lose the company.</div></div>
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
-  ${guideHTML()}
+  <button class="btn ghost wikibtn" data-wiki="start">📖 Open the wiki: every mechanic, good and building <kbd>H</kbd></button>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>E</kbd> event log</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> help</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>E</kbd> event log</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> wiki</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -711,7 +698,7 @@ function openFreeMenu() {
 }
 function initModal() {
   $('modal').addEventListener('click', e => {
-    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
+    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats', 'wiki'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     { const c = e.target.closest('[data-cond]'); if (c && typeof condPick === 'function' && condPick(c.dataset.cond)) { document.querySelectorAll('#modal [data-cond]').forEach(x => x.classList.toggle('on', x === c)); HOOK.sound('click'); return; } }
@@ -952,6 +939,7 @@ function initInput() {
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
     if (k === 'escape') closeTopUI();
+    else if (k === 'h' && $('modal').dataset.kind === 'wiki' && !$('modal').classList.contains('hidden')) closeModal();
     else if (!$('modal').classList.contains('hidden')) return;
     else if (k === 'q') setMode(UIS.mode === 'road' ? 'select' : 'road');
     else if (k === 'x') setMode(UIS.mode === 'doze' ? 'select' : 'doze');
@@ -967,7 +955,7 @@ function initInput() {
     else if (k === 'm') toggleMapView();
     else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
-    else if (k === 'h') openWelcome();
+    else if (k === 'h') openWiki();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
     else if (k === '-') zoomAt(VW / 2, VH / 2, .8);
@@ -1116,7 +1104,7 @@ function initUI() {
   $('btnMenu').addEventListener('click', () => { $('mRetry').classList.toggle('hidden', isFree()); $('mToFree').classList.toggle('hidden', isFree() || !S.won); });
   $('menu').onclick = e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
-    if (id === 'mHelp') { $('menu').classList.add('hidden'); openWelcome(); }
+    if (id === 'mHelp') { $('menu').classList.add('hidden'); openWiki(); }
     else if (id === 'mSound') { if (typeof AUDIO !== 'undefined') AUDIO.toggle(); else { soundOn = !soundOn; $('mSound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); } }
     else if (id === 'mSave') { HOOK.toast(saveGame() ? 'Game saved' : 'Saving isn’t available here'); $('menu').classList.add('hidden'); }
     else if (id === 'mNew') {

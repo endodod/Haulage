@@ -8,6 +8,7 @@ function boot() {
   if (!loaded) newGame();
   initUI();
   initTips();
+  initWiki();
   focusChapter();
   if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound()); }
   else if (S.over) HOOK.gameOver('reputation hit zero');

@@ -132,7 +132,8 @@ function tipsShow() {
   const q = tipCur, chap = q.ch != null;
   const left = TIPQ.filter(x => x.ch === q.ch && chap).length;
   const kick = chap ? `${isFree() ? 'Getting started' : 'Chapter ' + q.ch + ' · new'} · ${q.i + 1} / ${q.n}` : 'Tip';
-  const h = `<div class="tk"><span>${kick}</span><button class="x" data-tip="off" title="Turn tips off">Tips off</button></div><div class="tt">${q.t}</div><div class="tx">${q.text}</div><div class="tb">${chap && left ? `<button class="btn ghost" data-tip="skip">Skip chapter tips</button><button class="btn" data-tip="next">Next</button>` : '<button class="btn" data-tip="next">Got it</button>'}</div>`;
+  const wk = typeof tipWiki === 'function' ? tipWiki(q.id) : null;
+  const h = `<div class="tk"><span>${kick}</span><button class="x" data-tip="off" title="Turn tips off">Tips off</button></div><div class="tt">${q.t}</div><div class="tx">${q.text}</div><div class="tb">${wk ? `<button class="btn ghost tmore" data-wiki="${wk}">Read more</button>` : ''}${chap && left ? `<button class="btn ghost" data-tip="skip">Skip chapter tips</button><button class="btn" data-tip="next">Next</button>` : '<button class="btn" data-tip="next">Got it</button>'}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
   // the contracts list sits in the same corner: stand beside it when it is open
   const con = $('contracts'), cr = con && !con.classList.contains('hidden') ? con.getBoundingClientRect() : null;
