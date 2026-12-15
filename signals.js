@@ -179,7 +179,7 @@ $('insp').addEventListener('click', e => {
 // ======================= 78. town streets =======================
 // From chapter 3 (and in free play), road tiles on or next to town land are town streets: trucks drive them
 // at STREET_MULT, and highways / four-lane roads can't be built there. Passing a town costs time: build bypasses.
-const STREET_MULT = .8, STREET_CH = 3;
+const STREET_MULT = .9, STREET_CH = 3;
 const streetsOn = () => isFree() || S.chapter >= STREET_CH;
 let streetMap = null; // town index + 1 of the town whose land a street tile is on or next to
 function streetOf(i) {
@@ -217,8 +217,8 @@ function drawStreets(g) {
 
 // ======================= 80. rush hour =======================
 // Mornings and evenings, towns of level 3+ fill the roads on and within RUSH_R tiles of their land with local
-// carts: those tiles count extra trucks for congestion (town level − 1, at most 5). From chapter 3, like streets.
-const RUSH_R = 3, RUSH_MAX = 5, RUSH = [[.06, .2], [.58, .72]];
+// carts: those tiles count extra trucks for congestion (town level − 1, at most RUSH_MAX = 2; was 5, softened in point 12). From chapter 3, like streets.
+const RUSH_R = 3, RUSH_MAX = 2, RUSH = [[.06, .2], [.58, .72]];
 const rushNow = () => streetsOn() && RUSH.some(([a, b]) => { const p = dayPhase(); return p >= a && p < b; });
 let rushCache = { k: '', a: null, t: -1 };
 function rushMap() {

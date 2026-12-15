@@ -171,7 +171,7 @@ const fs = require('fs');
     const m0 = netUpkeepMult();
     const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 4), farm = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3), lum = gat('lumber', 'millbrook');
     for (const b of [dep, farm, bak, lum]) road(b, mb);
-    const fake = new Set(); for (let k = 0; k < 90; k++) { const id = S.nextId++; fake.add(id); S.trucks.push({ id, depot: dep.id, state: 'home', x: 0, y: 0, ang: 0, cargo: null, born: S.t }); }
+    const fake = new Set(); for (let k = 0; k < 190; k++) { const id = S.nextId++; fake.add(id); S.trucks.push({ id, depot: dep.id, state: 'home', x: 0, y: 0, ang: 0, cargo: null, born: S.t }); }
     const mBig = netUpkeepMult(), assets = netAssets();
     S.trucks = S.trucks.filter(t => !fake.has(t.id));
     // a quarter of hauling bread and logs: the report lists bread (sold) and logs (made, unsold)

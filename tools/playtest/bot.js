@@ -22,7 +22,7 @@ window.BOT = (() => {
   const fund = (c, why) => { const s = S(); if (s.money >= c + 200 || B.own) return; const g = Math.ceil(c + 1500 - s.money); s.money += g; B.grant += g; if (why) B.log.push(`grant ${g} for ${why}`); };
   const towns = () => S().bld.filter(b => b.kind === 'town' && townOpen(b) && !b.site);
   const speedOf = b => (LV.speed[(b.lvl || 1) - 1] || 1) * (b.staff == null ? 1 : .5 + .5 * b.staff);
-  const prodRate = b => { const K = KINDS[b.kind]; if (!K || !K.out || !K.time) return 0; return speedOf(b) / K.time * (isGather(b.kind) ? .75 : 1) * (depleted(b) ? 0 : 1); };
+  const prodRate = b => { const K = KINDS[b.kind]; if (!K || !K.out || !K.time) return 0; return speedOf(b) / K.time * (isGather(b.kind) ? .75 : 1); };
   const kindsFor = g => Object.keys(KINDS).filter(k => KINDS[k].out === g && k !== 'recycler' && (!KINDS[k].req || S().research[KINDS[k].req]))
     .sort((a, b) => (a === 'charcoal') - (b === 'charcoal'));
   // per good: demand and supply (units per second) on one road network
@@ -118,6 +118,12 @@ window.BOT = (() => {
       const gaps = Object.keys(dem).map(g => [g, dem[g] - (sup[g] || 0)]).filter(x => x[1] > 0.02).sort((a, b) => b[1] - a[1]);
       for (const [g] of gaps.slice(0, 3)) { if (builds >= 6) break; if (build(g, t, 0)) builds++; }
     }
+    // a chapter goal to hold goods in warehouses: one warehouse per big network, stockpiling plentiful raw goods
+    const C = CHAPTERS[s.chapter - 1];
+    if (C && C.goals.some((g, i) => /in warehouses/.test(g.t) && !s.cdone[i])) {
+      if (s.bld.filter(b => b.kind === 'warehouse').length < 2) { const t = towns().sort((a, b) => b.lvl - a.lvl)[0], w = t && placeNear('warehouse', t); if (w) B.built.warehouse = (B.built.warehouse || 0) + 1; }
+      for (const w of s.bld) if (w.kind === 'warehouse') { for (const g of ['logs', 'clay', 'wheat', 'planks', 'bricks']) w.mode[g] = 2; if (w.lvl < 2 && s.money > 2000) G.upgradeBuilding(w); }
+    }
     // landmarks
     for (const t of towns()) if (landmarkState(t).st === 'ready' || (lmDone(t) && landmark2State(t).st === 'ready')) { if (s.money > 4000) G.startLandmark(t); }
     // research what we can afford with a cushion
@@ -147,18 +153,18 @@ window.BOT = (() => {
   // run a chapter: up to `max` days, building as it goes. Returns a row for the table.
   function chapter(ch, max) {
     const s = S(), t0 = s.t, g0 = B.grant, del0 = Object.values(s.stats.del).reduce((a, b) => a + b, 0), sp0 = s.stats.spoiled, m0 = s.money;
-    B.minRep = s.rep; B.overs = 0; const inc0 = B.inc; B.rep = {}; B.idle = 0; B.trk = 0; const made0 = Object.assign({}, s.stats.made);
+    B.minRep = s.rep; B.overs = 0; B.ms = 0; B.msN = 0; const inc0 = B.inc; B.rep = {}; B.idle = 0; B.trk = 0; const made0 = Object.assign({}, s.stats.made);
     let natural = 0;
     for (let d = 0; d < max; d++) {
       if (s.chapter !== ch || s.won) { natural = 1; break; }
       day(); if (d % 3 === 2) upgrades();
-      const r = run(60); if (r === 'over') { B.overs++; B.log.push('game over day ' + s.day + ': ' + (s.log[0] && s.log[0].why)); s.over = 0; s.rep = 30; }
+      const w0 = performance.now(); const r = run(60); B.ms = (B.ms || 0) + performance.now() - w0; B.msN = (B.msN || 0) + 1; if (r === 'over') { B.overs++; B.log.push('game over day ' + s.day + ': ' + (s.log[0] && s.log[0].why)); s.over = 0; s.rep = 30; }
       if (s.chapter !== ch || s.won) { natural = 1; break; }
     }
     const C = CHAPTERS[ch - 1];
     const row = { ch, days: Math.round((s.t - t0) / DAY), limit: C.days, natural, goals: (s.chapter !== ch || s.won) ? C.goals.length + '/' + C.goals.length : s.cdone.filter(Boolean).length + '/' + C.goals.length,
       grant: B.grant - g0, money: Math.round(s.money), rep: Math.round(s.rep), minRep: Math.round(B.minRep), overs: B.overs,
-      del: Object.values(s.stats.del).reduce((a, b) => a + b, 0) - del0, spoil: s.stats.spoiled - sp0, towns: s.bld.filter(b => b.kind === 'town').map(b => b.lvl).join(''), idle: Math.round(100 * B.idle / Math.max(1, B.trk)) + '% of ' + s.trucks.length, diag: diag(made0, (s.t - t0) / DAY), incDay: Math.round((B.inc - inc0) / Math.max(1, (s.t - t0) / DAY)), assets: netAssets(), umult: +netUpkeepMult().toFixed(2), upkeep: s.upkeepLast, debt: Math.round(s.debt || 0), repLoss: Object.entries(B.rep).sort((a, b) => a[1] - b[1]).slice(0, 6).map(e => e[0] + ' ' + e[1]).join(' | ') };
+      del: Object.values(s.stats.del).reduce((a, b) => a + b, 0) - del0, spoil: s.stats.spoiled - sp0, towns: s.bld.filter(b => b.kind === 'town').map(b => b.lvl).join(''), idle: Math.round(100 * B.idle / Math.max(1, B.trk)) + '% of ' + s.trucks.length, diag: diag(made0, (s.t - t0) / DAY), traffic: (() => { const h = s.hist.filter(x => x.ch === ch && x.tmv > 5); if (!h.length) return ''; const tot = h.reduce((a, x) => a + x.tmv, 0); const sp = Math.round(h.reduce((a, x) => a + (x.tsp || 0) * x.tmv, 0) / tot); const jam = Math.max(0, ...h.map(x => Math.max(0, ...Object.values(x.jb || {})))); const lost = Math.round(h.reduce((a, x) => a + (x.tlost || 0), 0) / h.length); return sp + '% speed, worst jam ' + Math.round(jam) + 's/day, lost ' + lost; })(), msPerDay: Math.round(B.ms / Math.max(1, B.msN)), incDay: Math.round((B.inc - inc0) / Math.max(1, (s.t - t0) / DAY)), assets: netAssets(), umult: +netUpkeepMult().toFixed(2), upkeep: s.upkeepLast, debt: Math.round(s.debt || 0), repLoss: Object.entries(B.rep).sort((a, b) => a[1] - b[1]).slice(0, 6).map(e => e[0] + ' ' + e[1]).join(' | ') };
     if (s.chapter === ch && !s.won) { row.missing = C.goals.filter((_, i) => !s.cdone[i]).map(G => G.t).join('; '); if (ch < CHAPTERS.length) G.completeChapter(); }
     return row;
   }

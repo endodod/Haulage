@@ -18,10 +18,10 @@ const tileOpen = i => regionOpen(W.reg[i]);
 const dayNum = () => Math.floor(S.t / DAY) + 1;
 const seasonIdx = () => S.winter ? 3 : Math.floor(S.t / DAY / SEASON_DAYS) % 4; // S.winter: the Endless Winter challenge
 const isWinter = () => seasonIdx() === 3;
-const priceMult = () => (.8 + S.rep / 250) * (typeof condOn === 'function' && condOn('lean') ? .85 : 1);
+const priceMult = () => (.9 + S.rep / 500) /* point 12, cozy: ×0.9–1.1 (was ×0.8–1.2), so a reputation dip doesn't also crash income */ * (typeof condOn === 'function' && condOn('lean') ? .85 : 1);
 const townOpen = b => regionOpen(TOWNS[b.town].reg);
 const prodCap = b => LV.cap[b.lvl - 1];
-const inCap = b => [6, 14, 30][b.lvl - 1] || 30; // point 97: level 2–3 workshops hold more input so trucks can keep them busy over longer routes
+const inCap = b => [12, 18, 30][b.lvl - 1] || 30; // two truckloads from level 1 (point 12: one load left workshops idle while the next truck drove), more at level 2–3 for long routes (point 97)
 const whCap = b => LV.wcap[b.lvl - 1];
 const truckCap = d => (S.research.trucks3 ? 8 : S.research.trucks2 ? 6 : 4) + (d && d.kind === 'depot' ? DEP_LV.capAdd[d.lvl - 1] || 0 : 0); // point 97: depot level 4–5 adds load
 const truckSpeed = () => TS * 1.8 * (S.research.paving ? 1.4 : 1) * (isWinter() && !S.research.plough ? .7 : 1);
@@ -39,7 +39,8 @@ const lmLeft = (b, g) => lmBuilding(b) ? Math.max(0, (lmDef(b).goods[g] || 0) - 
 function townNeedList(b) {
   if (b.site) return siteNeeds(b);
   const out = [], wants = townWants(b), tid = TOWNS[b.town].id;
-  for (const g of wants) out.push({ g, n: Math.max(0, townCap(b) - (b.stock[g] || 0)) + lmLeft(b, g), prio: 3 });
+  // a shelf more than half full waits behind workshop inputs (prio 2), so 2-input workshops near a town aren't starved (point 12)
+  for (const g of wants) out.push({ g, n: Math.max(0, townCap(b) - (b.stock[g] || 0)) + lmLeft(b, g), prio: (b.stock[g] || 0) + (b.resIn[g] || 0) >= townCap(b) * .5 && !lmLeft(b, g) ? 1.5 : 3 });
   // contract goods the town doesn't want on its shelves (steps of a chained request)
   for (const c of S.contracts) if (c.town === tid && c.got < c.n && !wants.includes(c.g) && !out.some(o => o.g === c.g)) out.push({ g: c.g, n: c.n - c.got, prio: 3 });
   const lan = lanternNeed(b); if (lan) out.push(lan);
@@ -1623,13 +1624,13 @@ function dayTick() {
   if (bad.length) repChange(-Math.min(curDiff().penCap, pen), `${bad.join(', ')} ran short`);
   else if (good) repChange(1, 'All towns well supplied');
   if (good >= 2) repChange(1, 'Happy towns');
-  if (S.money < 0) repChange(-4, 'You are in debt');
+  if (S.money < 0) repChange(-1, 'You are in debt'); // gentle (point 12, cozy): debt costs interest and worries creditors past $12k, not a fast slide
   if (!S.won && !isFree()) {
     const used = (S.t - S.chT0) / DAY;
     if (used >= S.deadline && S.chal) { S.over = 1; HOOK.sound('fail'); HOOK.gameOver('the challenge ran out of time'); }
     else if (used >= S.deadline) {
       S.deadline += 8; S.chs.missed++;
-      repChange(-20, `Chapter ${S.chapter} deadline missed — 8 more days granted`);
+      repChange(-10, `Chapter ${S.chapter} deadline missed — 8 more days granted`);
     }
   }
   if (seasonIdx() === 2 && (S.day - 1) % SEASON_DAYS === SEASON_DAYS - 1) winterWarning();
@@ -1850,7 +1851,7 @@ CHAPTERS.forEach((C, ci) => C.goals.forEach(G => { G.r = 150 + 100 * (ci + 1); }
 // difficulty (point 11): every chapter carries a diff table, filled from its number unless the chapter sets its own values
 function defaultDiff(ch, days) {
   const k = ch - 1;
-  return { cons: 1 + .06 * k, upkeep: 1 + .05 * k, events: 1 + .06 * k, penCap: 3 + Math.floor(k / 4), coal: 1 + .04 * k,
+  return { cons: 1 + .06 * k, upkeep: 1 + .03 * k, events: 1 + .06 * k, penCap: 3 + Math.floor(k / 4), coal: 1 + .04 * k,
     early: Math.max(3, Math.round((days || 30) / 6)), goals: 1 + .03 * k };
 }
 const scaleGoalN = (n, f) => n >= 10 && f > 1 ? Math.round(n * f / 5) * 5 : n;

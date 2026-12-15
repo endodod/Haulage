@@ -35,7 +35,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     return { isMid: isJunc(mid), isStraight: isJunc(straight), tee, m0, m1, m4, q, jb: G.S.today.jb[mid], cx, cy };
   });
   ok(j.isMid && !j.isStraight && !j.tee, 'a crossing tile is a junction, plain road and road ends are not', j);
-  ok(j.m0 === 1 && Math.abs(j.m1 - .7) < 1e-6 && j.m4 < j.m1 && j.m4 >= .35, 'trucks slow to 70% on a junction, more when several cross at once', [j.m0, j.m1, j.m4]);
+  ok(j.m0 === 1 && Math.abs(j.m1 - .85) < 1e-6 && j.m4 < j.m1 && j.m4 >= .5, 'trucks slow to 85% on a junction, more when several cross at once', [j.m0, j.m1, j.m4]);
   ok(j.q >= 4 && j.jb > 0, 'a queue of 4+ counts as a busy junction', [j.q, j.jb]);
   const pr = await ev(() => { H.G.S.today.jb = { [Object.keys(H.G.S.today.jb)[0]]: 90 }; H.G.S.bld.length; return H.G.collectProblems().filter(p => /Busy junction/.test(p.t)).length; });
   ok(pr === 1, 'busy junction shows in the problems list', pr);

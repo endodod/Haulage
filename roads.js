@@ -2,7 +2,7 @@
 // ======================= road traffic and network design (points 69, 72, 73) =======================
 // 69: a road tile with 3 or 4 road neighbours is a junction. Trucks slow down crossing it, more so
 // when other trucks are on it at the same time (they take turns), so a busy junction queues.
-const JUNC_SLOW = .7, JUNC_EACH = .75, JUNC_MIN = .35, JUNC_BUSY = 4, JUNC_PROB_S = 30;
+const JUNC_SLOW = .85, JUNC_EACH = .85, JUNC_MIN = .5, JUNC_BUSY = 4, JUNC_PROB_S = 30;
 let juncCache = { v: -1, a: null, list: [] };
 const roadT = i => S.road[i] && !entOf[i]; // building entrances don't make a junction
 function juncMap() {

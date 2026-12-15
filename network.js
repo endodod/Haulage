@@ -119,7 +119,7 @@ function beltLoad(data, idmap) {
 // Trucks slow down on a road tile shared with many other trucks; highway tiles (S.road = 2) never jam.
 // point 12: trucks on one tile almost never overlapped in real play (a busy 42-truck valley: 0% slowed),
 // so congestion now counts moving trucks on the 3 x 3 tiles around a truck: more than 3 slows them 10% each
-const CONGEST_FREE = 3, CONGEST_STEP = .1, CONGEST_MIN = .5, HW_TILE = 25;
+const CONGEST_FREE = 4, CONGEST_STEP = .06, CONGEST_MIN = .6, HW_TILE = 25;
 let congest = null, congestList = [];
 const truckTile = tr => { const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); return inb(x, y) ? idx(x, y) : -1; };
 function congestTick() {
