@@ -90,7 +90,7 @@ function newGame(mode, rival) {
   worldInit();
 }
 // one day of statistics; per-good and per-town counts feed the statistics screen
-function freshToday() { return { inc: 0, del: 0, spoil: 0, toll: 0, g: {}, tw: {}, sp: {}, mk: {}, us: {}, rv: {}, lo: {} }; }
+function freshToday() { return { inc: 0, del: 0, spoil: 0, toll: 0, g: {}, tw: {}, sp: {}, mk: {}, us: {}, rv: {}, lo: {}, jb: {}, jq: {}, tv: [0, 0], tvr: {} }; }
 // per-good daily counters for the statistics screen's resource tab (stats.js): made, used by workshops, income, lost
 function madeAdd(g, n) { add(S.stats.made, g, n); add(S.today.mk, g, n); }
 function lostAdd(g, n) { S.stats.lost = (S.stats.lost || 0) + n; if (g && n > 0) add(S.today.lo, g, n); }
@@ -678,9 +678,11 @@ function updateTruck(tr, dt) {
   if (N < 2) return arrive(tr);
   let vmax = truckSpeed();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
-  vmax *= sl * truckEnvMult(tr) * congestMult(tr) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
+  const tm = congestMult(tr) * junctionMult(tr); // traffic: busy roads and junctions (points 28, 69)
+  vmax *= sl * truckEnvMult(tr) * tm * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
   const end = tr.pending ? 1e9 : p.total - tr.s;
-  vmax = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, end)) + 3);
+  const vbrake = Math.sqrt(2 * ACC * Math.max(0, end)) + 3, vfree = Math.min(vmax / tm, vbrake); // the speed with no other trucks around
+  vmax = Math.min(vmax, vbrake);
   // keep distance to the truck in front
   // A truck held up for BLOCK_T seconds drives on through the others for PASS_T seconds (point 65):
   // trucks meeting at a corner or junction can each wait for the other, and before this the way out
@@ -700,6 +702,7 @@ function updateTruck(tr, dt) {
     if (lim < 1) tr.by = o.id;
     vmax = Math.min(vmax, lim);
   }
+  if (vfree > 1) trafStat(tr, Math.min(1, vmax / vfree), dt); // road score (point 73)
   if (vmax < 1 && !(tr.pass > 0)) { tr.block = (tr.block || 0) + dt; if (tr.block > BLOCK_T) { tr.block = 0; tr.pass = PASS_T; } } else tr.block = 0;
   if (tr.v < vmax) tr.v = Math.min(vmax, tr.v + ACC * dt); else tr.v = Math.max(vmax, tr.v - ACC * 2.5 * dt);
   tr.s = Math.min(tr.pending ? tr.pending.at : p.total, tr.s + tr.v * dt);
@@ -1528,7 +1531,7 @@ function fleetNow() {
 function dayTick() {
   const u = upkeepPerDay(); S.money -= u; S.spent += u; S.upkeepLast = u;
   const T0 = S.today;
-  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, mk: T0.mk || {}, us: T0.us || {}, rv: T0.rv || {}, lo: T0.lo || {}, st: stockNow(), fl: fleetNow() });
+  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, mk: T0.mk || {}, us: T0.us || {}, rv: T0.rv || {}, lo: T0.lo || {}, st: stockNow(), fl: fleetNow(), ...roadDay(T0) });
   if (S.hist.length > HIST_MAX) S.hist.shift();
   econDay(); // loan interest, market prices (econ.js)
   finDay(u, (S.hist[S.hist.length - 1] || {}).int || 0); creditorsDay(); // quarter report, creditors (finance.js)
@@ -1890,7 +1893,7 @@ function tick(dt) {
       if (rerouteTo(tr, src, 'src', -1)) { tr.job = job; reserve(job); }
     }
   }
-  congestTick();
+  congestTick(); juncTick(dt);
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
   beltTick(dt); fuelTick(); logisticsTick(dt);

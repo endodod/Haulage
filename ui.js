@@ -619,7 +619,7 @@ function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<
 const GUIDE = [
   ['Transport', 'Trucks serve everything on their depot’s roads. Lines (rail, barge, ferry, airship, plane) join regions; add more stops from a station’s panel. Ferry, plane and airship lines with 3+ stops can loop.'],
   ['Belts and pipes', 'Conveyor belts (ch. 6) feed a neighbour up to 6 tiles away with no vehicles. Pipelines (ch. 10) carry milk, wine, water and cider between two pumps.'],
-  ['Roads', 'More than 3 trucks on a tile slow each other down. <kbd>Shift</kbd>-drag in road mode builds highways (ch. 6). Long bridges and tunnels charge a toll.'],
+  ['Roads', 'More than 3 trucks on a tile slow each other down. Junctions (a road tile with 3 or 4 road neighbours) slow trucks to 70%, and less when several cross at once; the traffic view (<kbd>M</kbd>) marks them and the problems list names busy ones. <kbd>Shift</kbd>-drag in road mode builds highways (ch. 6). Long bridges and tunnels charge a toll.'],
   ['Vehicles', 'From chapter 5 trains burn coal; without it they crawl. Vehicles over 30 days old break down now and then: renew them from the depot or station.'],
   ['Depots', 'Switch goods off, mark one as express, refit to cold trucks (ch. 7), or choose the buildings its trucks serve. Warehouses can become transfer hubs. <kbd>F</kbd> shows the whole fleet.'],
   ['Production', 'Deposits run dry; forests and shoals regrow when rested. Build a Survey Office to reveal new land. At level 3 a building picks a specialisation; neighbours of their supplier get a short-haul bonus.'],

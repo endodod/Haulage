@@ -499,7 +499,7 @@ Short, dismissable tips that appear the first time a system matters: chapter har
 ## Road traffic and network design (points 69–73, user request 2026-12-14)
 Make road layout a puzzle of its own: where roads meet, how wide they are and which way traffic flows decides how fast goods move. Builds on congestion and highways (point 28, `congestMult` / `S.road = 2` in `network.js`), road wear (58) and the traffic view (M). Haulage's own take: trucks only, tile roads, no cars or commuters. Order = priority.
 
-## 69. Junctions that slow traffic `[ ]`
+## ~~69. Junctions that slow traffic~~ `[x]` done: a road tile with 3 or 4 road neighbours (building entrances don't count) is a junction; trucks on it drive at 70%, ×0.75 more for each other truck on it (min 35%). A queue of 4+ trucks on and next to a junction counts as busy; 30 s busy over today and yesterday puts "Busy junction" in the problems list. Traffic view (M) marks junctions with ◆ (red and the queue when busy). Code `roads.js` (`juncMap`, `junctionMult`, `juncTick`), hooked into `updateTruck` and `tick`. Each day also records the average truck speed share and the truck-seconds lost to traffic (for 73). Numbers to tune in point 12. Test `tools/playtest/roads.js`.
 A road tile with 3 or 4 road neighbours is a junction. Trucks slow down crossing it (say 70% speed), and more when several trucks arrive at once (they take turns, so a busy junction queues). Junctions show in the traffic view with a small marker and a "busy junction" warning in the problems list. This is the base the next points fix; tune with point 12.
 
 ## 70. Roundabouts and traffic lights `[ ]`
