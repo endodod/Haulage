@@ -28,7 +28,6 @@ const CH_TIPS = {
     ['A new region: Eastmoor', 'Each chapter opens a new region. Roads can’t cross the mountain ridge, so the east is cut off from the valley’s trucks.'],
     ['Railways', 'Research <b>Railways</b>, place a Train Station on each side of the ridge, then link them from the station’s panel. Rails tunnel straight through mountains. Trains forward whatever the far side asks for.'],
     ['One depot per network', 'Trucks only drive on their own depot’s roads. A region your roads don’t reach needs its own depot to carry goods between its station and its towns.'],
-    ['Mines run dry', 'Ore and coal deposits run out over time; forests and fishing shoals regrow if you let them rest. Keep an eye on the amount left in a gatherer’s panel.'],
     ['Regional specialties', 'Each region has a specialty good (⭐ in town panels), such as Valley bread or Eastmoor tools. Made in its home region and sold in another region’s town, it pays 40% more.'],
   ],
   3: [
@@ -101,7 +100,6 @@ const FIRST_TIPS = [
   { id: 'neglect', t: 'A town is declining', when: () => anyTown(b => (b.neg || 0) > 0), text: 'A town outside this chapter’s region is going without the goods it wants. If it keeps going short it loses a level and costs reputation. Check the problems list.' },
   { id: 'fleet', t: 'The fleet panel', when: () => S.bld.filter(b => b.kind === 'depot').length >= 3, text: 'With several depots, press <kbd>F</kbd> to see the whole fleet: which depots are idle and which are overloaded. A depot’s panel can limit it to chosen buildings.' },
   { id: 'hub', t: 'Transfer hubs', when: () => S.links.length >= 2 && S.bld.some(b => b.kind === 'warehouse'), text: 'A warehouse near your stations can become a <b>transfer hub</b> (warehouse panel): it stocks what the lines leaving its roads ask for, and stations take from it first.' },
-  { id: 'survey', t: 'Surveying', when: () => S.bld.some(b => KINDS[b.kind] && KINDS[b.kind].deplete && (() => { const r = reserveOf(b); return r && r[0] < r[1] * .25; })()), text: 'A deposit is running low. A <b>Survey Office</b> (Logistics) reveals deposits within 12 tiles, so you can move to a fresh patch.' },
   { id: 'belt', t: 'Conveyor belts', when: () => !!S.research.conveyors, text: 'Belts are ready: select a producer and join it to a neighbour up to 6 tiles away. Goods flow with no trucks, no traffic and no spoiling on the way.' },
   { id: 'multi', t: 'Multi-stop lines', when: () => !!S.research.multistop, text: 'Lines can now have 3 or more stops: open a station at either end of a line and use “Add a stop after this one”. Ferry, plane and airship lines with 3+ stops can loop.' },
   { id: 'lighthouse', t: 'Lighthouses', when: () => S.links.some(L => L.type === 'sea'), text: 'Ferries sail faster from harbours with a <b>Lighthouse</b> nearby (Logistics), and keep going in storms.' },

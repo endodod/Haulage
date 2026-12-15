@@ -171,9 +171,9 @@ wadd('roadscore', 'Road goals and road score', 'Roads and traffic', () => wP(`Fr
 // ---------------- Production
 wadd('gather', 'Gatherers and deposits', 'Production', () => `${wP('Gatherers go on matching resource patches and produce raw goods on their own:')}
 ${wtable(['Patch', 'Gatherer', 'Makes'], Object.values(DEP).map(d => { const k = Object.keys(KINDS).find(k => KINDS[k].dep && DEP[KINDS[k].dep] === d && KINDS[k].cat === 'gather'); return [d.name, k ? wbl(k) : d.b, k ? wgl(KINDS[k].out) : '']; }))}
-${wP(`Mines, pits and quarries run dry: each tile holds ${RES_TILE} loads. Forests and fish shoals hold ${RES_GROW_TILE} a tile and grow back while their building rests. The panel shows what’s left. Deposits under unsurveyed haze can’t be built on: see ${wl('survey', 'survey')}.`)}`, 'gather deposit patch mine deplete regrow raw');
+${wP(`Deposits never run out: a gatherer keeps working as long as it stands. Deposits under unsurveyed haze can’t be built on: see ${wl('survey', 'survey')}.`)}`, 'gather deposit patch mine raw');
 
-wadd('survey', 'Survey and fog', 'Production', () => wP(`Land outside your first region starts under haze: deposits there can’t be built on. A ${wbl('survey')} (${fmt(KINDS.survey.cost)}) surveys everything within ${SURVEY_R} tiles over a day. Handy when a mine runs dry.`), 'survey fog haze explore');
+wadd('survey', 'Survey and fog', 'Production', () => wP(`Land outside your first region starts under haze: deposits there can’t be built on. A ${wbl('survey')} (${fmt(KINDS.survey.cost)}) surveys everything within ${SURVEY_R} tiles over a day.`), 'survey fog haze explore');
 
 wadd('workshops', 'Workshops and chains', 'Production', () => `${wP(`Workshops turn inputs into goods. A workshop right next to the building that supplies it works ${wpcUp(ADJ)} faster. ${wrl('machinery')} makes every workshop 30% faster; ${wrl('tools')} every gatherer 25%.`)}
 ${wtable(['Workshop', 'Takes', 'Makes'], Object.keys(KINDS).filter(isMake).map(k => [wbl(k), Object.entries(KINDS[k].inp).map(([g, n]) => n + '× ' + wgl(g)).join(' + '), wgl(KINDS[k].out)]))}
@@ -277,8 +277,6 @@ for (const k of Object.keys(KINDS)) {
     if (K.link) rows.push(['Line', LINK_INFO[K.link] ? wl('l.' + K.link, LINK_INFO[K.link].name) : wl('pipelines', 'Pipelines')]);
     const notes = [];
     if (K.seasonal) notes.push(wl('seasons', 'Seasonal') + ': slower in winter.');
-    if (K.deplete) notes.push(wl('gather', 'Runs dry') + ` after ${RES_TILE} loads a tile.`);
-    if (K.regrow) notes.push(wl('gather', 'Grows back') + ' while it rests.');
     if (POLLUTERS[k]) notes.push(wl('pollution', 'Pollutes') + ' nearby towns.');
     if (isGather(k) || isMake(k)) notes.push(`Needs ${wl('workers', 'workers')}; at level 3 it picks a ${wl('specialisation', 'specialisation')}.`);
     const can = wlive(() => typeof isUnlocked === 'function' && isUnlocked(k) && !S.over, false);

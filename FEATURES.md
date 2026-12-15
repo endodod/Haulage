@@ -297,7 +297,7 @@ Done when: each event fires in its region only, shows a toast, has a visible eff
 
 Kingsport's harbour (a harbour within N tiles of Kingsport) buys any good. Prices per good change every week (random walk, 60–160% of `PRICE`, or a base price for raw goods). A small "Market" panel lists this week's prices. Depends on: 3. Done when: goods delivered to that harbour are sold at the weekly price and the panel shows it.
 
-## ~~17. Deposit depletion and regrowth~~ `[x]` 150 loads per deposit tile (a 2 × 2 mine on 3 tiles = 450), forests and shoals 60 per tile and regrow 12 per tile per day while their building rests (works under a third of the day) or is gone. Reserve shown in the building panel; `S.dug` in the save. Numbers to tune in point 12.
+## ~~17. Deposit depletion and regrowth~~ `[x]` **Removed 2026-12-15 (point 96), user request.** 150 loads per deposit tile (a 2 × 2 mine on 3 tiles = 450), forests and shoals 60 per tile and regrow 12 per tile per day while their building rests (works under a third of the day) or is gone. Reserve shown in the building panel; `S.dug` in the save. Numbers to tune in point 12.
 
 Mines, quarries, clay pits and salt works have a reserve per deposit (for example 300 loads); at 0 the building stops ("Depleted"). Forests and shoals regrow when their building is removed or rested. Show the reserve in the building panel. Done when: a mine runs dry in a playtest and a forest refills.
 
