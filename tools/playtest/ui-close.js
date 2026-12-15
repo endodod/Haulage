@@ -68,6 +68,17 @@ const fs = require('fs');
     const a = [happiness(mb), buildingStatus(mb).t, collectProblems().some(p => p.id === mb.id)];
     S.research.cuisine = 1; const c = [happiness(mb), buildingStatus(mb).msg]; delete S.research.cuisine; return { a, c }; });
   ok(lk.a[0] === 1 && lk.a[1] === 'ok' && !lk.a[2] && lk.c[0] === .75 && /Fish Pie/.test(lk.c[1]), 'locked goods do not count until researched', lk);
+  // point 92: an old save's single service list becomes both lists
+  const sv = await pg.evaluate(() => { const d0 = S.bld.find(b => b.kind === 'depot'); const f = H.gat('farm', 'millbrook');
+    const data = serialize(); const dd = data.bld.find(b => b.id === d0.id); delete dd.from; delete dd.to; dd.only = [f.id]; deserialize(data);
+    const d = S.bld.find(b => b.kind === 'depot'); select(d.id); renderInspector(true);
+    return { from: d.from, to: d.to, ui: document.querySelectorAll('#insp .svc').length }; });
+  ok(sv.from && sv.from.length === 1 && sv.to && sv.to.length === 1 && sv.ui === 2, 'old single service list maps to pick-up and delivery; panel shows both', sv);
+  // point 93: a town out of a good it was getting is an Emergency; never-delivered goods stay under Needs attention
+  const em = await pg.evaluate(() => { const mb = H.T('millbrook'); mb.lvl = 2; mb.served = 1; mb.stock = { bread: 3 }; mb.got = { bricks: 1 }; mb.neg = 0;
+    const p = collectProblems().find(x => x.id === mb.id); probOpen = true; renderProblems(true);
+    return { sev: p && p.sev, m: p && p.m, head: document.querySelector('#probs .prg') && document.querySelector('#probs .prg').textContent }; });
+  ok(em.sev === 3 && /Ran out of Bricks/.test(em.m) && /also short of Planks/.test(em.m) && /^Emergency/.test(em.head), 'town that ran out of a good it got is an Emergency', em);
   ok(errs.length === 0, 'no page errors', errs);
   console.log(fails ? fails + ' failed' : 'all passed');
   await br.close();

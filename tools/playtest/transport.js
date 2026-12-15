@@ -447,10 +447,10 @@ const fs = require('fs');
     const mb = T('millbrook'), wh = T('woolhaven');
     const dep = nearT('depot', 'millbrook', 2, 4), f1 = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3), lum = gat('lumber', 'millbrook');
     for (const b of [dep, f1, bak, lum]) road(b, mb);
-    // service area: only the farm and the bakery
-    toggleServe(dep, f1); toggleServe(dep, bak);
+    // service area (point 92): pick up only at the farm, deliver only to the bakery
+    toggleServe(dep, f1, 'from'); toggleServe(dep, bak, 'to');
     const seen = new Set(); for (let i = 0; i < 160; i++) { run(.5); for (const tr of S.trucks) if (tr.depot === dep.id && tr.job) seen.add(tr.job.src + '>' + tr.job.dst); }
-    const ok = new Set([f1.id, bak.id]), onlyOk = [...seen].every(p => { const [a, b] = p.split('>').map(Number); return ok.has(a) || ok.has(b); }) && [...seen].some(p => p.startsWith(f1.id + '>'));
+    const ok = new Set([f1.id, bak.id]), onlyOk = [...seen].every(p => p === f1.id + '>' + bak.id) && seen.has(f1.id + '>' + bak.id);
     const logsMoved = (S.stats.made.logs || 0) > 0 && lum.out >= 1;
     // a transfer hub on a road network with a line that asks for bread
     const A = nearIn('station', 120, 60, 1), B = nearIn('station', 140, 60, 2);
@@ -463,7 +463,7 @@ const fs = require('fs');
     const d2 = G.S.bld.find(b => b.kind === 'depot' && b.x === dep.x && b.y === dep.y), w2 = G.S.bld.find(b => b.kind === 'warehouse');
     run(30);
     const rows = fleetRows();
-    return { onlyOk, seen: seen.size, logsMoved, req: Object.keys(A.req), before, hubN, savedOnly: d2.only && d2.only.length, savedHub: w2.hub, rows: rows.map(x => [x.n, x.st, Math.round(x.u * 100)]) };
+    return { onlyOk, seen: seen.size, logsMoved, req: Object.keys(A.req), before, hubN, savedOnly: (d2.from || []).length + (d2.to || []).length, savedHub: w2.hub, rows: rows.map(x => [x.n, x.st, Math.round(x.u * 100)]) };
   });
   await pg.keyboard.press('f'); await pg.waitForTimeout(300);
   const fl = await pg.evaluate(() => ({ kind: document.getElementById('modal').dataset.kind, trs: document.querySelectorAll('#modal table.fleet tr').length }));
@@ -471,7 +471,7 @@ const fs = require('fs');
   fl.keep = await pg.evaluate(async () => { const m = document.getElementById('modal'), sh = m.firstElementChild; m._h = 'stale'; await new Promise(r => setTimeout(r, 700)); return m.firstElementChild === sh && m._h !== 'stale'; });
   await pg.screenshot({ path: 'v_fleet.png' });
   await pg.keyboard.press('Escape');
-  check('depot service area, transfer hub stocks what lines ask for, fleet panel', r.onlyOk && r.seen >= 2 && (r.req.length === 0 || r.hubN.length > 0) && r.savedOnly === 2 && r.savedHub === 1 && r.rows.length >= 2 && fl.kind === 'fleet' && fl.trs >= 3 && fl.keep && !errs.length, { ...r, fl });
+  check('depot service area, transfer hub stocks what lines ask for, fleet panel', r.onlyOk && r.seen >= 1 && (r.req.length === 0 || r.hubN.length > 0) && r.savedOnly === 2 && r.savedHub === 1 && r.rows.length >= 2 && fl.kind === 'fleet' && fl.trs >= 3 && fl.keep && !errs.length, { ...r, fl });
 
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');

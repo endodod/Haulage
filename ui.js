@@ -246,7 +246,7 @@ function updateHint() {
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
-  else if (m === 'assign') s = `<b>Service area</b><span>Click buildings to add or take them off this depot's list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
+  else if (m === 'assign') s = `<b>${UIS.assignSide === 'to' ? 'Deliver to' : 'Pick up from'}</b><span>Click buildings to add or take them off this depot's ${UIS.assignSide === 'to' ? 'delivery' : 'pick-up'} list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -335,7 +335,12 @@ function renderInspector(force) {
       const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
       if (S.research.reefer || b.reefer) h += `<div class="sec"><h4>Refrigerated trucks</h4>${b.reefer ? '<p class="muted">❄ Fitted. Fish and milk never spoil on these trucks.</p>' : `<p class="muted" style="margin:0 0 6px">Ordinary trucks can lose fish and milk on the road.</p><button class="btn" data-act="reefer" ${S.money < REEFER_COST ? 'disabled' : ''}>Refit with cold trucks · ${fmt(REEFER_COST)}</button>`}</div>`;
       if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
-      { const on = (b.only || []).filter(id => BY.get(id)); h += `<div class="sec"><h4>Service area</h4><p class="muted" style="margin:0 0 6px">${on.length ? `These trucks only take jobs to or from <b>${on.length}</b> chosen building${on.length > 1 ? 's' : ''} (outlined in the depot colour).` : 'These trucks serve every building on their roads. Pick buildings to make them work for those only.'}</p><div class="row" style="gap:6px"><button class="btn" data-act="assign">${UIS.mode === 'assign' ? 'Done choosing' : on.length ? 'Change buildings' : 'Choose buildings'}</button>${on.length ? '<button class="btn ghost" data-act="unassign">Serve all</button>' : ''}</div></div>`; }
+      { // point 92: two service lists, pick up from / deliver to
+        const side = (sd, title, none, some) => { const n = svcCount(b, sd), on = UIS.mode === 'assign' && UIS.assignSide === sd;
+          return `<div class="svc ${sd}"><b>${title}</b> <span class="muted">${n ? some(n) : none}</span><div class="row" style="gap:6px;margin-top:4px"><button class="btn${on ? '' : ' ghost'}" data-act="assign" data-side="${sd}">${on ? 'Done choosing' : n ? 'Change' : 'Choose buildings'}</button>${n ? `<button class="btn ghost" data-act="unassign" data-side="${sd}">All</button>` : ''}</div></div>`; };
+        h += `<div class="sec"><h4>Service area</h4>`
+          + side('from', '⬆ Pick up from', 'every building', n => `only ${n} chosen (solid outline)`)
+          + side('to', '⬇ Deliver to', 'every building', n => `only ${n} chosen (dashed outline)`) + `</div>`; }
       if (gl.length) h += `<div class="sec"><h4>Express good</h4><p class="muted" style="margin:0 0 6px">${b.express ? `⚡ These trucks take ${GOODS[b.express].name.toLowerCase()} jobs before anything else.` : 'Pick one good these trucks always haul first.'}</p><div class="gfilter xp">${gl.filter(g => !(b.skip && b.skip[g])).map(g => `<button data-act="express" data-g="${g}" class="${b.express === g ? 'sel' : ''}">${b.express === g ? '⚡' : ''}${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
     }
   } else if (b.kind === 'warehouse') {
@@ -470,8 +475,8 @@ function initInspector() {
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
     else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
-    else if (act === 'assign') { if (UIS.mode === 'assign') { setMode('select'); select(b.id); } else { setMode('assign'); UIS.assignDep = b.id; select(b.id); } HOOK.sound('click'); }
-    else if (act === 'unassign') { b.only = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
+    else if (act === 'assign') { const sd = a.dataset.side === 'to' ? 'to' : 'from'; if (UIS.mode === 'assign' && UIS.assignSide === sd) { setMode('select'); select(b.id); } else { UIS.assignSide = sd; setMode('assign'); UIS.assignDep = b.id; select(b.id); updateHint(); } HOOK.sound('click'); }
+    else if (act === 'unassign') { b[a.dataset.side === 'to' ? 'to' : 'from'] = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
     else if (act === 'hub') { b.hub = b.hub ? 0 : 1; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
@@ -1084,7 +1089,7 @@ function clickTile(tx, ty) {
   if (m === 'assign') {
     const d = BY.get(UIS.assignDep), b = bAt(tx, ty) || (inb(tx, ty) && S.occ[idx(tx, ty)] === -1 ? S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town) : null);
     if (!d) return setMode('select');
-    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b); HOOK.sound('click'); select(d.id); renderInspector(true); }
+    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b, UIS.assignSide); HOOK.sound('click'); select(d.id); renderInspector(true); }
     return;
   }
   if (m === 'belt') {

@@ -1136,7 +1136,7 @@ function drawTownLabels() {
     const [sx, sy] = w2s((b.x + 1) * TS, (b.y - .4) * TS);
     if (sx < -200 || sy < -100 || sx > VW + 200 || sy > VH + 100) continue;
     const locked = !townOpen(b);
-    const wants = locked ? [] : townWants(b);
+    const wants = locked ? [] : townWantsOpen(b); // point 94: no circles for goods you can't make yet
     const con = locked ? 0 : S.contracts.filter(c => c.town === T.id).length;
     ctx.font = '800 14px Nunito, sans-serif';
     const tw = ctx.measureText(T.name).width;
@@ -1596,9 +1596,13 @@ function drawGhosts(g, t) {
   }
   // a depot's service area (point 50): its chosen buildings get a dashed outline in the depot colour
   { const d = BY.get(UIS.mode === 'assign' ? UIS.assignDep : UIS.sel);
-    if (d && d.kind === 'depot' && (d.only || UIS.mode === 'assign')) {
-      g.save(); g.strokeStyle = d.color || '#5b8fd1'; g.lineWidth = 3; g.setLineDash([8, 6]); g.lineDashOffset = -t * 20;
-      for (const id of d.only || []) { const b = BY.get(id); if (!b) continue; const [x, y, w, h] = b.kind === 'town' ? [b.x - 1, b.y - 1, 4, 4] : [b.x, b.y, b.w, b.h]; rr(g, x * TS - 3, y * TS - 3, w * TS + 6, h * TS + 6, 12); g.stroke(); }
+    if (d && d.kind === 'depot' && (d.from || d.to || UIS.mode === 'assign')) {
+      // point 92: pick-up buildings get a solid outline, delivery buildings a dashed one just outside it
+      g.save(); g.strokeStyle = d.color || '#5b8fd1'; g.lineWidth = 3;
+      for (const [sd, pad] of [['from', 3], ['to', 8]]) {
+        if (sd === 'to') { g.setLineDash([8, 6]); g.lineDashOffset = -t * 20; } else g.setLineDash([]);
+        for (const id of d[sd] || []) { const b = BY.get(id); if (!b) continue; const [x, y, w, h] = b.kind === 'town' ? [b.x - 1, b.y - 1, 4, 4] : [b.x, b.y, b.w, b.h]; rr(g, x * TS - pad, y * TS - pad, w * TS + pad * 2, h * TS + pad * 2, 12); g.stroke(); }
+      }
       g.restore();
     } }
   // selection outline (soft, rounded)

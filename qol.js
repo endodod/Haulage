@@ -164,8 +164,11 @@ function collectProblems() {
       const fa = typeof fashionOf === 'function' && fashionOf(b);
       const miss = townWants(b).filter(g => !(b.stock[g] > 0) && (g !== fa || b.got[g]) && wantOpen(b, g)); // point 91: locked goods aren't a problem // an in-fashion good isn't a problem until you start supplying it
       const ng = typeof neglectNote === 'function' ? neglectNote(b) : '';
-      if (ng) out.push({ id: b.id, sev: 2, ico: '🏚', t: TOWNS[b.town].name, m: ng });
-      else if (miss.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + miss.map(g => GOODS[g].name).join(', ') });
+      // point 93: a town that has run out of a good it was getting is an emergency (that shortage costs reputation)
+      const out0 = miss.filter(g => b.got[g]), short = miss.filter(g => !b.got[g]);
+      if (ng) out.push({ id: b.id, sev: 3, ico: '🏚', t: TOWNS[b.town].name, m: ng });
+      else if (out0.length) out.push({ id: b.id, sev: 3, ico: '🚨', t: TOWNS[b.town].name, m: 'Ran out of ' + out0.map(g => GOODS[g].name).join(', ') + (short.length ? ' · also short of ' + short.map(g => GOODS[g].name).join(', ') : '') });
+      else if (short.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + short.map(g => GOODS[g].name).join(', ') });
       continue;
     }
     const st = buildingStatus(b);
@@ -197,7 +200,7 @@ function renderProblems(force) {
   el.classList.remove('hidden');
   let h = `<h4>Problems · ${probList.length}</h4>`;
   if (!probList.length) h += '<p class="muted">Everything is running smoothly.</p>';
-  const PRG = [[2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
+  const PRG = [[3, 'Emergency'], [2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
   let shown = 0;
   for (const [sv, name] of PRG) {
     const l = probList.filter(p => p.sev === sv).slice(0, Math.max(0, 40 - shown)); if (!l.length) continue; shown += l.length;
