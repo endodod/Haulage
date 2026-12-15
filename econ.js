@@ -358,7 +358,7 @@ function econLoad(b, d) {
 // price cell in a town's wants list: today's price after saturation
 function priceCell(b, g) {
   const f = satFactor(b, g), p = Math.round((PRICE[g] || 0) * f);
-  return f < .97 ? `<span class="v" title="Flooded: ${Math.round(f * 100)}% of the usual price, recovers over a few days">${fmt(p)} <span style="color:var(--bad)">↓${Math.round((1 - f) * 100)}%</span></span>` : `<span class="v">${fmt(p)}</span>`;
+  return f < .97 ? `<span class="v" title="Flooded: ${Math.round(f * 100)}% of the usual price, recovers over a few days">${fmt(p)}</span>` : `<span class="v">${fmt(p)}</span>`;
 }
 function econTownHTML(b) {
   if (!townOpen(b)) return '';
