@@ -138,11 +138,9 @@ function tipsShow() {
   const h = `<div class="th"><span class="ti">💡</span><div class="thx"><div class="tk">${kick}</div><div class="tt">${q.t}</div></div><button class="tx0" data-tip="off" title="Turn tips off (Menu → Tips)" aria-label="Turn tips off">×</button></div>`
     + `<div class="tx">${q.text}</div>${dots}<div class="tb"><div class="tls">${links}</div><button class="btn" data-tip="next">${chap && left ? 'Next' : 'Got it'}</button></div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
-  // sit just above the minimap, and beside the contracts list when it is open (same corner)
+  // sit just above the minimap
   const mini = $('mini'), mr = mini ? mini.getBoundingClientRect() : null;
   el.style.bottom = mr && mr.height ? Math.round(innerHeight - mr.top + 10) + 'px' : '';
-  const con = $('contracts'), cr = con && !con.classList.contains('hidden') ? con.getBoundingClientRect() : null;
-  el.style.left = cr && cr.width ? Math.round(cr.right + 10) + 'px' : '';
   el.classList.remove('hidden');
 }
 function tipDone(all) {
@@ -159,6 +157,7 @@ function tipsNext() {
 function tipsTick(rdt) {
   if (!S || S.over) return;
   tipAcc -= rdt; if (tipAcc > 0) return; tipAcc = 1;
+  contractsLayout();
   if (!tipsOn()) { if (tipCur) { TIPQ.unshift(tipCur); tipCur = null; } tipsShow(); return; }
   const ch = isFree() ? 1 : S.chapter;
   if (ch !== tipChap) { tipChap = ch; tipsQueueChapter(false); }
@@ -174,7 +173,13 @@ function tipsTick(rdt) {
   if (!tipCur) tipsNext(); else tipsShow();
 }
 function tipsMenuLabel() { const b = $('mTips'); if (b) b.textContent = `Tips: ${tipsOn() ? 'on' : 'off'}`; }
+// point 92: the contracts list sits top right; the building panel below it moves down by its height
+function contractsLayout() {
+  const c = $('contracts'), h = c && !c.classList.contains('hidden') ? c.getBoundingClientRect().height : 0;
+  document.body.style.setProperty('--conH', h ? Math.round(h + 10) + 'px' : '0px');
+}
 function initTips() {
+  if ($('contracts') && typeof ResizeObserver === 'function') new ResizeObserver(contractsLayout).observe($('contracts'));
   if (!$('tipcard')) { const d = document.createElement('div'); d.id = 'tipcard'; d.className = 'panel hidden'; document.body.appendChild(d); }
   $('tipcard').addEventListener('click', e => {
     const a = e.target.closest('[data-tip]'); if (!a) return;

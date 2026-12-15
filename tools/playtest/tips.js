@@ -67,6 +67,16 @@ const { chromium } = require('playwright');
   check('goals card starts folded to the next goal and expands on click', g.a.coll && g.a.n === 1 && /Show all/.test(g.a.more) && g.b.n > 1 && g.b.ls === '1', g);
   const tc = await pg.evaluate(() => { TIPS_ST.off = false; tipsQueueChapter(true); tipAcc = 0; tipsTick(0); const c = document.getElementById('tipcard'), r = c.getBoundingClientRect(), m = document.getElementById('mini').getBoundingClientRect(); const btn = [...c.querySelectorAll('button')].map(b => b.getBoundingClientRect().height); return { bottom: r.bottom, miniTop: m.top, left: r.left, maxBtn: Math.max(...btn) }; });
   check('tip card sits above the minimap, inside the screen, buttons on one line', tc.bottom <= tc.miniTop && tc.left >= 0 && tc.maxBtn <= 36, tc);
+  // point 92: contracts top right, building panel pushed below them, tip card clear of both
+  const lay = await pg.evaluate(async () => {
+    const G = window.__game, S = G.S; S.offers.push({ id: S.nextId++, town: 'millbrook', g: 'bread', n: 10, days: 5, reward: 300, exp: S.t + DAY, rivalAt: 0 }); renderContracts();
+    const t = G.S.bld.find(b => b.kind === 'town'); select(t.id); renderInspector(true);
+    await new Promise(r => setTimeout(r, 1300));
+    const R = id => document.getElementById(id).getBoundingClientRect();
+    const c = R('contracts'), i = R('insp'), tc = R('tipcard');
+    return { offers: G.S.offers.length, cRight: innerWidth - c.right, cTop: c.top, cBot: c.bottom, iTop: i.top, tcRight: tc.right, cLeft: c.left };
+  });
+  check('contracts sit top right with the building panel below them', lay.offers > 0 && lay.cRight < 30 && lay.cTop < 200 && lay.iTop >= lay.cBot && lay.tcRight < lay.cLeft, lay);
   await pg.evaluate(() => { TIPS_ST.off = true; });
   check('tipsOn() is false when off', await pg.evaluate(() => !tipsOn()));
   check('no page errors', errs.length === 0, errs.slice(0, 3));
