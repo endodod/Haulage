@@ -114,6 +114,16 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
   await ev(([x0, y0]) => { H.G.cam.x = (x0 + 3) * 32; H.G.cam.y = (y0 + 1) * 32; H.G.cam.z = H.G.cam.tz = 1.4; }, [o.x0, o.y0]);
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: 'v_oneway.png' });
+  // through the UI: road mode, the One-way button in the road bar, drag down the ring's left side
+  await pg.keyboard.press('q'); await pg.waitForTimeout(100);
+  await pg.click('[data-rk="oneway"]');
+  const scr = (tx, ty) => ev(([tx, ty]) => { const G = H.G; return [(tx * 32 + 16 - G.cam.x) * G.cam.z + innerWidth / 2, (ty * 32 + 16 - G.cam.y) * G.cam.z + innerHeight / 2]; }, [tx, ty]);
+  const n0 = await ev(() => Object.keys(H.G.S.ow).length);
+  const a = await scr(o.x0, o.y0 + 4), b = await scr(o.x0, o.y0 + 1); // north, so it loops with the east-bound top side
+  await pg.mouse.move(a[0], a[1]); await pg.mouse.down(); await pg.mouse.move(b[0], b[1], { steps: 8 }); await pg.mouse.up(); await pg.waitForTimeout(200);
+  const n1 = await ev(() => Object.keys(H.G.S.ow).length);
+  ok(n1 === n0 + 3, 'the One-way button in the road bar marks a dragged road', [n0, n1]);
+  await pg.keyboard.press('Escape');
 
   ok(!errs.length, 'no page errors', errs);
   await br.close();
