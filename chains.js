@@ -172,18 +172,19 @@ function chainsUpgraded(b, from, spec) {
   const sp = specsFor(b);
   if (b.lvl === 3 && sp) b.spec = sp[spec] ? spec : Object.keys(sp)[0];
 }
-// ---------------- 27: adjacency, a workshop next to its supplier works 15% faster ----------------
-const ADJ = 1.15;
+// ---------------- 27: adjacency, a workshop and the supplier right next to it both work 25% faster ----------------
+// (point 102: both sides, so the pair keeps its clean ratio from point 98)
+const ADJ = 1.25; // point 104: with research (x1.2) a pair next to each other runs x1.5, a round number
+const feeds = (o, w) => { const K = KINDS[o.kind], inp = KINDS[w.kind].inp; return (isGather(o.kind) || isMake(o.kind)) && ((K.out && inp[K.out]) || (K.by && Object.keys(K.by).some(g => inp[g]))); };
 function adjBonus(b) {
-  if (!isMake(b.kind)) return false;
+  if (!isGather(b.kind) && !isMake(b.kind)) return false;
   if (b.adjV === bldVersion) return b.adj;
-  const inp = KINDS[b.kind].inp; let ok = false;
+  let ok = false;
   for (let y = b.y - 1; y <= b.y + b.h && !ok; y++) for (let x = b.x - 1; x <= b.x + b.w && !ok; x++) {
     if (!inb(x, y) || (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) continue;
     const o = BY.get(S.occ[idx(x, y)]);
     if (!o || o === b || !KINDS[o.kind]) continue;
-    const K = KINDS[o.kind];
-    if ((K.out && inp[K.out] && (isGather(o.kind) || isMake(o.kind))) || (K.by && Object.keys(K.by).some(g => inp[g]))) ok = true;
+    if ((isMake(b.kind) && feeds(o, b)) || (isMake(o.kind) && feeds(b, o))) ok = true;
   }
   b.adjV = bldVersion; b.adj = ok;
   return ok;
@@ -237,7 +238,7 @@ function chainsHTML(b) {
   if (b.spec || adjBonus(b)) {
     const sp = specsFor(b), bits = [];
     if (b.spec && sp && sp[b.spec]) bits.push(`<b>${sp[b.spec].name}</b>: ${sp[b.spec].desc}`);
-    if (adjBonus(b)) bits.push('<b>Short haul</b>: a supplier right next door, works 15% faster');
+    if (adjBonus(b)) bits.push(`<b>Short haul</b>: next to its supplier or workshop, works ${Math.round((ADJ - 1) * 100)}% faster`);
     h += `<div class="sec"><h4>Bonuses</h4><p class="muted" style="margin:0">${bits.join('<br>')}</p></div>`;
   }
   if (b.by) {

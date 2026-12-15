@@ -290,10 +290,10 @@ const fs = require('fs');
   r = await pg.evaluate(() => {
     const G = window.__game; G.newGame('free'); const S = G.S; S.nextEvent = 1e12;
     const mb = G.townById('millbrook'), T = TOWNS[mb.town], top = T.wants.length;
-    mb.lvl = top; mb.pts = 1e6; growHouses(mb); for (const g in GOODS) mb.stock[g] = 5; // point 101: growth needs variety
+    mb.lvl = top; mb.pts = 1e6; growHouses(mb); for (const g in GOODS) mb.stock[g] = 5; // point 105: growth needs variety
     deliver(mb, 'bread', 1, null);
     const lvl = mb.lvl, extra = townWants(mb).filter(g => !T.wants[top - 1].includes(g));
-    // point 101: a campaign town in chapter 9 grows past its old top too, up to TOWN_MAX
+    // point 105: a campaign town in chapter 9 grows past its old top too, up to TOWN_MAX
     G.newGame(); const c = G.townById('millbrook'); G.S.chapter = 9; G.S.nextEvent = 1e12; c.lvl = top; c.pts = 1e6; for (const g in GOODS) c.stock[g] = 5; deliver(c, 'bread', 1, null);
     const campLvl = c.lvl, campMax = townMaxLvl(c);
     // free play: village sites keep coming after the first nine

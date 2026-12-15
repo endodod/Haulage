@@ -1,4 +1,4 @@
-// Point 101: towns grow up to level 12 (15 in free play), and growth needs variety: a level-L town only grows
+// Point 105: towns grow up to level 12 (15 in free play), and growth needs variety: a level-L town only grows
 // with L different wanted goods on its shelves (below its old top, goods you can't make yet don't count).
 const { chromium } = require('playwright');
 const fs = require('fs');

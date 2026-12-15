@@ -153,7 +153,7 @@ const KINDS = {
   jeweller: { name: 'Jeweller', cat: 'make', w: 2, h: 2, cost: 900, inp: { silver: 2 }, out: 'jewellery', time: 9, roof: '#7f6fd6', req: 'silver', desc: 'Crafts 2 silver into jewellery, the most precious good in the realm.' },
   recycler: { name: 'Recycling Plant', cat: 'make', w: 2, h: 2, cost: 700, inp: { waste: 3 }, out: 'bricks', time: 6, roof: '#6f8a5a', req: 'recycling', desc: 'Turns 3 loads of town waste into bricks.' },
   well: { name: 'Water Well', cat: 'gather', w: 2, h: 2, cost: 200, out: 'water', time: 3, roof: '#4f8fc0', up: 3, req: 'waterworks', desc: 'Pumps fresh water. Builds on any dry land. Big towns drink it; pipelines carry it.' },
-  survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on.' },
+  survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', noEnt: 1, desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on. Needs no road. Upgrades survey farther and faster.' },
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
   warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
   station: { name: 'Train Station', cat: 'logi', w: 2, h: 2, cost: 600, roof: '#d9a441', req: 'rail', link: 'rail', desc: 'Link two stations with rails. Rails tunnel through mountains.' },
@@ -164,14 +164,20 @@ const KINDS = {
   pump: { name: 'Pipeline Pump', cat: 'logi', w: 2, h: 2, cost: 550, roof: '#6f8fa8', req: 'pipelines', link: 'pipe', desc: 'Link two pumps with a pipeline. Liquids (milk, wine, water, cider) flow through it non-stop, both ways, with no vehicle.' },
   airport: { name: 'Airfield', cat: 'logi', w: 3, h: 3, cost: 1500, roof: '#7f8fd6', req: 'aviation', link: 'air', desc: 'Planes fly anywhere, fast but costly.' },
 };
+const noEnt = k => !!(KINDS[k] && (KINDS[k].deco || KINDS[k].noEnt)); // point 101: tree belts and the survey office have no entrance
 const isPort = k => !!(KINDS[k] && KINDS[k].link);
 const REEFER_COST = 400; // refitting a depot with refrigerated trucks
-const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7, 11, 15], wcap: [30, 60, 100, 150], vcap: [1, 1.5, 2] };
+const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7, 11, 15], wcap: [30, 60, 100, 150], vcap: [1, 1.5, 2, 2.5, 3] };
 // point 97: depots go to level 5 and warehouses to level 4; everything else stops at 3.
 // Depot levels 4 and 5 also give their trucks bigger loads, quicker loading and a little more speed.
-const MAX_LVL = { depot: 5, warehouse: 4 };
+const MAX_LVL = { depot: 5, warehouse: 4, station: 5 };
 const maxLvl = k => MAX_LVL[k] || 3;
 const DEP_LV = { capAdd: [0, 0, 0, 2, 4], load: [1, 1, 1, .7, .5], speed: [1, 1, 1, 1.15, 1.3] };
+// point 103: train stations also go to level 5. Load per train grows with the lowest stop (LV.vcap, x2.5 / x3),
+// trains run faster once every stop is level 4 / 5, and each level 4 / 5 station loads and unloads quicker.
+const STA_LV = { speed: [1, 1, 1, 1.15, 1.3], load: [1, 1, 1, .7, .5] };
+// point 104: Better Tools and Machinery are +20% so rates stay round (a farm 24 a day, a bakery 12 a day).
+const TOOL_BONUS = 1.2;
 const upCost = (k, lvl) => r10(KINDS[k].cost * [1.2, 2.5, 4, 6][lvl - 1]);
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
@@ -210,14 +216,14 @@ const upkeepOf = k => KINDS[k].cat === 'gather' ? UPKEEP.gather : KINDS[k].cat =
 // ---------- research (grouped by chapter) ----------
 const RESEARCH = [
   { id: 'paving', ch: 1, name: 'Paved Roads', cost: 500, desc: 'All roads get paved. Trucks drive 40% faster.' },
-  { id: 'tools', ch: 1, name: 'Better Tools', cost: 600, desc: 'Every gatherer works 25% faster.' },
+  { id: 'tools', ch: 1, name: 'Better Tools', cost: 600, desc: 'Every gatherer works 20% faster.' },
   { id: 'trucks2', ch: 1, name: 'Bigger Trucks', cost: 800, desc: 'Trucks carry 6 instead of 4.' },
   { id: 'cuisine', ch: 1, name: 'Cuisine', cost: 900, town: ['millbrook', 2], desc: 'Unlocks the Fishery and the Pie Kitchen.' },
   { id: 'pottery', ch: 1, name: 'Pottery', cost: 700, desc: 'Unlocks the Pottery. Clay becomes pots that towns love.' },
   { id: 'rail', ch: 2, name: 'Railways', cost: 1500, desc: 'Unlocks Train Stations.' },
   { id: 'metallurgy', ch: 2, name: 'Metallurgy', cost: 1400, desc: 'Unlocks mines, the Smelter and the Toolsmith.' },
   { id: 'textiles', ch: 2, name: 'Textiles', cost: 1300, desc: 'Unlocks Sheep Farm, Weaver and Furniture Shop.' },
-  { id: 'machinery', ch: 2, name: 'Machinery', cost: 1800, desc: 'Every workshop works 30% faster.' },
+  { id: 'machinery', ch: 2, name: 'Machinery', cost: 1800, desc: 'Every workshop works 20% faster, like Better Tools for gatherers.' },
   { id: 'papermaking', ch: 2, name: 'Papermaking', cost: 1500, desc: 'Unlocks the Paper Mill.' },
   { id: 'trucks3', ch: 2, name: 'Lorries', cost: 2000, needs: 'trucks2', desc: 'Trucks carry 8.' },
   { id: 'barges', ch: 3, name: 'River Barges', cost: 1400, desc: 'Unlocks River Docks. Barges carry big loads slowly along rivers and lakes.' },
@@ -225,6 +231,7 @@ const RESEARCH = [
   { id: 'glassmaking', ch: 4, name: 'Glassmaking', cost: 1800, desc: 'Unlocks the Sand Quarry and the Glassworks.' },
   { id: 'coldstore', ch: 4, name: 'Cold Storage', cost: 2000, desc: 'Fish and milk no longer spoil inside warehouses.' },
   { id: 'express', ch: 4, name: 'Express Trains', cost: 2400, needs: 'rail', desc: 'Trains run 50% faster and carry 50% more.' },
+  { id: 'steelrails', ch: 7, name: 'Steel Rails', cost: 2800, needs: 'express', desc: 'Trains run 25% faster on every line.' },
   { id: 'curing', ch: 4, name: 'Salt Curing', cost: 1600, desc: 'Unlocks the Salt Works and the Curing House. Salted fish never spoils.' },
   { id: 'tunnels', ch: 4, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
   { id: 'traffic', ch: 3, name: 'Traffic Control', cost: 1200, desc: 'Click a junction to build a roundabout (no queues, takes the corner tiles) traffic lights (directions take turns; favour the main road) or a cheap priority sign (main road first).' },

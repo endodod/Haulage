@@ -33,6 +33,15 @@ const fs = require('fs');
     run(35);
     check('survey done, deposit revealed', so.prog >= 1 && S.seen[oreTile], so.prog);
     check('mine allowed once surveyed', G.canPlace('mine', ox, oy, 0).ok || !G.canPlace('mine', ox, oy, 0).reason.startsWith('Not surveyed'), G.canPlace('mine', ox, oy, 0).reason);
+    // point 101: no entrance, no road needed; upgrades widen the radius and survey faster
+    check('survey office has no entrance', !S.road[so.ent] && !G.canPlace('survey', ox + 30, oy, 0).entBad, so.ent);
+    const ui0 = (() => { select(so.id); renderInspector(true); return document.getElementById('insp').innerHTML; })(); select(null);
+    check('upgrade line: range and speed, no storage', /Surveys 12 → 16 tiles · 50% faster/.test(ui0) && !/stores/.test(ui0), ui0.match(/<div class="up">.*?<\/p>/));
+    const far = (() => { for (let r = 13; r <= 16; r++) { const i = idx(so.x + 1 + r, so.y + 1); if (inb(so.x + 1 + r, so.y + 1) && !S.seen[i]) return i; } return -1; })();
+    G.upgradeBuilding(so);
+    check('upgrade restarts the survey', !surveyDone(so) && surveyR(so) === 16, [so.prog, surveyR(so)]);
+    run(25);
+    check('level 2 reaches 16 tiles at 1.5× speed', surveyDone(so) && (far < 0 || S.seen[far]), [so.prog, far]);
     G.saveGame(); const seenN = S.seen.reduce((a, x) => a + x, 0);
     G.loadGame(); S = G.S;
     check('save keeps the surveyed area', S.seen.reduce((a, x) => a + x, 0) === seenN && S.seen[oreTile], seenN);

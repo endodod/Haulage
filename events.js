@@ -110,6 +110,11 @@ function worldClick(ev) {
 
 // ---------------- survey and fog of war (point 18) ----------------
 const SURVEY_R = 12;
+// point 101: upgrades only change how far (12 / 16 / 20 tiles) and how fast it surveys. b.prog is the surveyed
+// radius in units of SURVEY_R (1 = done at level 1), so old saves keep their progress.
+const SURVEY_RS = [12, 16, 20];
+const surveyR = b => SURVEY_RS[b.lvl - 1] || SURVEY_R;
+const surveyDone = b => (b.prog || 0) >= surveyR(b) / SURVEY_R - 1e-9;
 let seenV = 0;
 const seenAt = i => !S.seen || !!S.seen[i];
 function revealDisc(cx, cy, r) {
@@ -124,19 +129,20 @@ function revealDisc(cx, cy, r) {
 function revealRegion(r) { for (let i = 0; i < MW * MH; i++) if (W.reg[i] === r) S.seen[i] = 1; seenV++; }
 function surveyTick() {
   for (const b of S.bld) {
-    if (b.kind !== 'survey' || (b.prog || 0) >= 1) continue;
-    b.prog = Math.min(1, (b.prog || 0) + 1 / DAY);
+    if (b.kind !== 'survey' || surveyDone(b)) continue;
+    const R = surveyR(b), end = R / SURVEY_R;
+    b.prog = Math.min(end, (b.prog || 0) + LV.speed[b.lvl - 1] / DAY);
     revealDisc(b.x + 1, b.y + 1, SURVEY_R * b.prog);
-    if (b.prog >= 1) {
+    if (b.prog >= end) {
       let found = new Set();
-      for (let y = b.y - SURVEY_R; y <= b.y + SURVEY_R; y++) for (let x = b.x - SURVEY_R; x <= b.x + SURVEY_R; x++) if (inb(x, y) && W.dep[idx(x, y)] && Math.hypot(x - b.x - .5, y - b.y - .5) <= SURVEY_R) found.add(DEP[W.dep[idx(x, y)]].name);
+      for (let y = b.y - R; y <= b.y + R; y++) for (let x = b.x - R; x <= b.x + R; x++) if (inb(x, y) && W.dep[idx(x, y)] && Math.hypot(x - b.x - .5, y - b.y - .5) <= R) found.add(DEP[W.dep[idx(x, y)]].name);
       HOOK.toast(`<b>Survey done.</b> ${found.size ? 'Found: ' + [...found].join(', ') : 'Nothing worth digging around here'}.`, found.size ? 'big' : '');
     }
   }
 }
 function surveyStatus(b) {
-  const p = b.prog || 0;
-  return p >= 1 ? { t: 'ok', msg: `Survey done: deposits within ${SURVEY_R} tiles are on the map` } : { t: 'ok', msg: `Surveying… ${Math.round(p * 100)}% (radius ${Math.round(SURVEY_R * p)} of ${SURVEY_R} tiles)` };
+  const R = surveyR(b), r = SURVEY_R * (b.prog || 0);
+  return surveyDone(b) ? { t: 'ok', msg: `Survey done: deposits within ${R} tiles are on the map` } : { t: 'ok', msg: `Surveying… ${Math.round(r / R * 100)}% (radius ${Math.round(r)} of ${R} tiles)` };
 }
 // the region of chapter 1 starts surveyed; in free play the Valley does
 function surveyStart() {
@@ -154,8 +160,7 @@ function drawSurvey(g, b, t, x0, y0) {
   const tx = x0 + 50, ty = y0 + 34;
   g.strokeStyle = '#7d6a58'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(tx, ty - 10); g.lineTo(tx - 6, ty + 10); g.moveTo(tx, ty - 10); g.lineTo(tx + 6, ty + 10); g.moveTo(tx, ty - 10); g.lineTo(tx, ty + 11); g.stroke();
   g.fillStyle = '#d9a441'; rr(g, tx - 5, ty - 15, 10, 6, 2); g.fill();
-  const p = b.prog || 0;
-  if (p < 1) { const a = t * 1.2; g.strokeStyle = 'rgba(217,164,65,.55)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(tx, ty - 12); g.lineTo(tx + Math.cos(a) * 22, ty - 12 + Math.sin(a) * 22); g.stroke(); }
+  if (!surveyDone(b)) { const a = t * 1.2; g.strokeStyle = 'rgba(217,164,65,.55)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(tx, ty - 12); g.lineTo(tx + Math.cos(a) * 22, ty - 12 + Math.sin(a) * 22); g.stroke(); }
   g.fillStyle = '#c75b4a'; g.beginPath(); g.moveTo(x0 + 12, y0 + 6); g.lineTo(x0 + 12, y0 + 18); g.lineTo(x0 + 13.5, y0 + 18); g.lineTo(x0 + 13.5, y0 + 6); g.fill();
   g.beginPath(); g.moveTo(x0 + 13.5, y0 + 6); g.lineTo(x0 + 22, y0 + 9); g.lineTo(x0 + 13.5, y0 + 12); g.fill();
 }

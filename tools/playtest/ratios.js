@@ -58,7 +58,16 @@ const fs = require('fs');
     }
     return { res, need: depNeed('farm'), fish: depNeed('fishery') };
   });
-  check('a farm on 2 wheat tiles is refused with a reason, on 3 it can be built', pl.res[2] && !pl.res[2].ok && /Needs 3 of its 4 tiles/.test(pl.res[2].why) && pl.res[3] && pl.res[3].ok && pl.need === 3 && pl.fish === 2, pl);
+  check('a farm on 2 wheat tiles is refused with a reason, on 3 it can be built', pl.res[2] && !pl.res[2].ok && /Needs 3 of its 4 tiles/.test(pl.res[2].why) && pl.res[3] && pl.res[3].ok && pl.need === 3 && pl.fish === 3, pl);
+  // point 102: adjacency speeds up both the workshop and its supplier; Machinery says 20%
+  const adj = await pg.evaluate(() => {
+    const G = H.G; G.newGame('free'); H.openAll(); G.S.money = 1e6; H.surveyed();
+    const f = H.gat('farm', 'millbrook'); let bk = null;
+    for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) for (let d = 0; d < 4 && !bk; d++) if (G.canPlace('bakery', f.x + dx, f.y + dy, d).ok) bk = G.placeBuilding('bakery', f.x + dx, f.y + dy, d);
+    return { placed: !!bk, f: adjBonus(f), b: bk && adjBonus(bk), txt: RESEARCH.find(r => r.id === 'machinery').desc };
+  });
+  check('a farm and the bakery right next to it both get the adjacency bonus', adj.placed && adj.f && adj.b, adj);
+  check('Machinery says 20% (point 104)', /20%/.test(adj.txt), adj.txt);
   check('no page errors', !errs.length, errs);
   await br.close();
   process.exit(fails ? 1 : 0);
