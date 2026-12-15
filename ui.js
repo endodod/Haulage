@@ -412,7 +412,9 @@ function initInspector() {
 
 const fmtEat = x => x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10);
 // ---------- chapter card ----------
-let goalCollapsed = false;
+// starts folded to the next goal; a click on the card shows every goal (choice kept in localStorage)
+let goalCollapsed = (() => { try { return localStorage.getItem('lh_goalOpen') !== '1'; } catch (e) { return true; } })();
+const goalMoreHTML = n => n > 1 ? `<div class="gmore">${goalCollapsed ? `Show all ${n} goals ▾` : 'Show less ▴'}</div>` : '';
 function renderGoal() {
   const el = $('goal');
   let h;
@@ -426,7 +428,7 @@ function renderGoal() {
       const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
       if (goalCollapsed && i !== firstOpen) return '';
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
-    }).join('') + '</div>';
+    }).join('') + '</div>' + goalMoreHTML(FREE_GOALS.length);
   } else {
     const C = chapDef(), left = chapterDaysLeft(), urgent = left < 5;
     const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
@@ -438,7 +440,7 @@ function renderGoal() {
       const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
       if (goalCollapsed && i !== firstOpen) return '';
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done && G.n > 1 ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
-    }).join('') + '</div>' + roadGoalHTML(); // bonus road goal (point 73)
+    }).join('') + '</div>' + roadGoalHTML() + goalMoreHTML(C.goals.length); // bonus road goal (point 73)
   }
   if (S.events.length) h += `<div class="evs">${S.events.map(eventChip).join('')}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
@@ -1095,7 +1097,7 @@ function initUI() {
   makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
-  $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
+  $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; try { localStorage.setItem('lh_goalOpen', goalCollapsed ? '0' : '1'); } catch (er) { /* private mode */ } renderGoal(); };
   $('topL').addEventListener('pointermove', e => showTip(topTip(), e.clientX, e.clientY + 10));
   $('topL').addEventListener('pointerleave', hideTip);
   $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');

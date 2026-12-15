@@ -131,11 +131,16 @@ function tipsShow() {
   if (!tipCur) { el.classList.add('hidden'); el._h = ''; return; }
   const q = tipCur, chap = q.ch != null;
   const left = TIPQ.filter(x => x.ch === q.ch && chap).length;
-  const kick = chap ? `${isFree() ? 'Getting started' : 'Chapter ' + q.ch + ' · new'} · ${q.i + 1} / ${q.n}` : 'Tip';
+  const kick = chap ? (isFree() ? 'Getting started' : `Chapter ${q.ch} · what’s new`) : 'Tip';
   const wk = typeof tipWiki === 'function' ? tipWiki(q.id) : null;
-  const h = `<div class="tk"><span>${kick}</span><button class="x" data-tip="off" title="Turn tips off">Tips off</button></div><div class="tt">${q.t}</div><div class="tx">${q.text}</div><div class="tb">${wk ? `<button class="btn ghost tmore" data-wiki="${wk}">Read more</button>` : ''}${chap && left ? `<button class="btn ghost" data-tip="skip">Skip chapter tips</button><button class="btn" data-tip="next">Next</button>` : '<button class="btn" data-tip="next">Got it</button>'}</div>`;
+  const dots = chap ? `<div class="tdots">${Array.from({ length: q.n }, (_, k) => `<i class="${k < q.i ? 'd' : k === q.i ? 'on' : ''}"></i>`).join('')}<span>${q.i + 1} / ${q.n}</span></div>` : '';
+  const links = (wk ? `<button class="tlk" data-wiki="${wk}">Read more</button>` : '') + (chap && left ? '<button class="tlk" data-tip="skip">Skip all</button>' : '');
+  const h = `<div class="th"><span class="ti">💡</span><div class="thx"><div class="tk">${kick}</div><div class="tt">${q.t}</div></div><button class="tx0" data-tip="off" title="Turn tips off (Menu → Tips)" aria-label="Turn tips off">×</button></div>`
+    + `<div class="tx">${q.text}</div>${dots}<div class="tb"><div class="tls">${links}</div><button class="btn" data-tip="next">${chap && left ? 'Next' : 'Got it'}</button></div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
-  // the contracts list sits in the same corner: stand beside it when it is open
+  // sit just above the minimap, and beside the contracts list when it is open (same corner)
+  const mini = $('mini'), mr = mini ? mini.getBoundingClientRect() : null;
+  el.style.bottom = mr && mr.height ? Math.round(innerHeight - mr.top + 10) + 'px' : '';
   const con = $('contracts'), cr = con && !con.classList.contains('hidden') ? con.getBoundingClientRect() : null;
   el.style.left = cr && cr.width ? Math.round(cr.right + 10) + 'px' : '';
   el.classList.remove('hidden');

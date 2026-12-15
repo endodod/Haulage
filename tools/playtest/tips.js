@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   await pg.evaluate(() => { localStorage.clear(); for (const k in TIPS_ST.seen) delete TIPS_ST.seen[k]; TIPS_ST.off = false; window.__game.setSpeed(0); });
   let fails = 0;
   const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
-  const card = () => pg.evaluate(() => { const c = document.getElementById('tipcard'); return { shown: !c.classList.contains('hidden'), t: (c.querySelector('.tt') || {}).textContent || '', k: (c.querySelector('.tk span') || {}).textContent || '' }; });
+  const card = () => pg.evaluate(() => { const c = document.getElementById('tipcard'); return { shown: !c.classList.contains('hidden'), t: (c.querySelector('.tt') || {}).textContent || '', k: ((c.querySelector('.tk') || {}).textContent || '') + ' ' + ((c.querySelector('.tdots span') || {}).textContent || '') }; });
   const wait = ms => pg.waitForTimeout(ms);
   const T0 = await pg.evaluate(() => [1, 2].map(n => CH_TIPS[n][0][0]));
 
@@ -57,12 +57,17 @@ const { chromium } = require('playwright');
   // replay from the menu, then turn off
   await pg.click('#btnMenu'); await pg.click('#mGuide'); await wait(300);
   c = await card();
-  check('Chapter guide replays this chapter', c.shown && /Chapter 2 · new · 1 \//.test(c.k), c);
+  check('Chapter guide replays this chapter', c.shown && /Chapter 2 .* 1 \//.test(c.k), c);
   await pg.click('#tipcard [data-tip="off"]'); await wait(1300);
   c = await card();
   const lbl = await pg.evaluate(() => document.getElementById('mTips').textContent);
   check('Tips off hides the card and updates the menu', !c.shown && lbl === 'Tips: off', { c, lbl });
 
+  const g = await pg.evaluate(() => { const el = document.getElementById('goal'); const a = { coll: el.classList.contains('collapsed'), n: el.querySelectorAll('.gi').length, more: (el.querySelector('.gmore') || {}).textContent }; el.click(); renderGoal(); const b = { n: el.querySelectorAll('.gi').length, ls: localStorage.getItem('lh_goalOpen') }; el.click(); renderGoal(); return { a, b }; });
+  check('goals card starts folded to the next goal and expands on click', g.a.coll && g.a.n === 1 && /Show all/.test(g.a.more) && g.b.n > 1 && g.b.ls === '1', g);
+  const tc = await pg.evaluate(() => { TIPS_ST.off = false; tipsQueueChapter(true); tipAcc = 0; tipsTick(0); const c = document.getElementById('tipcard'), r = c.getBoundingClientRect(), m = document.getElementById('mini').getBoundingClientRect(); const btn = [...c.querySelectorAll('button')].map(b => b.getBoundingClientRect().height); return { bottom: r.bottom, miniTop: m.top, left: r.left, maxBtn: Math.max(...btn) }; });
+  check('tip card sits above the minimap, inside the screen, buttons on one line', tc.bottom <= tc.miniTop && tc.left >= 0 && tc.maxBtn <= 36, tc);
+  await pg.evaluate(() => { TIPS_ST.off = true; });
   check('tipsOn() is false when off', await pg.evaluate(() => !tipsOn()));
   check('no page errors', errs.length === 0, errs.slice(0, 3));
   await br.close();

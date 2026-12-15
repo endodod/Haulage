@@ -45,6 +45,8 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 #goal .t{font-size:16px;font-weight:900;margin:2px 0 6px}
 #goal .h{font-size:12.5px;color:var(--muted);font-weight:700;line-height:1.35;margin-top:7px}
 #goal.collapsed .h{display:none}
+#goal .gmore{margin-top:6px;font-size:11.5px;font-weight:800;color:var(--muted);text-align:center}
+#goal:hover .gmore{color:var(--accent-d)}
 .bar{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden}
 .bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f0b062,#e9845c);transition:width .3s}
 .bar.g>i{background:linear-gradient(90deg,#86c48e,#4f9b62)}
@@ -116,14 +118,25 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .tl .sw{width:16px;height:9px;border-radius:3px}
 
 /* minimap */
-#tipcard{position:fixed;left:14px;bottom:166px;width:330px;max-width:calc(100vw - 28px);padding:12px 14px;z-index:6;animation:slide .18s ease-out}
-#tipcard .tk{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--accent-d)}
-#tipcard .tk .x{white-space:nowrap;font-size:11px;font-weight:800;letter-spacing:0;text-transform:none;background:none;border:0;color:var(--muted);cursor:pointer;padding:2px 4px}
-#tipcard .tt{font-size:15px;font-weight:900;margin:3px 0 4px}
-#tipcard .tx{font-size:13px;line-height:1.4;font-weight:600}
-#tipcard .tb{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
-#tipcard .tb .btn{width:auto;height:32px;padding:0 14px;font-size:13px}
-#tipcard .tb .tmore{margin-right:auto}
+#tipcard{position:fixed;left:14px;bottom:166px;width:340px;max-width:calc(100vw - 28px);padding:14px 16px 12px;z-index:6;animation:slide .18s ease-out;border-left:4px solid var(--accent)}
+#tipcard .th{display:flex;align-items:flex-start;gap:10px}
+#tipcard .ti{flex:none;width:32px;height:32px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;font-size:17px;line-height:1}
+#tipcard .thx{flex:1;min-width:0}
+#tipcard .tk{font-size:10.5px;font-weight:900;letter-spacing:.7px;text-transform:uppercase;color:var(--accent-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tipcard .tt{font-size:15.5px;font-weight:900;line-height:1.2;margin-top:1px}
+#tipcard .tx0{flex:none;width:26px;height:26px;margin:-4px -6px 0 0;border:0;border-radius:8px;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+#tipcard .tx0:hover{background:var(--panel2);color:var(--ink)}
+#tipcard .tx{font-size:13px;line-height:1.45;font-weight:600;margin:9px 0 0}
+#tipcard .tdots{display:flex;align-items:center;gap:4px;margin-top:10px}
+#tipcard .tdots i{width:6px;height:6px;border-radius:3px;background:var(--panel2)}
+#tipcard .tdots i.d{background:var(--accent);opacity:.45}
+#tipcard .tdots i.on{width:16px;background:var(--accent)}
+#tipcard .tdots span{margin-left:6px;font-size:11px;font-weight:800;color:var(--muted)}
+#tipcard .tb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+#tipcard .tls{display:flex;gap:12px;min-width:0}
+#tipcard .tlk{border:0;background:none;padding:4px 0;font-size:12.5px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap}
+#tipcard .tlk:hover{color:var(--accent-d);text-decoration:underline}
+#tipcard .tb .btn{flex:none;width:auto;height:34px;padding:0 18px;font-size:13.5px;white-space:nowrap}
 /* point 68: wiki */
 .wiki{width:min(1040px,calc(100vw - 32px));height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;padding:16px 18px 0;overflow:hidden}
 .wiki .whead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
