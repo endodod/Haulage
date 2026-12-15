@@ -737,9 +737,10 @@ function drawPipes(g, t) {
     g.strokeStyle = '#8ea3b3'; g.lineWidth = 6; g.stroke(L.sp);
     g.strokeStyle = '#6f8597'; g.lineWidth = 8; g.setLineDash([2, 22]); g.stroke(L.sp); g.setLineDash([]);
     const v = L.veh;
-    for (const k of [0, 1]) {
-      const f = v.flow && v.flow[k]; if (!f || S.t - f.t > 3) continue;
-      g.strokeStyle = GOODS[f.g].c; g.globalAlpha = .9; g.lineWidth = 2.6; g.setLineDash([6, 18]); g.lineDashOffset = (k ? 1 : -1) * t * 30; g.stroke(L.sp);
+    for (const k in v.flow || {}) {
+      const f = v.flow[k]; if (!f || S.t - f.t > 3) continue;
+      const fwd = f.to != null ? f.to > +k : +k === 0;
+      g.strokeStyle = GOODS[f.g].c; g.globalAlpha = .9; g.lineWidth = 2.6; g.setLineDash([6, 18]); g.lineDashOffset = (fwd ? -1 : 1) * t * 30; g.stroke(L.sp);
     }
     g.restore();
   }

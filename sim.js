@@ -858,7 +858,7 @@ function planLeg(type, a, b) {
 // ---------------- multi-stop lines ----------------
 // A line has stops [ids] joined by legs; one vehicle runs back and forth along all of them.
 // At each stop it drops what is addressed there and loads what stops further along need.
-const MULTI_TYPES = ['rail', 'river', 'sea', 'airship', 'air'];
+const MULTI_TYPES = ['rail', 'river', 'sea', 'airship', 'air', 'pipe']; // pipes since point 77
 const linkStops = L => L.stops.map(id => BY.get(id));
 // which way the vehicle faces (true: toward the last stop), and how far it is from the nearest stop
 const vehFwd = v => v.face != null ? v.face > 0 : (v.state === 'go' ? v.end === 0 : v.end === 1);

@@ -203,6 +203,29 @@ const fs = require('fs');
   });
   check('pipelines: liquids flow both ways without a vehicle, other goods stay, saved', r.ok && r.railFree && r.st.milkAtB >= 10 && r.st.wineAtA >= 6 && r.st.breadLeft === 5 && r.saved, r);
 
+  // ---- 77. pipelines with more than two pumps
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearIn } = H, S = G.S;
+    S.chapter = 10; S.research = { pipelines: 1, coldstore: 1 };
+    const A = nearIn('pump', 100, 80, 1), B = nearIn('pump', 112, 84, 1), C = nearIn('pump', 106, 92, 1);
+    const L = G.buildLink('pipe', A, B, G.planLink('pipe', A, B));
+    const noRes = planExtend(L, B, C).reason;
+    S.research.multistop = 1;
+    const pl = planExtend(L, B, C), ext = pl.ok && extendLink(L, B, C, pl);
+    // nobody asks: milk from the first pump runs to the far end
+    A.sendQ = { milk: 6 }; pipeFlow(L, 30);
+    const toEnd = C.recv.milk || 0;
+    // the middle pump's side asks for wine: wine from the end goes there, not back to the start
+    C.sendQ = { wine: 5 }; L.need = [{}, { wine: 5 }, {}]; pipeFlow(L, 30);
+    const r1 = { toEnd, wineAtB: B.recv.wine || 0, wineAtA: A.recv.wine || 0, stops: L.stops.length, noRes };
+    G.saveGame(); G.loadGame();
+    r1.savedStops = G.S.links[0].stops.length;
+    r1.panel = (G.select ? 1 : 0);
+    return r1;
+  });
+  check('pipelines: a third pump joins with Multi-stop Lines; liquids go where they are needed, else to the far end; saved', r.noRes.includes('Multi-stop') && r.stops === 3 && r.toEnd === 6 && r.wineAtB === 5 && r.wineAtA === 0 && r.savedStops === 3, r);
+
   // ---- 29. train fuel
   await fresh();
   r = await pg.evaluate(() => {
