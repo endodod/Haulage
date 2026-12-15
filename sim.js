@@ -7,7 +7,7 @@ let entOf = new Int32Array(MW * MH);
 let netsDirty = true, roadVersion = 0, bldVersion = 0;
 const fieldCache = new Map(), FIELD_CACHE_MAX = 120; // distance fields are MW*MH ints each: keep the 120 most recently used
 const HOOK = { toast() {}, float() {}, sound() {}, changed() {}, gameOver() {}, victory() {}, chapter() {} };
-const LANE = 5.5, ACC = 70;
+const LANE = 5.5, ACC = 70, BLOCK_T = 2.5, PASS_T = 1.5;
 const DEPOT_COLORS = ['#5b8fd1', '#e0765a', '#58a87a', '#c879c0', '#e3ad3e', '#4fb0b8', '#8f7bd8', '#d9667f'];
 
 const townCap = b => 8 + 4 * b.lvl;
@@ -682,17 +682,25 @@ function updateTruck(tr, dt) {
   const end = tr.pending ? 1e9 : p.total - tr.s;
   vmax = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, end)) + 3);
   // keep distance to the truck in front
+  // A truck held up for BLOCK_T seconds drives on through the others for PASS_T seconds (point 65):
+  // trucks meeting at a corner or junction can each wait for the other, and before this the way out
+  // lasted one frame, so they crept forward a fraction of a pixel every few seconds and looked stuck.
   const hx = Math.cos(tr.ang), hy = Math.sin(tr.ang);
-  for (const o of S.trucks) {
+  // Two trucks that wait for each other are a deadlock straight away: the older one goes first.
+  tr.by = 0;
+  if ((tr.pass || 0) > 0) tr.pass -= dt;
+  else for (const o of S.trucks) {
     if (o === tr || o.state === 'home') continue;
     const dx = o.x - tr.x, dy = o.y - tr.y, ahead = dx * hx + dy * hy;
     if (ahead <= 0 || ahead > 26) continue;
     if (Math.abs(dx * hy - dy * hx) > 4.5) continue;
     if (Math.cos(o.ang - tr.ang) < .3) continue;
-    if (tr.block > 2.5) continue;
-    vmax = Math.min(vmax, Math.max(0, (ahead - 17) * 4));
+    if (o.by === tr.id && tr.id < o.id) continue;
+    const lim = Math.max(0, (ahead - 17) * 4);
+    if (lim < 1) tr.by = o.id;
+    vmax = Math.min(vmax, lim);
   }
-  if (vmax < 1) tr.block += dt; else tr.block = 0;
+  if (vmax < 1 && !(tr.pass > 0)) { tr.block = (tr.block || 0) + dt; if (tr.block > BLOCK_T) { tr.block = 0; tr.pass = PASS_T; } } else tr.block = 0;
   if (tr.v < vmax) tr.v = Math.min(vmax, tr.v + ACC * dt); else tr.v = Math.max(vmax, tr.v - ACC * 2.5 * dt);
   tr.s = Math.min(tr.pending ? tr.pending.at : p.total, tr.s + tr.v * dt);
   while (tr.seg < N - 2 && p.cum[tr.seg + 1] <= tr.s) tr.seg++;
@@ -1284,6 +1292,25 @@ function updateBuilding(b, dt) {
     if (T.cold && w && b.served) { b.wTot += dt; if (!(b.stock.coal > 0)) b.wShort += dt; }
     chainsTown(b, dt); // mail and waste (chains.js)
   }
+}
+// Point 67: a building's rates per second right now (level, yield, specialisation, research, staffing, season).
+// Gatherers: {out, g}. Workshops: {out, g, inp: {g: per s}, crafts}. Same factors as updateBuilding.
+function bldRates(b) {
+  const K = KINDS[b.kind];
+  if (isGather(b.kind)) {
+    const out = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * seasonMult(b) * staffMult(b) * chainsSpeed(b) / K.time;
+    return { g: K.out, out };
+  }
+  if (!isMake(b.kind)) return null;
+  const crafts = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b) * chainsSpeed(b) / K.time;
+  const big = Object.keys(K.inp).sort((x, y) => K.inp[y] - K.inp[x])[0], inp = {};
+  for (const g in K.inp) inp[g] = crafts * (K.inp[g] - (b.spec === 'eff' && g === big ? 1 / 3 : 0));
+  return { g: K.out, out: crafts, crafts, inp };
+}
+// what one level-1 gatherer of good g makes per second on an average deposit (for "how many farms feed this")
+function baseGatherRate(g) {
+  for (const k in KINDS) if (isGather(k) && KINDS[k].out === g && KINDS[k].time) return { kind: k, r: LV.speed[0] * (S.research.tools ? 1.25 : 1) / KINDS[k].time };
+  return null;
 }
 function spoiled(b, g) { S.stats.spoiled++; S.today.spoil++; if (g) add(S.today.sp, g, 1); if (b) b.spoilT = S.t; const k = !b ? 'trucks' : isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
 // a depot refitted with refrigerated trucks: their perishable cargo never spoils

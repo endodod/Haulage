@@ -157,6 +157,22 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(200);
   ok(await ev(() => !document.body.classList.contains('photo') && H.G.cam.tz >= .2), 'Esc leaves photo mode and restores zoom limits');
 
+  // ---- 67. per-second rates in building panels ----
+  await pg.keyboard.press('Escape'); await pg.waitForTimeout(100);
+  const rt = await ev(() => {
+    const { G, nearT, gat } = H; G.newGame(); G.S.money = 1e6;
+    const m = document.getElementById('modal'); if (m) m.classList.add('hidden');
+    const f = gat('farm', 'millbrook'), bak = nearT('bakery', 'millbrook', 4, -3);
+    const r1 = bldRates(f), r2 = bldRates(bak);
+    select(bak.id); const txt = document.getElementById('insp').innerText;
+    G.upgradeBuilding(bak); const r3 = bldRates(bak);
+    select(null);
+    return { r1, r2, r3, txt, want: 1 / KINDS.bakery.time, need: KINDS.bakery.inp.wheat / KINDS.bakery.time };
+  });
+  ok(Math.abs(rt.r2.out - rt.want) < 1e-6 && Math.abs(rt.r2.inp.wheat - rt.need) < 1e-6, 'bakery rates: output and wheat per second match its recipe: ' + JSON.stringify(rt.r2));
+  ok(rt.r1.out > 0 && rt.r3.out > rt.r2.out, 'farm makes wheat per second; an upgrade raises the bakery rate');
+  ok(/\/s/.test(rt.txt) && /\/day/.test(rt.txt) && /farm/.test(rt.txt), 'bakery panel shows per-second and per-day rates and how many farms feed it');
+
   console.log(errs.join('\n') || 'no errors');
   await br.close();
   if (fails) { console.log(fails + ' failed'); process.exit(1); }
