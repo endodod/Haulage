@@ -798,25 +798,75 @@ function buildRoadCache() {
   }
   roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, l4: l4N ? l4p : null, fast: fN ? fp : null, bridges, tunnels };
 }
+// ---------------- point 94: bridges ----------------
+// point 57: long bridges are wooden until Stone Bridges; short and researched ones are stone
+const bridgeStone = i => S.research.stonebridge || (typeof isWeakBridge === 'function' && !isWeakBridge(i));
+const isWet = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
+// the deck runs along one axis (horizontal unless the road only goes north/south); a junction on water is a square platform
+function bridgeAxis(c) { const h = c.includes(1) || c.includes(3), v = c.includes(0) || c.includes(2); return h && v ? 2 : v ? 1 : 0; }
+// in local coordinates the deck runs along +x from 0 to TS, y is across (-13..13)
+function bridgeFrame(g, i, ax, f) {
+  const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
+  g.save(); g.translate(x + TS / 2, y + TS / 2); if (ax === 1) g.rotate(Math.PI / 2); g.translate(-TS / 2, 0); f(); g.restore();
+}
+function bridgeUnder(g, i, c) {
+  const ax = bridgeAxis(c), x = (i % MW) * TS, y = ((i / MW) | 0) * TS, tx = i % MW, ty = (i / MW) | 0;
+  // shadow on the water, offset down-right like the buildings
+  g.fillStyle = 'rgba(20,55,80,.22)';
+  if (ax === 2) { rr(g, x + 4, y + 7, TS, TS, 4); g.fill(); }
+  else if (ax === 0) g.fillRect(x, y + TS / 2 - 6, TS, 28);
+  else g.fillRect(x + TS / 2 - 6, y + 6, 26, TS);
+  // a pier every other tile, with a ripple ring
+  if ((tx + ty) % 2 === 0) {
+    const stone = bridgeStone(i), px = ax === 1 ? x + TS / 2 + 17 : x + TS / 2 + 3, py = ax === 1 ? y + TS / 2 + 4 : y + TS / 2 + 18;
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py + 3, 9, 3.5, 0, 0, 7); g.stroke();
+    g.fillStyle = stone ? '#8d857a' : '#7a5c42'; rr(g, px - 5, py - 6, 10, 9, 2); g.fill();
+  }
+}
+function bridgeDeck(g, i, c) {
+  const ax = bridgeAxis(c), stone = bridgeStone(i), base = stone ? '#c9c2b5' : '#c39a70', edge = stone ? '#9c9487' : '#94704f', line = stone ? 'rgba(120,112,100,.55)' : 'rgba(110,78,50,.5)';
+  const tx = i % MW, ty = (i / MW) | 0;
+  if (ax === 2) { const x = tx * TS, y = ty * TS; g.fillStyle = edge; rr(g, x + 1, y + 1, TS - 2, TS - 2, 4); g.fill(); g.fillStyle = base; rr(g, x + 3, y + 3, TS - 6, TS - 6, 3); g.fill(); return; }
+  bridgeFrame(g, i, ax, () => {
+    g.fillStyle = edge; g.fillRect(-.5, -14, TS + 1, 28);
+    g.fillStyle = base; g.fillRect(-.5, -12, TS + 1, 24);
+    if (cam.z > .5) {
+      g.strokeStyle = line; g.lineWidth = 1;
+      g.beginPath();
+      if (stone) { g.moveTo(0, 0); g.lineTo(TS, 0); for (const k of [0, 16]) { g.moveTo(k + 4, -12); g.lineTo(k + 4, 0); g.moveTo(k + 12, 0); g.lineTo(k + 12, 12); } } // stone slabs in a running bond
+      else { for (let k = 0; k < TS; k += 5.33) { g.moveTo(k, -12); g.lineTo(k, 12); } g.stroke(); g.beginPath(); g.fillStyle = 'rgba(255,240,210,.18)'; for (let k = 0; k < TS; k += 10.67) g.fillRect(k + .6, -12, 4.2, 24); } // planks across the deck
+      g.stroke();
+    }
+  });
+}
+function bridgeRails(g, i, c) {
+  const ax = bridgeAxis(c); if (ax === 2) return;
+  const stone = bridgeStone(i), tx = i % MW, ty = (i / MW) | 0;
+  const prev = ax === 0 ? isWet(tx - 1, ty) : isWet(tx, ty - 1), next = ax === 0 ? isWet(tx + 1, ty) : isWet(tx, ty + 1);
+  bridgeFrame(g, i, ax, () => {
+    const rail = stone ? '#e9e4da' : '#7d5a3c', post = stone ? '#a79f92' : '#5e4330';
+    for (const s of [-1, 1]) {
+      const yy = s * 14.5;
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, yy + 1.5); g.lineTo(TS, yy + 1.5); g.stroke();
+      g.strokeStyle = rail; g.lineWidth = stone ? 3.4 : 2.4; g.beginPath(); g.moveTo(0, yy); g.lineTo(TS, yy); g.stroke();
+      if (cam.z > .45) { g.fillStyle = post; for (const k of [0, 16]) { g.beginPath(); g.arc(k, yy, stone ? 2 : 1.6, 0, 7); g.fill(); } }
+      // abutments where the bridge meets the bank
+      g.fillStyle = post;
+      if (!prev) { g.beginPath(); g.arc(1, yy, 3, 0, 7); g.fill(); }
+      if (!next) { g.beginPath(); g.arc(TS - 1, yy, 3, 0, 7); g.fill(); }
+    }
+  });
+}
 function drawRoads(g) {
   if (roadCache.v !== roadVersion) buildRoadCache();
   const paved = S.research.paving;
   // bridges underneath
-  for (const [i, c] of roadCache.bridges) {
-    const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
-    const hz = c.includes(1) || c.includes(3);
-    g.fillStyle = 'rgba(40,70,90,.18)';
-    if (hz) { g.fillRect(x, y + 8, TS, 20); } else { g.fillRect(x + 8, y + 4, 20, TS); }
-    // point 57: long bridges are wooden (brown) until Stone Bridges, short ones and researched ones are stone (grey)
-    const stone = S.research.stonebridge || (typeof isWeakBridge === 'function' && !isWeakBridge(i)), c1 = stone ? '#b7b0a4' : '#b48d68', c2 = stone ? '#968e82' : '#9b7554';
-    g.fillStyle = c1;
-    if (hz) { rr(g, x - .5, y + 4, TS + 1, 24, 2); g.fill(); g.fillStyle = c2; g.fillRect(x, y + 4, TS, 2.5); g.fillRect(x, y + 25.5, TS, 2.5); }
-    else { rr(g, x + 4, y - .5, 24, TS + 1, 2); g.fill(); g.fillStyle = c2; g.fillRect(x + 4, y, 2.5, TS); g.fillRect(x + 25.5, y, 2.5, TS); }
-  }
+  for (const [i, c] of roadCache.bridges) bridgeUnder(g, i, c);
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);
   g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; g.stroke(roadCache.path);
   if (paved && cam.z > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(roadCache.path); g.setLineDash([]); }
+  for (const [i, c] of roadCache.bridges) bridgeDeck(g, i, c); // point 94: bridges get their own deck over the road
   // highways: wider, darker asphalt with a double centre line
   if (roadCache.hw) {
     g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
@@ -839,6 +889,7 @@ function drawRoads(g) {
     g.strokeStyle = 'rgba(70,170,190,.38)'; g.lineWidth = 22; g.stroke(roadCache.fast);
     if (cam.z > .45) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.setLineDash([3, 9]); g.stroke(roadCache.fast); g.setLineDash([]); }
   }
+  for (const [i, c] of roadCache.bridges) bridgeRails(g, i, c);
   // tunnels: shade the road where it runs under the mountain
   for (const [i, c] of roadCache.tunnels) {
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
