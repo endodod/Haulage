@@ -177,7 +177,7 @@ function collectProblems() {
     if (st.t === 'bad' || st.t === 'warn') {
       const ico = { link: '🔗', truck: '🚚', busy: '⏳', spoil: '🦠', want: '⏸', full: '📦', cave: '⛏', snow: '❄' }[st.icon] || '⚠';
       // point 87: unconnected buildings and missing depots are urgent; full storage and seasonal rests are minor
-      const sev = st.t === 'bad' || st.icon === 'link' || st.icon === 'truck' ? 2 : st.icon === 'full' || st.icon === 'snow' ? 0 : 1;
+      const sev = st.t === 'bad' || st.icon === 'link' || st.icon === 'truck' ? 2 : st.icon === 'full' || st.icon === 'snow' || (b.kind === 'depot' && st.msg.startsWith('All trucks busy')) ? 0 : 1; // a full depot is minor (user, 2026-12-15)
       out.push({ id: b.id, sev, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
     }
   }

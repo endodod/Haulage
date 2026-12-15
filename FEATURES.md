@@ -67,7 +67,7 @@ Right-clicking anywhere closes the topmost open thing, one layer per click, the 
 _Done: `closeTopUI` in `ui.js`, used by Esc, right-click on the map and a window `contextmenu` listener. Esc now also closes the problems list. Test `tools/playtest/ui-close.js`._
 
 ## ~~87. Problems list grouped by priority~~ `[x]` (user, 2026-12-15)
-_Done: the list has Urgent / Needs attention / Minor sections. Urgent: not connected to a road, no depot on the network, fires, cave-ins, depleted, neglected towns. Needs attention: towns short of goods, waiting for inputs, busy depots, spoiling, breakdowns, junctions, worn roads. Minor: storage full, warehouse full, seasonal rests, idle trucks. The badge counts only the first two. `collectProblems` / `renderProblems` in `qol.js`. Test `ui-close.js`._
+_Done: the list has Urgent / Needs attention / Minor sections. Urgent: not connected to a road, no depot on the network, fires, cave-ins, depleted, neglected towns. Needs attention: towns short of goods, waiting for inputs, busy depots, spoiling, breakdowns, junctions, worn roads. Minor: storage full, warehouse full, depot full (all trucks busy), seasonal rests, idle trucks. The badge counts only the first two. `collectProblems` / `renderProblems` in `qol.js`. Test `ui-close.js`._
 
 ## ~~88. One chapter goal per task~~ `[x]` (user, 2026-12-15)
 _Done: chapter 1's "Deliver 15 bricks and 15 planks" is now two goals with their own progress and hints (it was the only combined goal). Older chapter 1 saves get their goal ticks shifted (`g1s` flag in `deserialize`). Test `ui-close.js`._
