@@ -633,6 +633,20 @@ function renderLedger() {
   h += `</div></div>`;
   if (m._h !== h) { m.innerHTML = h; m._h = h; }
 }
+// Esc and right-click: close the topmost open thing, one layer per press (point 86)
+function closeTopUI() {
+  if (photoOn) togglePhoto();
+  else if (!$('modal').classList.contains('hidden') && $('modal').dataset.kind !== 'over') closeModal();
+  else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
+  else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
+  else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
+  else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
+  else if (probOpen) { probOpen = false; renderProblems(true); }
+  else if (UIS.mode === 'build') { setMode('select'); openCat = null; refreshDock(); } // the whole build selection closes at once
+  else if (UIS.mode !== 'select') setMode('select');
+  else if (openCat) { openCat = null; refreshDock(); }
+  else select(null);
+}
 function closeModal() {
   const m = $('modal');
   if (m.dataset.kind === 'over') return;
@@ -837,6 +851,11 @@ function snapRoad(x, y) {
 }
 function initInput() {
   cv.addEventListener('contextmenu', e => e.preventDefault());
+  // point 86: right-click anywhere on the UI closes the topmost menu, like Esc (text fields keep the browser menu)
+  window.addEventListener('contextmenu', e => {
+    if (e.target === cv || e.target.closest('input,textarea,select')) return;
+    e.preventDefault(); closeTopUI();
+  });
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId);
     PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -894,11 +913,7 @@ function initInput() {
     if (!drag) return;
     const dg = drag; drag = null;
     cv.style.cursor = UIS.mode === 'select' ? 'default' : 'crosshair';
-    if (dg.btn === 2 && !dg.moved) { // right click: cancel
-      if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
-      else if (UIS.mode !== 'select') setMode('select'); else select(null);
-      return;
-    }
+    if (dg.btn === 2 && !dg.moved) { closeTopUI(); return; } // right click: close the topmost menu or cancel the tool (point 86)
     if (dg.btn !== 0) return;
     const [tx, ty] = tileAt(e.clientX, e.clientY);
     if (dg.road != null) {
@@ -936,17 +951,7 @@ function initInput() {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
-    if (k === 'escape') {
-      if (photoOn) togglePhoto();
-      else if (!$('modal').classList.contains('hidden')) closeModal();
-      else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
-      else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
-      else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
-      else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
-      else if (UIS.mode !== 'select') setMode('select');
-      else if (openCat) { openCat = null; refreshDock(); }
-      else select(null);
-    }
+    if (k === 'escape') closeTopUI();
     else if (!$('modal').classList.contains('hidden')) return;
     else if (k === 'q') setMode(UIS.mode === 'road' ? 'select' : 'road');
     else if (k === 'x') setMode(UIS.mode === 'doze' ? 'select' : 'doze');

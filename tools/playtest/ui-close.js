@@ -1,0 +1,56 @@
+// point 86: right-click closes menus (stats, problems, build selection); 87: problems grouped by priority; 88: split goals
+const { chromium } = require('playwright');
+const fs = require('fs');
+(async () => {
+  const br = await chromium.launch();
+  const pg = await br.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs = []; let fails = 0;
+  pg.on('pageerror', e => errs.push(e.message));
+  const ok = (c, name, d) => { console.log((c ? 'PASS ' : 'FAIL ') + name + (d !== undefined ? ' · ' + JSON.stringify(d) : '')); if (!c) fails++; };
+  await pg.goto('http://localhost:8765/index.html');
+  await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
+  await pg.evaluate(() => window.__game.setSpeed(0));
+  await pg.keyboard.press('Escape');
+  await pg.addScriptTag({ content: fs.readFileSync(__dirname + '/lib.js', 'utf8') });
+  const hidden = id => pg.evaluate(i => document.getElementById(i).classList.contains('hidden'), id);
+  // statistics
+  await pg.keyboard.press('t'); await pg.waitForTimeout(200);
+  const st0 = await hidden('modal');
+  await pg.mouse.click(720, 450, { button: 'right' }); await pg.waitForTimeout(200);
+  ok(!st0 && await hidden('modal'), 'right-click closes the statistics screen');
+  // problems
+  await pg.click('#btnProb'); await pg.waitForTimeout(200);
+  const p0 = await hidden('probs');
+  await pg.mouse.click(720, 450, { button: 'right' }); await pg.waitForTimeout(200);
+  ok(!p0 && await hidden('probs'), 'right-click closes the problems list');
+  // build selection
+  await pg.keyboard.press('2'); await pg.waitForTimeout(200);
+  const f0 = await hidden('fly');
+  await pg.mouse.click(300, 300, { button: 'right' }); await pg.waitForTimeout(200);
+  ok(!f0 && await hidden('fly'), 'right-click closes the build selection');
+  // right-click on a panel (not the map) also closes
+  await pg.keyboard.press('t'); await pg.waitForTimeout(200);
+  const box = await pg.evaluate(() => { const r = document.querySelector('#modal .sheet').getBoundingClientRect(); return [r.x + 40, r.y + 40]; });
+  await pg.mouse.click(box[0], box[1], { button: 'right' }); await pg.waitForTimeout(200);
+  ok(await hidden('modal'), 'right-click on the sheet itself closes it');
+  // problems grouped: unconnected building is urgent, full storage is minor
+  const r = await pg.evaluate(() => {
+    const { G, gat } = H, S = G.S; S.money = 1e5;
+    const f = gat('farm', 'millbrook');
+    const f2 = gat('farm', 'millbrook'); f2.state = 'full';
+    const L = collectProblems(); const a = L.find(p => p.id === f.id), b = L.find(p => p.id === f2.id);
+    probOpen = true; renderProblems(true);
+    return { a: a && a.sev, b: b && b.sev, heads: [...document.querySelectorAll('#probs .prg')].map(e => e.textContent) };
+  });
+  ok(r.a === 2 && r.heads.some(h => h.startsWith('Urgent')), 'unconnected building is listed under Urgent', r);
+  // point 88: chapter 1 bricks and planks are separate goals; an older save's ticks shift along
+  const g = await pg.evaluate(() => {
+    const C = CHAPTERS[0], i = C.goals.findIndex(G => G.t === 'Deliver 15 bricks'), j = C.goals.findIndex(G => G.t === 'Deliver 15 planks');
+    const d = serialize(); d.chapter = 1; d.cdone = [1, 1, 1, 1, 1, 1]; delete d.g1s; deserialize(d);
+    return { i, j, n: C.goals.length, cd: S.cdone.map(x => x ? 1 : 0).join('') };
+  });
+  ok(g.i === 4 && g.j === 5 && g.n === 8 && g.cd === '1111111', 'bricks and planks are two goals; old save ticks shift', g);
+  ok(errs.length === 0, 'no page errors', errs);
+  console.log(fails ? fails + ' failed' : 'all passed');
+  await br.close();
+})();

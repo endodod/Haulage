@@ -62,6 +62,16 @@ _Done: each road tile stores its connections (`S.rc`, a bit per direction, saved
 So it's clear why trucks park when a town is stocked: each wanted good shows "9/12" (on the shelf / shelf size) and "−4.8/d" (eaten per day, with festival and winter-coal factors), the Wants heading says the shelf size, and a line explains that trucks only bring more when there is room.
 _Done: `townEatDay` in `sim.js`, Wants rows in `ui.js` (inspector), `.v.shelf` / `.v.eat` CSS in `index.html`._
 
+## ~~86. Right-click closes menus~~ `[x]` (user, 2026-12-15)
+Right-clicking anywhere closes the topmost open thing, one layer per click, the same as Esc: statistics, ledger, research, fleet, event log and other sheets, the menu, the problems list, the build selection (the whole flyout at once), road/demolish tools, then the inspector. Text fields keep the browser menu; a right-drag on the map still pans.
+_Done: `closeTopUI` in `ui.js`, used by Esc, right-click on the map and a window `contextmenu` listener. Esc now also closes the problems list. Test `tools/playtest/ui-close.js`._
+
+## ~~87. Problems list grouped by priority~~ `[x]` (user, 2026-12-15)
+_Done: the list has Urgent / Needs attention / Minor sections. Urgent: not connected to a road, no depot on the network, fires, cave-ins, depleted, neglected towns. Needs attention: towns short of goods, waiting for inputs, busy depots, spoiling, breakdowns, junctions, worn roads. Minor: storage full, warehouse full, seasonal rests, idle trucks. The badge counts only the first two. `collectProblems` / `renderProblems` in `qol.js`. Test `ui-close.js`._
+
+## ~~88. One chapter goal per task~~ `[x]` (user, 2026-12-15)
+_Done: chapter 1's "Deliver 15 bricks and 15 planks" is now two goals with their own progress and hints (it was the only combined goal). Older chapter 1 saves get their goal ticks shifted (`g1s` flag in `deserialize`). Test `ui-close.js`._
+
 ## 68. How to play rework: searchable in-game wiki `[ ]` (user request 2026-12-14)
 Replace the How to play screen (`H`) with a full in-game wiki: a search box at the top and one article per game mechanic (every transport and link type, belts, pipelines, multi-stop and loop lines, fuel, breakdowns, tolls, congestion and highways, depots and hubs, each production chain and good, towns, wants, saturation, happiness, pollution, workers, villages, landmarks, seasons and day/night, hazards, survey, rival, contracts and relief, money, loans, upkeep, hardships, fashions, road wear, bandits, weak bridges, specialties, exhibition, lighthouses, research, stars and difficulty). Articles list the real numbers from the code (costs, rates, research chapter), so they stay correct when balance changes, and link to each other and to the matching building or research. Searching matches titles, text and good/building names. Builds on the "Systems guide" from point 13 (`GUIDE` in `ui.js`) and fits with first-time tips (64), whose tips can link to their article.
 ## ~~53. Sound upgrade and music theme~~ `[x]` (user request) done on `claude/project-thread-x3r6po`, in `audio.js` (all Web Audio, no files). Test `tools/playtest/sound.js`.

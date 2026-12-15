@@ -76,7 +76,7 @@ function newGame(mode, rival) {
     hist: [], today: freshToday(), chapSum: [], evlog: [], ow: {},
     money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), rc: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
     links: [], belts: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
-    chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
+    g1s: 1, chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
   if (S.mode === 'free') { S.chapter = CHAPTERS.length; S.money = 8000; S.deadline = 1e9; }
   BY.clear(); entOf = new Int32Array(MW * MH);
   TOWNS.forEach((T, ti) => {
@@ -1726,7 +1726,8 @@ const CHAPTERS = [
       { t: 'Build a Bakery', h: 'Bakeries turn 2 wheat into bread. It’s under <b>Produce</b>.', p: () => cnt('bakery'), n: 1 },
       { t: 'Build a Truck Depot', h: 'Trucks serve every building on the depot’s road network. Press <b>Q</b> and drag to build roads.', p: () => cnt('depot'), n: 1 },
       { t: 'Deliver 20 bread to Millbrook', h: 'Connect farm, bakery, depot and Millbrook’s street with roads.', p: () => tg('millbrook', 'bread'), n: 20 },
-      { t: 'Deliver 15 bricks and 15 planks', h: 'Clay lies on the river banks, forests to the north and west.', p: () => Math.min(del('bricks'), del('planks')), n: 15, want: ['bricks', 'planks'] },
+      { t: 'Deliver 15 bricks', h: 'Clay lies on the river banks. A Brick Kiln fires 2 clay into bricks.', p: () => del('bricks'), n: 15, want: ['bricks'] },
+      { t: 'Deliver 15 planks', h: 'Forests grow to the north and west. A Sawmill saws 2 logs into planks.', p: () => del('planks'), n: 15, want: ['planks'] },
       { t: 'Supply Ashford with 20 goods', h: 'Ashford lies across the river. Bridges span up to 5 tiles.', p: () => tgo('ashford'), n: 20 },
       { t: 'Grow Millbrook to level 3', h: 'Towns grow from steady deliveries. Keep everything they want in stock.', p: () => tl('millbrook') >= 3 ? 1 : 0, n: 1 },
     ] },
@@ -1964,7 +1965,7 @@ function oldSaveFound() {
     return had;
   } catch (e) { return false; }
 }
-const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow', 'roadGoal',
+const SCALARS = ['g1s', 'money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow', 'roadGoal',
   'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast', 'junc'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
@@ -1986,6 +1987,9 @@ function deserialize(data) {
     S.bld.length = 0; BY.clear(); S.occ.fill(0); S.road.fill(0); S.rc.fill(0); entOf.fill(0); S.trucks.length = 0; S.depotN = 0;
     for (const k of SCALARS) if (data[k] !== undefined) S[k] = data[k];
     S.stats = Object.assign(freshStats(), data.stats || {});
+    // point 88: chapter 1's "bricks and planks" goal became two goals (index 4 and 5): shift ticks of older saves
+    if (!data.g1s && S.chapter === 1 && !S.chal && Array.isArray(S.cdone) && S.cdone.length > 4) { const c = S.cdone; S.cdone = [...c.slice(0, 5), c[4], ...c.slice(5)]; }
+    S.g1s = 1;
     if (!S.mode) S.mode = 'campaign';
     if (!S.chs) S.chs = { spoil0: S.stats.spoiled, failed: 0, missed: 0 };
     S.today = Object.assign(freshToday(), S.today || {}); if (!S.chapSum) S.chapSum = [];

@@ -169,14 +169,16 @@ function collectProblems() {
       continue;
     }
     const st = buildingStatus(b);
-    if (b.kind === 'warehouse' && sum(b.store) >= whCap(b) * .95) { out.push({ id: b.id, sev: 1, ico: '📦', t: bName(b), m: 'Warehouse full' }); continue; }
+    if (b.kind === 'warehouse' && sum(b.store) >= whCap(b) * .95) { out.push({ id: b.id, sev: 0, ico: '📦', t: bName(b), m: 'Warehouse full' }); continue; }
     if (b.kind === 'depot' && b.net >= 0) {
       const mine = S.trucks.filter(t => t.depot === b.id);
       if (mine.length && mine.every(t => t.state === 'home') && S.t - (b.born || 0) > DAY / 2) { out.push({ id: b.id, sev: 0, ico: '🚚', t: bName(b), m: `All ${mine.length} trucks idle: nothing to haul here` }); continue; }
     }
     if (st.t === 'bad' || st.t === 'warn') {
       const ico = { link: '🔗', truck: '🚚', busy: '⏳', spoil: '🦠', want: '⏸', full: '📦', cave: '⛏', snow: '❄' }[st.icon] || '⚠';
-      out.push({ id: b.id, sev: st.t === 'bad' ? 2 : 1, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
+      // point 87: unconnected buildings and missing depots are urgent; full storage and seasonal rests are minor
+      const sev = st.t === 'bad' || st.icon === 'link' || st.icon === 'truck' ? 2 : st.icon === 'full' || st.icon === 'snow' ? 0 : 1;
+      out.push({ id: b.id, sev, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
     }
   }
   if (typeof harderProblems === 'function') out.push(...harderProblems()); // point 58: worn roads
@@ -195,7 +197,12 @@ function renderProblems(force) {
   el.classList.remove('hidden');
   let h = `<h4>Problems · ${probList.length}</h4>`;
   if (!probList.length) h += '<p class="muted">Everything is running smoothly.</p>';
-  h += probList.slice(0, 40).map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
+  const PRG = [[2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
+  let shown = 0;
+  for (const [sv, name] of PRG) {
+    const l = probList.filter(p => p.sev === sv).slice(0, Math.max(0, 40 - shown)); if (!l.length) continue; shown += l.length;
+    h += `<div class="prg s${sv}">${name} · ${probList.filter(p => p.sev === sv).length}</div>` + l.map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
+  }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
 function toggleProblems() { probOpen = !probOpen; HOOK.sound('click'); renderProblems(true); }
