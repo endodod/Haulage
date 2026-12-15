@@ -512,7 +512,7 @@ In road mode, Alt-drag (or a toggle in the road card) makes a road one-way in th
 ## 73. Traffic goals and a road score `[ ]`
 A small goal per chapter from chapter 3 on, like "no junction with a queue of 4+ trucks for 3 days" or "average truck speed above 80% in Ashford", and a road score in the statistics screen (average truck speed, worst junctions, time lost to traffic per day). Gives the network-design side its own reward, and point 12 a number to balance against.
 
-## 75. Full event log `[ ]` (user request 2026-12-14)
+## ~~75. Full event log~~ `[x]` (user request 2026-12-14), done: key `E` or the list button in the top bar (with an unread badge), clicking a toast opens it too. Every toast except error beeps is kept in `S.evlog` (saved, last 500) with day, time, category, region and a place (the first town or region named, or `HOOK.toastAt(x, y)` before a toast). Grouped by day, newest first; filters by category and region, a search box, entries expand to details with Show on map. Code `eventlog.js`, test `tools/playtest/eventlog.js`. Possible follow-up: call `HOOK.toastAt` from more toasts (breakdowns, bandits, hazards) so they jump to the exact spot instead of the nearest named town.
 A complete, expandable log of everything that happened, opened from the top bar or a key: every toast (events, hazards, contracts, goals, town level-ups and declines, bandits, breakdowns, rival moves, research, money warnings) kept with day and time, grouped by day, newest first. Each entry expands to its details and has a "Show" button that jumps the camera to the place. Filters by type and region, a search box, kept in the save (capped, e.g. the last 500 entries). Builds on `S.log`, which already exists.
 
 ## 76. UI overhaul `[ ]` (user request 2026-12-15)
