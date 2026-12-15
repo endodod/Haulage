@@ -274,8 +274,8 @@ Bot: `tools/playtest/bot.js` (builds whatever a town's network is short of, pays
 
 ### Open (for later, not done)
 - **Bot gaps, not game problems:** the bot never finishes "Hold 45 goods in warehouses" (ch. 4), Frostholm's winter coal (ch. 5), tools and lanterns (ch. 6), furniture (it doesn't build the wool → cloth chain), Vinerest (ch. 9) and Kingsport level 4 (ch. 10). Each miss adds 8+ days of upkeep, so its late money is still negative. The next step for 12 is teaching it those chains, then re-tuning late goals and timers with real numbers.
-- **Choice for the user:** at reputation 0 the company folds (game over). For cozy play, consider making 0 reputation only stop new contracts and lower prices, with no game over (or only in challenges).
-- **Choice for the user:** gatherers outpace workshops by about 2 to 1 in the bot's networks (clay, logs, wheat pile up). Either fine as is (more choice), or lower gatherer speed a little.
+- ~~**Choice for the user:** at reputation 0 the company folds (game over).~~ `[x]` **Decided (user, 2026-12-15): keep.** Reputation 0 still ends the game in normal play.
+- ~~**Choice for the user:** gatherers outpace workshops by about 2 to 1 in the bot's networks.~~ `[x]` **Decided (user, 2026-12-15): keep** gatherers at their current speed.
 - Endless levels, second landmarks, loops and late goal counts from the notes below still want a check once the bot gets that far.
 
 Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, ending money and reputation per chapter in a table; tune until each chapter is beatable. Depends on: 11.
