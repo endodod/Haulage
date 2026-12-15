@@ -510,7 +510,7 @@ Make road layout a puzzle of its own: where roads meet, how wide they are and wh
 ## ~~69. Junctions that slow traffic~~ `[x]` done: a road tile with 3 or 4 road neighbours (building entrances don't count) is a junction; trucks on it drive at 70%, ×0.75 more for each other truck on it (min 35%). A queue of 4+ trucks on and next to a junction counts as busy; 30 s busy over today and yesterday puts "Busy junction" in the problems list. Traffic view (M) marks junctions with ◆ (red and the queue when busy). Code `roads.js` (`juncMap`, `junctionMult`, `juncTick`), hooked into `updateTruck` and `tick`. Each day also records the average truck speed share and the truck-seconds lost to traffic (for 73). Numbers to tune in point 12. Test `tools/playtest/roads.js`.
 A road tile with 3 or 4 road neighbours is a junction. Trucks slow down crossing it (say 70% speed), and more when several trucks arrive at once (they take turns, so a busy junction queues). Junctions show in the traffic view with a small marker and a "busy junction" warning in the problems list. This is the base the next points fix; tune with point 12.
 
-## 70. Roundabouts and traffic lights `[ ]`
+## 70. Roundabouts and traffic lights `[~]` (claude/project-thread-1xybu2)
 Two junction upgrades, placed by clicking a junction in road mode (research *Traffic Control*, chapter 3). **Roundabout** (3 × 3 tiles, $120): no stop, trucks flow through at 90% speed, but it takes the space. **Traffic lights** ($80, 1 tile): turns alternate in phases, so a busy junction stops jamming but each truck may wait a short time; a light can favour one direction from its panel (the main road gets the longer green). Both drawn on the map; trucks visibly queue at red.
 
 ## ~~71. Multi-lane roads and fast lanes~~ `[x]`
