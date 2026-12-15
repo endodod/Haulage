@@ -130,7 +130,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     const { G } = H; G.completeChapter(); G.completeChapter();
     document.querySelectorAll('[data-act="close"]').forEach(b => b.click());
     const r = { ch: G.S.chapter, g1: roadGoal() };
-    renderGoal(); r.card = document.getElementById('goal').textContent;
+    const gc = goalCollapsed; goalCollapsed = false; renderGoal(); r.card = document.getElementById('goal').textContent; goalCollapsed = gc; renderGoal(); // the bonus goal shows on the expanded card
     // three good days in a row finish it (fake days: 85% speed, 5 truck-minutes on the road, no jams)
     const m0 = G.S.money, rep0 = G.S.rep;
     const day = ok => ({ d: 99, tsp: ok ? 85 : 50, tmv: 300, tlost: 40, jb: {}, tvr: { 3: ok ? 85 : 50 } });
