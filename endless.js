@@ -4,13 +4,21 @@
 // adds one more wanted good and needs more growth points, and more village sites keep appearing.
 // sim.js / econ.js / ui.js call townMaxLvl, townWantsAt and lvlPts from here.
 
-const ENDLESS_MAX = 12;       // highest town level in endless play
+const ENDLESS_MAX = 15;       // highest town level in endless play
+const TOWN_MAX = 12;          // point 105: highest town level in the campaign (every town grows past its old top)
+const LVL_GROW = 1.5;         // growth points past the table grow by this factor a level
 const ENDLESS_GOODS = ['pottery', 'paper', 'glass', 'tools', 'furniture', 'cheese', 'wine', 'cloth', 'saltfish', 'lanterns', 'cider', 'honey', 'candles', 'stonework',
   'shoes', 'finecloth', 'remedies', 'books', 'clocks', 'tea', 'spices', 'jewellery'];
 const endlessOn = () => isFree() || (!!S.won && S.chapter >= CHAPTERS.length);
-const townMaxLvl = b => endlessOn() ? Math.max(ENDLESS_MAX, TOWNS[b.town].wants.length) : TOWNS[b.town].wants.length;
-// growth points for the next level; past the table they grow by 60% a level
-const lvlPts = lvl => lvl <= LVL_PTS.length ? LVL_PTS[lvl - 1] : Math.round(LVL_PTS[LVL_PTS.length - 1] * 1.6 ** (lvl - LVL_PTS.length) / 10) * 10;
+const townMaxLvl = b => Math.max(endlessOn() ? ENDLESS_MAX : TOWN_MAX, TOWNS[b.town].wants.length);
+// growth points for the next level; past the table they grow by 50% a level
+const lvlPts = lvl => lvl <= LVL_PTS.length ? LVL_PTS[lvl - 1] : Math.round(LVL_PTS[LVL_PTS.length - 1] * LVL_GROW ** (lvl - LVL_PTS.length) / 10) * 10;
+// point 105: variety gate. A level-L town only grows when L different wanted goods are on its shelves.
+// Below its old top level only goods you can make count (keeps early chapters as they were);
+// from the old top on, every wanted good counts, so new research is what lets it grow further.
+const growNeed = b => b.lvl < TOWNS[b.town].wants.length ? Math.min(b.lvl, townWantsOpen(b).length) : Math.min(b.lvl, townWants(b).length);
+const growHave = b => townWants(b).filter(g => b.stock[g] > 0).length;
+const growReady = b => growHave(b) >= growNeed(b);
 // the extra goods a town asks for past its top level, in a fixed order per town
 const extraCache = new Map();
 function endlessExtra(T) {

@@ -290,11 +290,11 @@ const fs = require('fs');
   r = await pg.evaluate(() => {
     const G = window.__game; G.newGame('free'); const S = G.S; S.nextEvent = 1e12;
     const mb = G.townById('millbrook'), T = TOWNS[mb.town], top = T.wants.length;
-    mb.lvl = top; mb.pts = 1e6; growHouses(mb);
+    mb.lvl = top; mb.pts = 1e6; growHouses(mb); for (const g in GOODS) mb.stock[g] = 5; // point 105: growth needs variety
     deliver(mb, 'bread', 1, null);
     const lvl = mb.lvl, extra = townWants(mb).filter(g => !T.wants[top - 1].includes(g));
-    // a campaign town in chapter 9 stops at its top level
-    G.newGame(); const c = G.townById('millbrook'); G.S.chapter = 9; G.S.nextEvent = 1e12; c.lvl = top; c.pts = 1e6; deliver(c, 'bread', 1, null);
+    // point 105: a campaign town in chapter 9 grows past its old top too, up to TOWN_MAX
+    G.newGame(); const c = G.townById('millbrook'); G.S.chapter = 9; G.S.nextEvent = 1e12; c.lvl = top; c.pts = 1e6; for (const g in GOODS) c.stock[g] = 5; deliver(c, 'bread', 1, null);
     const campLvl = c.lvl, campMax = townMaxLvl(c);
     // free play: village sites keep coming after the first nine
     G.newGame('free'); G.S.nextEvent = 1e12;
@@ -302,9 +302,9 @@ const fs = require('fs');
     for (let k = 0; k < 14; k++) { const b = spawnVillageSite(); if (!b) break; keys.push(TOWNS[b.town].key); foundVillage(b); }
     const v0 = G.townById('v-' + keys[0]);
     G.saveGame(); G.loadGame();
-    return { top, lvl, extra, campLvl, campMax, sites: keys.length, endlessSite: keys.some(k => ENDLESS_SITES.some(e => e.key === k)), saved: G.S.villages.length, pts: [lvlPts(4), lvlPts(5), lvlPts(6)] };
+    return { top, lvl, extra, campLvl, campMax, TOWN_MAX, sites: keys.length, endlessSite: keys.some(k => ENDLESS_SITES.some(e => e.key === k)), saved: G.S.villages.length, pts: [lvlPts(4), lvlPts(5), lvlPts(6)] };
   });
-  check('endless free play: towns grow past their top level with new wants; more village sites; campaign towns stop at the top', r.lvl > r.top && r.extra.length === r.lvl - r.top && r.campLvl === r.top && r.campMax === r.top && r.sites > 9 && r.endlessSite && r.saved === r.sites && r.pts[2] > r.pts[1], r);
+  check('endless free play: towns grow past their top level with new wants; more village sites; campaign towns go to TOWN_MAX', r.lvl > r.top && r.extra.length === r.lvl - r.top && r.campLvl === r.TOWN_MAX && r.campMax === r.TOWN_MAX && r.sites > 9 && r.endlessSite && r.saved === r.sites && r.pts[2] > r.pts[1], r);
 
   // ---- 45.C vehicle graphics: reefer/long trucks, wagons by cargo, train smoke, night lights
   await fresh();
