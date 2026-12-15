@@ -16,14 +16,16 @@ The working list for Little Haulage. When the user says "continue working", take
 
 ## High priority
 
-## 65. EMERGENCY bug: trucks get stuck on a road corner `[ ]` (user report 2026-12-14)
+## ~~65. EMERGENCY bug: trucks get stuck on a road corner~~ `[x]` (user report 2026-12-14)
 Three trucks jammed at a bend in a road and stopped moving (screenshot: `docs/bug-trucks-stuck-corner.png`; trucks bunched on the inside of a 90° corner next to two farms and a workshop). Find why trucks at a corner stop for good (truck-to-truck blocking/spacing, a deadlock where each waits for the one ahead, or congestion/road-wear/heavy-bridge slowdowns multiplying to zero), fix it, and add a playtest that drives several trucks through a tight corner and checks they all get through.
+_Done: cause was the deadlock way-out in `updateTruck` (`sim.js`): trucks meeting at a corner or junction waited for each other, and a truck held up for 2.5 s was let through for only one frame, so it crept a fraction of a pixel every 2.5 s and looked frozen (stops of 45 to 110 s in busy corners). Now two trucks that wait for each other resolve at once (the older goes first), and any truck held up 2.5 s drives on for 1.5 s. Test `tools/playtest/traffic.js`: 5 minutes of busy traffic (turns, straight runs, U-turns) through a corner, a T and a crossing; longest stop is now under 7 s._
 
 ## ~~66. Per-resource tab in the statistics screen~~ `[x]` PRIORITY (user request 2026-12-14), done: statistics screen (`T`) has Overview / Per resource tabs; pick a good to see made, used by workshops, delivered, spoiled or lost, income and stock per day, plus the buildings that make and use it, towns that want it and deliveries per town. New daily fields in `S.hist` (`mk`, `us`, `rv`, `lo`, `st`; older days just lack them), `madeAdd` / `lostAdd` / `stockNow` in `sim.js`, UI `resStats` in `stats.js`, test in `tools/playtest/ui-qol.js`.
 A new tab in the statistics screen (`T`, `stats.js`): pick a resource and see its numbers over time: made, used by workshops, delivered to towns, stockpiled, spoiled or lost, and income from it, plus which buildings make and use it.
 
-## 67. Per-second rates in each building's panel `[ ]` PRIORITY (user request 2026-12-14)
+## ~~67. Per-second rates in each building's panel~~ `[x]` PRIORITY (user request 2026-12-14)
 Every gatherer and workshop panel shows its rates per second (and per day): output per second, and for workshops each input needed per second, at its current level, specialisation, research, staffing and season. So the player can work out how many farms feed one bakery and set up efficient production lines.
+_Done: gatherer and workshop panels have a "Rates now, while working" block: output per second and per day, and for workshops each input per second and per day plus how many level-1 gatherers of that good it takes to feed it ("≈ 1.6 lvl-1 farms"). Counts level, yield, specialisation (big/fast/efficient), adjacency, research, staffing and season. `bldRates` / `baseGatherRate` in `sim.js`, `ratesHTML` in `ui.js`. Test in `tools/playtest/ui-qol.js`._
 
 
 ## 68. How to play rework: searchable in-game wiki `[ ]` (user request 2026-12-14)

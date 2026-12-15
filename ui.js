@@ -179,6 +179,18 @@ function select(id) {
   el.classList.remove('hidden'); el._h = '';
   renderInspector(true);
 }
+// Point 67: per-second (and per-day) rates in the building panel, so production lines can be planned
+const fmtRate = r => r >= 10 ? r.toFixed(0) : r >= 1 ? r.toFixed(1) : r >= .1 ? r.toFixed(2) : r > 0 ? r.toFixed(3) : '0';
+function ratesHTML(b) {
+  const R = bldRates(b); if (!R) return '';
+  const line = (g, r, sign, extra) => `<div class="rate">${gdot(g)}<span>${sign}${fmtRate(r)}/s</span><span class="muted">${sign}${fmtRate(r * DAY)}/day${extra || ''}</span></div>`;
+  let h = `<div class="rates"><div class="muted rh">Rates now, while working</div>${line(R.g, R.out, '+')}`;
+  if (R.inp) for (const g in R.inp) {
+    const base = baseGatherRate(g), n = base && base.r > 0 ? R.inp[g] / base.r : 0;
+    h += line(g, R.inp[g], '−', n ? ` · ≈ ${n < 10 ? n.toFixed(1) : Math.round(n)} lvl-1 ${KINDS[base.kind].name.toLowerCase()}${n > 1.05 ? 's' : ''}` : '');
+  }
+  return h + '</div>';
+}
 const bar = (v, cls) => `<div class="bar ${cls || ''}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 function renderInspector(force) {
   const el = $('insp');
@@ -195,12 +207,13 @@ function renderInspector(force) {
     const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
+    h += ratesHTML(b);
     h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${K.season ? ' · summer and autumn only' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
     const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
     h += `<div class="sec"><h4>Recipe · ${(K.time / sp).toFixed(1)}s</h4><div class="recipe">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gchip(g)).join('<span class="ar">+</span>')}<span class="ar">→</span>${gchip(K.out)}</div>`;
-    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div></div>`;
+    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div>${ratesHTML(b)}</div>`;
     h += `<div class="sec"><h4>Inputs</h4>` + Object.keys(K.inp).map(g => `<div class="row">${gdot(g)}${bar((b.inp[g] || 0) / inCap(b), 'b')}<span class="v">${Math.floor(b.inp[g] || 0)} / ${inCap(b)}</span></div>`).join('') + `</div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (b.kind === 'depot') {
