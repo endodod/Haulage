@@ -63,6 +63,14 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
       const b2 = G.placeBuilding('depot', b2x, by, 0);
       o.entAuto = !!b2 && roadLink(b2.ent, 0);
     }
+    // bug 2026-12-15: a building on its own shows as not connected, and a road dragged up beside its entrance joins it
+    {
+      const K = KINDS.depot, bx = x0 + 12, by = y0 + 6, b3 = G.placeBuilding('depot', bx, by, 0);
+      ensureNets(); o.loneNoNet = !!b3 && b3.net < 0 && buildingStatus(b3).icon === 'link';
+      const ex = b3.ent % MW, ey = (b3.ent / MW) | 0;
+      drag([ex + 4, ey + 1], [ex, ey + 1]); ensureNets();
+      o.besideJoins = roadLink(b3.ent, 0) && b3.net >= 0 && b3.net === comp[idx(ex + 4, ey + 1)];
+    }
     // save and load keep the links; old saves without links connect neighbours as before
     const d = serialize();
     deserialize(JSON.parse(JSON.stringify(d))); ensureNets();
@@ -80,7 +88,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     return o;
   });
   ok(!r.none, 'found open land', r);
-  for (const k of ['apart', 'noJunc', 'noRoute', 'joined', 'juncAt', 'stillApart', 'stubApart', 'freeLink', 'unlinked', 'saveKeeps', 'oldSave', 'town', 'entPlaced', 'entNone', 'entBoth', 'entOnly', 'entAuto', 'save84', 'saveEnt']) ok(r[k], k);
+  for (const k of ['apart', 'noJunc', 'noRoute', 'joined', 'juncAt', 'stillApart', 'stubApart', 'freeLink', 'unlinked', 'saveKeeps', 'oldSave', 'town', 'entPlaced', 'entNone', 'entBoth', 'entOnly', 'entAuto', 'save84', 'saveEnt', 'loneNoNet', 'besideJoins']) ok(r[k], k);
   ok(!errs.length, 'no page errors', errs.slice(0, 3));
   await br.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');

@@ -264,6 +264,17 @@ function entAutoLink(b) {
   if (near.length === 1) { linkPath([i, near[0]]); roadsChanged(); }
   return near.length;
 }
+// a road dragged up beside an entrance that joins no road yet joins it (bug 2026-12-15: a road built to the
+// tile next to the entrance left the building on its own, so its depot trucks never left). Entrances that
+// already use a road keep it (point 93); the drag ends are tried first, so a road that ends there wins.
+function entJoinRoad(tiles) {
+  let n = 0; const order = tiles.length > 1 ? [tiles[tiles.length - 1], tiles[0], ...tiles.slice(1, -1)] : tiles;
+  for (const t of order) for (let d = 0; d < 4; d++) {
+    const e = nbTile(t, d); if (e < 0 || !entOf[e] || S.rc[e] || !S.road[t] || S.occ[t] || entOf[t]) continue;
+    n += linkPath([e, t]);
+  }
+  return n;
+}
 // a drag from an entrance onto a road it already joins: that road becomes its only connection
 function entOnly(i, k) {
   const keep = adjDir(i, k); if (!entOf[i] || keep < 0 || !roadLink(i, keep)) return 0;
@@ -310,7 +321,7 @@ function ensureNets() {
     }
     c++;
   }
-  for (const b of S.bld) b.net = S.road[b.ent] ? comp[b.ent] : -1;
+  for (const b of S.bld) b.net = S.road[b.ent] && (S.rc[b.ent] || isDeco(b.kind)) ? comp[b.ent] : -1; // an entrance joined to no road is not on any network (shows "Connect the entrance")
   netsDirty = false; bldVersion++;
 }
 function field(b) {
@@ -435,7 +446,7 @@ function buildRoad(plan) {
   if (!plan.ok) return false;
   let n = 0;
   for (const i of plan.tiles) if (!S.road[i]) { S.road[i] = 1; n++; }
-  const nl = linkPath(plan.tiles);
+  const nl = linkPath(plan.tiles) + entJoinRoad(plan.tiles);
   if (!n && !nl) return false;
   spend(plan.cost);
   roadsChanged();
