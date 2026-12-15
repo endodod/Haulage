@@ -55,6 +55,66 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
   await pg.screenshot({ path: 'v_junctions.png' });
   await pg.keyboard.press('m'); await pg.keyboard.press('m');
 
+  // ---- 72. one-way roads ----
+  const o = await ev(() => {
+    const { G } = H; G.S.money = 50000;
+    const T = H.T('millbrook'), x0 = T.x - 14, y0 = T.y + 10, i = (x, y) => y * MW + x;
+    for (let y = y0; y <= y0 + 12; y++) for (let x = x0; x <= x0 + 8; x++) G.S.road[i(x, y)] = 0;
+    // a ring road 6 x 6 with a dead-end spur
+    const ring = []; for (let x = x0; x <= x0 + 5; x++) ring.push(i(x, y0)); for (let y = y0 + 1; y <= y0 + 5; y++) ring.push(i(x0 + 5, y)); for (let x = x0 + 4; x >= x0; x--) ring.push(i(x, y0 + 5)); for (let y = y0 + 4; y >= y0 + 1; y--) ring.push(i(x0, y));
+    for (const t of ring) G.S.road[t] = 1;
+    const spur = [i(x0 + 2, y0 + 6), i(x0 + 2, y0 + 7), i(x0 + 2, y0 + 8)]; for (const t of spur) G.S.road[t] = 1;
+    roadsChanged(); ensureNets();
+    const r = {};
+    r.deadEnd = setOneWay([i(x0 + 2, y0 + 5), ...spur]);
+    r.deadEndKept = Object.keys(G.S.ow).length;
+    // the top side runs east only
+    const top = ring.slice(0, 6);
+    r.topWhy = setOneWay(top);
+    r.marked = Object.keys(G.S.ow).length;
+    r.east = canGo(top[1], top[2], 3); r.west = canGo(top[2], top[1], 1);
+    // from the top-left corner to the top-right corner: 5 tiles east; back the other way must go round
+    const fb = (t) => ({ id: -900 - t, ent: t });
+    const there = pathTiles(top[0], fb(top[5])), back = pathTiles(top[5], fb(top[0]));
+    r.there = there && there.length; r.back = back && back.length;
+    r.backOk = back && back.every((t, k) => k === 0 || canGo(back[k - 1], t, dirOf(back[k - 1], t)));
+    // congestion counts half on one-way tiles
+    const fake = (t) => ({ x: (t % MW + .5) * TS, y: (((t / MW) | 0) + .5) * TS, state: 'move' });
+    const tr = [0, 0, 0, 0, 0, 0, 0].map(() => fake(top[2])); G.S.trucks.push(...tr); congestTick();
+    r.cm = congestMult(tr[0]);
+    const tr2 = [0, 0, 0, 0, 0, 0, 0].map(() => fake(ring[8])); G.S.trucks.push(...tr2); congestTick();
+    r.cm2 = congestMult(tr2[0]);
+    G.S.trucks.length = 0; congestTick();
+    // toggling the same drag again makes it two-way
+    r.undo = setOneWay(top); r.afterUndo = Object.keys(G.S.ow).length;
+    setOneWay(top);
+    // cutting the ring leaves no way back: the marks are dropped
+    G.S.road[ring[10]] = 0; roadsChanged(); owCheck(); r.afterCut = Object.keys(G.S.ow).length;
+    G.S.road[ring[10]] = 1; roadsChanged(); owCheck(); setOneWay(top);
+    r.final = Object.keys(G.S.ow).length;
+    r.x0 = x0; r.y0 = y0;
+    return r;
+  });
+  ok(o.deadEnd && o.deadEndKept === 0, 'a one-way dead end is refused with a reason', o.deadEnd);
+  ok(!o.topWhy && o.marked === 5 && o.east && !o.west, 'a ring side becomes one-way (all but the last dragged tile)', [o.topWhy, o.marked, o.east, o.west]);
+  ok(o.there === 6 && o.back > 6 && o.backOk, 'routes follow the arrows: the way back goes round the ring', [o.there, o.back]);
+  ok(o.cm > o.cm2, 'a one-way road counts half the trucks for congestion', [o.cm, o.cm2]);
+  ok(!o.undo && o.afterUndo === 0, 'dragging again makes it two-way');
+  ok(o.afterCut === 0 && o.final === 5, 'a road change that leaves no way back turns the one-way tiles two-way', [o.afterCut, o.final]);
+  await ev(() => H.G.saveGame()); await pg.reload(); await boot();
+  const ow2 = await ev(() => Object.keys(H.G.S.ow).length);
+  ok(ow2 === 5, 'one-way roads survive save and load', ow2);
+  // real trucks on a network with a one-way loop keep delivering
+  const del = await ev(() => {
+    const { G, run } = H; G.setSpeed(0); const d0 = G.S.stats.del.bread || 0;
+    // make one side of the town street loop one-way if possible: reuse the ring above, just run
+    run(60); return [(G.S.stats.del.bread || 0) - d0, G.S.trucks.filter(t => t.state !== 'home').length];
+  });
+  ok(del[0] > 0, 'trucks keep delivering', del);
+  await ev(([x0, y0]) => { H.G.cam.x = (x0 + 3) * 32; H.G.cam.y = (y0 + 1) * 32; H.G.cam.z = H.G.cam.tz = 1.4; }, [o.x0, o.y0]);
+  await pg.waitForTimeout(400);
+  await pg.screenshot({ path: 'v_oneway.png' });
+
   ok(!errs.length, 'no page errors', errs);
   await br.close();
   if (fails) { console.log(fails + ' failed'); process.exit(1); }

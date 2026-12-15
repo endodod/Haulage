@@ -1653,7 +1653,7 @@ function render(t, rdt) {
   drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
   drawRails(ctx);
-  drawRoads(ctx);
+  drawRoads(ctx); drawOneWay(ctx); // one-way arrows (point 72, roads.js)
   if (typeof drawWear === 'function') drawWear(ctx); // point 58
   drawBelts(ctx, t);
   watchBuildings(t);

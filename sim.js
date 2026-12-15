@@ -62,7 +62,7 @@ function newGame(mode, rival) {
   { const tb = typeof document !== 'undefined' && document.getElementById('toasts'); if (tb) tb.innerHTML = ''; } // old game's toasts don't carry over
   TOWNS.length = BASE_TOWNS; // drop villages founded in an earlier game (econ.js)
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
-    hist: [], today: freshToday(), chapSum: [], evlog: [],
+    hist: [], today: freshToday(), chapSum: [], evlog: [], ow: {},
     money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
     links: [], belts: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
     chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
@@ -252,9 +252,9 @@ function field(b) {
   if (S.road[b.ent]) { f[b.ent] = 0; q[t++] = b.ent; }
   while (h < t) {
     const j = q[h++], x = j % MW, y = (j / MW) | 0;
-    for (const [dx, dy] of DIRS) {
-      const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue;
-      const k = idx(xx, yy); if (S.road[k] && f[k] < 0) { f[k] = f[j] + 1; q[t++] = k; }
+    for (let d = 0; d < 4; d++) {
+      const xx = x + DIRS[d][0], yy = y + DIRS[d][1]; if (!inb(xx, yy)) continue;
+      const k = idx(xx, yy); if (S.road[k] && f[k] < 0 && canGo(k, j, (d + 2) % 4)) { f[k] = f[j] + 1; q[t++] = k; } // trucks drive k -> j (one-way roads, point 72)
     }
   }
   fieldCache.set(b.id, f);
@@ -269,7 +269,7 @@ function pathTiles(from, b) {
     for (let d = 0; d < 4; d++) {
       const xx = x + DIRS[d][0], yy = y + DIRS[d][1]; if (!inb(xx, yy)) continue;
       const k = idx(xx, yy);
-      if (S.road[k] && f[k] === f[cur] - 1) { if (nx < 0 || d === pd) { nx = k; nd = d; } }
+      if (S.road[k] && f[k] === f[cur] - 1 && canGo(cur, k, d)) { if (nx < 0 || d === pd) { nx = k; nd = d; } }
     }
     if (nx < 0) return null;
     out.push(nx); cur = nx; pd = nd;
@@ -647,7 +647,7 @@ function checkTrucksAfterRoadChange() {
   for (const tr of S.trucks) {
     if (tr.state !== 'move' || !tr.path) continue;
     const p = tr.path; let broken = false;
-    for (let k = 0; k < p.tiles.length; k++) if (p.entryS[k] >= tr.s - TS && !S.road[p.tiles[k]]) { broken = true; break; }
+    for (let k = 0; k < p.tiles.length; k++) if (p.entryS[k] >= tr.s - TS && (!S.road[p.tiles[k]] || (k + 1 < p.tiles.length && p.tiles[k + 1] !== p.tiles[k] && !canGo(p.tiles[k], p.tiles[k + 1], dirOf(p.tiles[k], p.tiles[k + 1]))))) { broken = true; break; }
     if (!broken && !tr.pending) continue;
     let goal = tr.pending ? tr.pending.goal : tr.goal;
     if (!tr.job && goal !== 'home') goal = 'home';
@@ -1893,7 +1893,7 @@ function tick(dt) {
       if (rerouteTo(tr, src, 'src', -1)) { tr.job = job; reserve(job); }
     }
   }
-  congestTick(); juncTick(dt);
+  owCheck(); congestTick(); juncTick(dt);
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
   beltTick(dt); fuelTick(); logisticsTick(dt);
@@ -1916,7 +1916,7 @@ function oldSaveFound() {
     return had;
   } catch (e) { return false; }
 }
-const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog',
+const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow',
   'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);

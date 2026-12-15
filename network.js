@@ -142,6 +142,7 @@ function congestMult(tr) {
   const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
   const x = i % MW, y = (i / MW) | 0; let n = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) n += congestAt(i + dx + dy * MW);
+  if (owArr().a[i]) n = Math.ceil(n / 2); // one-way roads have no oncoming traffic (point 72)
   const free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0); // point 55: Busy roads
   return n <= free ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - free));
 }
