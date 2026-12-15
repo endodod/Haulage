@@ -171,6 +171,7 @@ wadd('roadscore', 'Road goals and road score', 'Roads and traffic', () => wP(`Fr
 // ---------------- Production
 wadd('gather', 'Gatherers and deposits', 'Production', () => `${wP('Gatherers go on matching resource patches and produce raw goods on their own:')}
 ${wtable(['Patch', 'Gatherer', 'Makes'], Object.values(DEP).map(d => { const k = Object.keys(KINDS).find(k => KINDS[k].dep && DEP[KINDS[k].dep] === d && KINDS[k].cat === 'gather'); return [d.name, k ? wbl(k) : d.b, k ? wgl(KINDS[k].out) : '']; }))}
+${wP(`A gatherer needs at least ${depNeed('farm')} of its 4 tiles on its patch (a fishery only has to touch a shoal). How much of the patch it covers doesn't change its output: every gatherer makes 1 good every ${KINDS.farm.time} s.`)}
 ${wP(`Deposits never run out: a gatherer keeps working as long as it stands. Deposits under unsurveyed haze can’t be built on: see ${wl('survey', 'survey')}.`)}`, 'gather deposit patch mine raw');
 
 wadd('survey', 'Survey and fog', 'Production', () => wP(`Land outside your first region starts under haze: deposits there can’t be built on. A ${wbl('survey')} (${fmt(KINDS.survey.cost)}) surveys everything within ${SURVEY_R} tiles over a day.`), 'survey fog haze explore');

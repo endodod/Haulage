@@ -162,6 +162,9 @@ function depCount(kind, x, y) {
 // Clean ratios (point 98): every gatherer makes the same on any deposit it can stand on, so
 // planning is simple (one farm feeds one bakery). Kept as a function for old saves and the UI.
 function depYield(kind, n) { return 1; }
+// point 99: how many deposit tiles a gatherer needs under it: 75% of its footprint (3 of 4); fisheries
+// still only need to touch 2 shoal tiles. Gatherers already standing in old saves keep working.
+function depNeed(kind) { const K = KINDS[kind]; return K.coastal ? 2 : Math.ceil(K.w * K.h * .75); }
 function isUnlocked(kind) { const r = KINDS[kind].req; return !r || !!S.research[r]; }
 
 function canPlace(kind, x, y, dir, mir) {
@@ -194,7 +197,8 @@ function canPlace(kind, x, y, dir, mir) {
   }
   if (K.dep) {
     res.n = inb(x, y) ? depCount(kind, x, y) : 0;
-    if (!res.reason && res.n < 2) res.reason = K.coastal ? 'Needs to touch a fish shoal' : 'Place it on a ' + DEP[K.dep].name.toLowerCase();
+    const need = depNeed(kind); // point 99: land gatherers need 3 of their 4 tiles on the deposit
+    if (!res.reason && res.n < need) res.reason = K.coastal ? 'Needs to touch a fish shoal' : res.n ? `Needs ${need} of its ${K.w * K.h} tiles on the ${DEP[K.dep].name.toLowerCase()} (has ${res.n})` : 'Place it on a ' + DEP[K.dep].name.toLowerCase();
   }
   if (!res.reason && !isUnlocked(kind)) res.reason = 'Needs research: ' + RBYID[K.req].name;
   if (!res.reason && S.money < K.cost) res.reason = 'Not enough money';

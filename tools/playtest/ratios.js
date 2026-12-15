@@ -48,6 +48,17 @@ const fs = require('fs');
   check('in the sim one farm makes what one bakery uses, at levels 1-3 with research', ok, sim);
   const panel = await pg.evaluate(() => { const G = H.G; const b = G.S.bld.find(x => x.kind === 'bakery'); select(b.id); renderInspector(true); const el = document.getElementById('insp'); return el ? el.textContent : ''; });
   check('the bakery panel says 1 Farm feeds 1 Bakery', panel.includes('1 Farm feeds 1 Bakery'), panel.slice(0, 120));
+  // point 99: a land gatherer needs 3 of its 4 tiles on the deposit
+  const pl = await pg.evaluate(() => {
+    const G = H.G; G.newGame('free'); H.openAll(); G.S.money = 1e6; H.surveyed();
+    const res = {};
+    for (let y = 1; y < MH - 2 && !(res[2] && res[3]); y++) for (let x = 1; x < MW - 2; x++) {
+      const n = depCount('farm', x, y); if (n < 2 || n > 3 || res[n]) continue;
+      for (let d = 0; d < 4; d++) { const c = G.canPlace('farm', x, y, d); if (c.n === n && (c.ok || /tiles on the/.test(c.reason))) { res[n] = { ok: c.ok, why: c.reason }; break; } }
+    }
+    return { res, need: depNeed('farm'), fish: depNeed('fishery') };
+  });
+  check('a farm on 2 wheat tiles is refused with a reason, on 3 it can be built', pl.res[2] && !pl.res[2].ok && /Needs 3 of its 4 tiles/.test(pl.res[2].why) && pl.res[3] && pl.res[3].ok && pl.need === 3 && pl.fish === 2, pl);
   check('no page errors', !errs.length, errs);
   await br.close();
   process.exit(fails ? 1 : 0);

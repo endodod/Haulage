@@ -1165,7 +1165,7 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'build' && UIS.place) {
     const c = UIS.place.c, K = KINDS[UIS.kind];
     let h = `<b>${K.name}</b> · ${fmt(K.cost)}`;
-    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'}`;
+    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'}${K.coastal ? '' : ` of ${depNeed(UIS.kind)} needed`}`;
     if (!c.ok) h += `<br><span class="m">${c.reason}</span>`;
     showTip(h, e.clientX, e.clientY);
     return;
