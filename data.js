@@ -153,7 +153,7 @@ const KINDS = {
   jeweller: { name: 'Jeweller', cat: 'make', w: 2, h: 2, cost: 900, inp: { silver: 2 }, out: 'jewellery', time: 9, roof: '#7f6fd6', req: 'silver', desc: 'Crafts 2 silver into jewellery, the most precious good in the realm.' },
   recycler: { name: 'Recycling Plant', cat: 'make', w: 2, h: 2, cost: 700, inp: { waste: 3 }, out: 'bricks', time: 6, roof: '#6f8a5a', req: 'recycling', desc: 'Turns 3 loads of town waste into bricks.' },
   well: { name: 'Water Well', cat: 'gather', w: 2, h: 2, cost: 200, out: 'water', time: 3, roof: '#4f8fc0', up: 3, req: 'waterworks', desc: 'Pumps fresh water. Builds on any dry land. Big towns drink it; pipelines carry it.' },
-  survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on.' },
+  survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', noEnt: 1, desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on. Needs no road. Upgrades survey farther and faster.' },
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
   warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
   station: { name: 'Train Station', cat: 'logi', w: 2, h: 2, cost: 600, roof: '#d9a441', req: 'rail', link: 'rail', desc: 'Link two stations with rails. Rails tunnel through mountains.' },
@@ -164,6 +164,7 @@ const KINDS = {
   pump: { name: 'Pipeline Pump', cat: 'logi', w: 2, h: 2, cost: 550, roof: '#6f8fa8', req: 'pipelines', link: 'pipe', desc: 'Link two pumps with a pipeline. Liquids (milk, wine, water, cider) flow through it non-stop, both ways, with no vehicle.' },
   airport: { name: 'Airfield', cat: 'logi', w: 3, h: 3, cost: 1500, roof: '#7f8fd6', req: 'aviation', link: 'air', desc: 'Planes fly anywhere, fast but costly.' },
 };
+const noEnt = k => !!(KINDS[k] && (KINDS[k].deco || KINDS[k].noEnt)); // point 101: tree belts and the survey office have no entrance
 const isPort = k => !!(KINDS[k] && KINDS[k].link);
 const REEFER_COST = 400; // refitting a depot with refrigerated trucks
 const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7, 11, 15], wcap: [30, 60, 100, 150], vcap: [1, 1.5, 2] };

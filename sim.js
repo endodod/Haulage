@@ -142,7 +142,7 @@ function addBuilding(kind, x, y, dir, free, mir) {
   const b = { id: S.nextId++, kind, x, y, w, h, dir, mir: mir ? 1 : 0, lvl: 1, ent: idx(ex, ey), net: -1, out: 0, inp: {}, prog: 0, busy: false,
     resIn: {}, resOut: {}, store: {}, sendQ: {}, recv: {}, req: {}, link: 0, spent: free ? 0 : KINDS[kind].cost, made: 0, mult: 1, born: S.t, lastSrv: {}, prio: 0, mode: {}, shortT: 0, totT: 0, wShort: 0, wTot: 0, served: 0, got: {}, shortG: {} };
   for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) S.occ[idx(xx, yy)] = b.id;
-  if (isDeco(kind)) b.ent = idx(x, y); // decorations (tree belts) have no entrance
+  if (noEnt(kind)) b.ent = idx(x, y); // tree belts and survey offices have no entrance
   else { S.road[b.ent] = 1; entOf[b.ent] = b.id; }
   if (KINDS[kind] && KINDS[kind].dep && !(KINDS[kind].coastal === 2)) b.mult = depYield(kind, depCount(kind, x, y));
   if (kind === 'depot') { b.color = DEPOT_COLORS[S.depotN++ % DEPOT_COLORS.length]; for (let k = 0; k < LV.trucks[0]; k++) spawnTruck(b); }
@@ -184,7 +184,7 @@ function canPlace(kind, x, y, dir, mir) {
   }
   const [ex, ey] = entrance(x, y, K.w, K.h, dir, mir);
   res.ent = [ex, ey];
-  if (K.deco) res.ent = [-1, -1];
+  if (noEnt(kind)) res.ent = [-1, -1];
   else if (!inb(ex, ey)) { res.reason = res.reason || 'Entrance is off the map'; res.entBad = true; }
   else {
     const i = idx(ex, ey), t = W.ter[i];
@@ -1518,7 +1518,7 @@ function buildingStatus(b) {
   if (b.state === 'frozen') return { t: 'warn', msg: 'Frozen for the winter', icon: 'snow' };
   if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Spoiling! Get it to a buyer faster', icon: 'spoil' };
   if (b.state === 'full') return { t: 'warn', msg: 'Storage full — nobody needs this yet', icon: 'full' };
-  if (isMake(b.kind) && b.state === 'idle') {
+  if (isMake(b.kind) && (b.state === 'idle' || !b.state)) { // a workshop built while paused has no state yet: it is waiting, not working
     const K = KINDS[b.kind], miss = Object.keys(K.inp).filter(g => (b.inp[g] || 0) < K.inp[g]);
     if (!miss.length) return { t: 'ok', msg: 'Inputs arrived: starting the next batch' }; // delivered since its last update
     return { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(' & '), icon: 'want', g: miss };

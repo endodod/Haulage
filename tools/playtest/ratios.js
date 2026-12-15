@@ -59,7 +59,7 @@ const fs = require('fs');
     return { res, need: depNeed('farm'), fish: depNeed('fishery') };
   });
   check('a farm on 2 wheat tiles is refused with a reason, on 3 it can be built', pl.res[2] && !pl.res[2].ok && /Needs 3 of its 4 tiles/.test(pl.res[2].why) && pl.res[3] && pl.res[3].ok && pl.need === 3 && pl.fish === 2, pl);
-  // point 100: adjacency speeds up both the workshop and its supplier; Machinery says 25%
+  // point 102: adjacency speeds up both the workshop and its supplier; Machinery says 25%
   const adj = await pg.evaluate(() => {
     const G = H.G; G.newGame('free'); H.openAll(); G.S.money = 1e6; H.surveyed();
     const f = H.gat('farm', 'millbrook'); let bk = null;

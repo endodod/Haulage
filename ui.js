@@ -444,6 +444,7 @@ function renderInspector(force) {
       let eff = '';
       if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks` + (DEP_LV.capAdd[b.lvl] > DEP_LV.capAdd[b.lvl - 1] ? ` · +${DEP_LV.capAdd[b.lvl] - DEP_LV.capAdd[b.lvl - 1]} load per truck · loads ${Math.round((1 - DEP_LV.load[b.lvl] / DEP_LV.load[b.lvl - 1]) * 100)}% faster · ${Math.round((DEP_LV.speed[b.lvl] / DEP_LV.speed[b.lvl - 1] - 1) * 100)}% faster trucks` : '');
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
+      else if (b.kind === 'survey') eff = `Surveys ${SURVEY_RS[b.lvl - 1]} → ${SURVEY_RS[b.lvl]} tiles · ${Math.round((LV.speed[b.lvl] / LV.speed[b.lvl - 1] - 1) * 100)}% faster`; // point 101: no storage
       else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
       const blk = chainsUpBlock(b);
@@ -874,7 +875,10 @@ function topTip() {
   const lg = S.log.slice(0, 5).map(l => `<br><span class="m">Day ${l.d}: ${l.n > 0 ? '+' : '−'}${Math.abs(l.n)} ${l.why}</span>`).join('');
   return `<b>Reputation ${Math.round(S.rep)} / 100</b><br><span class="m">Towns pay ×${priceMult().toFixed(2)}. At 0 your company folds.</span><br><b>Upkeep</b> ${fmt(upkeepPerDay())} / day<br><span class="m">Charged every morning for buildings, trucks and lines.</span>${lg ? '<br><b>Recent</b>' + lg : ''}`;
 }
-function setSpeed(s) { if (s > 0) lastSpeed = s; SPEED = s; renderTop(); }
+function setSpeed(s) { if (s > 0) lastSpeed = s; SPEED = s; pauseHinted = false; renderTop(); }
+// building while paused: nothing moves, so say why once per pause (bug 2026-12-15: a bakery built while paused looked broken)
+let pauseHinted = false;
+function pausedHint() { if (SPEED || pauseHinted || S.over) return; pauseHinted = true; HOOK.toast('The game is paused: trucks and workshops wait until you press ▶ or Space', 'big'); }
 
 // ---------- camera ----------
 function clampCam() {
@@ -1006,6 +1010,7 @@ function initInput() {
       }
       else if (p && p.tiles.length > 1 && entOf[p.tiles[0]] && !p.kind && !p.hw && entOnly(p.tiles[0], p.tiles[1])) HOOK.toast('The entrance now only uses this road'); // point 93
       else if (!dg.moved && inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70
+      if (dg.moved) { checkGoals(); pausedHint(); }
       return;
     }
     if (dg.doze) {
@@ -1087,6 +1092,7 @@ function clickTile(tx, ty) {
     if (!c.ok) { err(c.reason); return; }
     const b = placeBuilding(UIS.kind, x, y, UIS.dir, UIS.mir);
     if (b && UIS.copy) applyCopy(b, UIS.copy);
+    if (b) { checkGoals(); pausedHint(); } // build goals tick at once, even while paused
     if (b && isPort(b.kind)) { setMode('select'); select(b.id); }
     refreshDock();
     return;

@@ -173,7 +173,7 @@ function chainsUpgraded(b, from, spec) {
   if (b.lvl === 3 && sp) b.spec = sp[spec] ? spec : Object.keys(sp)[0];
 }
 // ---------------- 27: adjacency, a workshop and the supplier right next to it both work 15% faster ----------------
-// (point 100: both sides, so the pair keeps its clean ratio from point 98)
+// (point 102: both sides, so the pair keeps its clean ratio from point 98)
 const ADJ = 1.15;
 const feeds = (o, w) => { const K = KINDS[o.kind], inp = KINDS[w.kind].inp; return (isGather(o.kind) || isMake(o.kind)) && ((K.out && inp[K.out]) || (K.by && Object.keys(K.by).some(g => inp[g]))); };
 function adjBonus(b) {
