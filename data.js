@@ -217,7 +217,7 @@ const RESEARCH = [
   { id: 'rail', ch: 2, name: 'Railways', cost: 1500, desc: 'Unlocks Train Stations.' },
   { id: 'metallurgy', ch: 2, name: 'Metallurgy', cost: 1400, desc: 'Unlocks mines, the Smelter and the Toolsmith.' },
   { id: 'textiles', ch: 2, name: 'Textiles', cost: 1300, desc: 'Unlocks Sheep Farm, Weaver and Furniture Shop.' },
-  { id: 'machinery', ch: 2, name: 'Machinery', cost: 1800, desc: 'Every workshop works 30% faster.' },
+  { id: 'machinery', ch: 2, name: 'Machinery', cost: 1800, desc: 'Every workshop works 25% faster, like Better Tools for gatherers.' },
   { id: 'papermaking', ch: 2, name: 'Papermaking', cost: 1500, desc: 'Unlocks the Paper Mill.' },
   { id: 'trucks3', ch: 2, name: 'Lorries', cost: 2000, needs: 'trucks2', desc: 'Trucks carry 8.' },
   { id: 'barges', ch: 3, name: 'River Barges', cost: 1400, desc: 'Unlocks River Docks. Barges carry big loads slowly along rivers and lakes.' },

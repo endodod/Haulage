@@ -82,7 +82,7 @@ ${wtable(['', 'Level 1', 'Level 2', 'Level 3'], [
 
 wadd('specialisation', 'Specialisation', 'Production', () => `${wP('A gatherer or workshop that reaches level 3 picks one specialisation:')}
 ${wtable(['Kind', 'Choice', 'Effect'], [...Object.values(SPECS.gather).map(s => ['Gatherer', s.name, s.desc]), ...Object.values(SPECS.make).map(s => ['Workshop', s.name, s.desc])])}
-${wP(`Fine goods keep their bonus through the workshops that use them. A workshop right next to its supplier also works ${wpcUp(ADJ)} faster (${wl('workshops', 'adjacency')}).`)}`, 'big fine fast efficient level 3');
+${wP(`Fine goods keep their bonus through the workshops that use them. A workshop right next to its supplier works ${wpcUp(ADJ)} faster, and so does the supplier (${wl('workshops', 'adjacency')}).`)}`, 'big fine fast efficient level 3');
 
 wadd('seasons', 'Seasons and winter', 'World', () => `${wP(`A day lasts ${DAY} seconds and a season ${SEASON_DAYS} days: ${SEASONS.join(', ')}. In winter:`)}
 ${wUL([`Seasonal gatherers (${Object.keys(KINDS).filter(k => KINDS[k].seasonal).map(wbl).join(', ')}) work at half speed; the ${wbl('dairy')} stops. ${wrl('greenhouse')} fixes farms, vineyards and sheep.`, `${wbl('orchard')}s only pick in summer and autumn.`, `Trucks drive slower until ${wrl('plough')}.`, `${wl('coldtowns', 'Cold towns')} burn 2.5× as much coal.`, `${wl('spoiling', 'Fish and milk')} spoil if they wait.`])}
@@ -176,8 +176,8 @@ ${wP(`Deposits never run out: a gatherer keeps working as long as it stands. Dep
 
 wadd('survey', 'Survey and fog', 'Production', () => wP(`Land outside your first region starts under haze: deposits there can’t be built on. A ${wbl('survey')} (${fmt(KINDS.survey.cost)}) surveys everything within ${SURVEY_R} tiles over a day.`), 'survey fog haze explore');
 
-wadd('workshops', 'Workshops and chains', 'Production', () => `${wP(`Workshops turn inputs into goods. A workshop right next to the building that supplies it works ${wpcUp(ADJ)} faster. ${wrl('machinery')} makes every workshop 25% faster; ${wrl('tools')} every gatherer 25%.`)}
-${wP(`Clean ratios: every gatherer makes 1 good every ${KINDS.farm.time} s and most workshops take ${KINDS.bakery.time} s, so at equal level one ${wbl('farm')} feeds exactly one ${wbl('bakery')}. The table shows how many suppliers one workshop needs. Levels, specialisation (+50%) and research (+25% for both gatherers and workshops) scale both sides the same, so the ratios hold; winter, missing workers and the adjacency bonus shift them.`)}
+wadd('workshops', 'Workshops and chains', 'Production', () => `${wP(`Workshops turn inputs into goods. A workshop right next to the building that supplies it works ${wpcUp(ADJ)} faster, and so does that supplier, so the pair keeps its ratio. ${wrl('machinery')} makes every workshop 25% faster; ${wrl('tools')} every gatherer 25%.`)}
+${wP(`Clean ratios: every gatherer makes 1 good every ${KINDS.farm.time} s and most workshops take ${KINDS.bakery.time} s, so at equal level one ${wbl('farm')} feeds exactly one ${wbl('bakery')}. The table shows how many suppliers one workshop needs. Levels, specialisation (+50%) and research (+25% for both gatherers and workshops) scale both sides the same, so the ratios hold; the adjacency bonus speeds up both sides. Winter and missing workers shift them, and so does the gap between researching Better Tools and Machinery.`)}
 ${wtable(['Workshop', 'Takes', 'Makes', 'Fed by'], Object.keys(KINDS).filter(isMake).map(k => [wbl(k), Object.entries(KINDS[k].inp).map(([g, n]) => n + '× ' + wgl(g)).join(' + '), wgl(KINDS[k].out), feedRatio(k).map(f => feedText(k, f)).join('<br>')]))}
 ${wP(`By-products: ${Object.keys(KINDS).filter(k => KINDS[k].by).map(k => `${wbl(k)} also makes ${Object.keys(KINDS[k].by).map(wgl).join(', ')}`).join('; ')}. A ${wbl('weaver')} with ${wgl('dye')} makes ${wgl('finecloth')}.`)}${wsee('workers', 'specialisation', 'pollution')}`, 'workshop chain recipe input output factory');
 
