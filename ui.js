@@ -155,10 +155,24 @@ function setMode(m, kind, keepCat) {
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
+// point 71: what a road drag builds. Buttons in the hint bar pick it; Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
+const ROAD_KINDS = [['road', 'Road'], ['hw', 'Highway', 'Shift'], ['lane4', '4-lane', 'Ctrl'], ['fast', 'Fast lane', 'Ctrl+Shift'], ['oneway', 'One-way', 'Alt']];
+function roadKindFor(e) {
+  if (e.altKey) return 'oneway'; // point 72
+  if (e.shiftKey && (e.ctrlKey || e.metaKey)) return S.research.highways ? 'fast' : 'road';
+  if (e.ctrlKey || e.metaKey) return S.research.lanes4 ? 'lane4' : 'road';
+  if (e.shiftKey) return S.research.highways ? 'hw' : 'road';
+  return UIS.roadKind || 'road';
+}
+const roadPlan = (k, s, g) => k === 'oneway' ? planRoad(s, g) : k === 'hw' ? planHighway(s, g) : k === 'lane4' || k === 'fast' ? planLanes(s, g, k) : planRoad(s, g);
+function roadKindBar() {
+  const cost = { road: '', hw: '+' + fmt(HW_TILE), lane4: '+' + fmt(LANE4_TILE), fast: '+' + fmt(FAST_TILE), oneway: '' };
+  return `<span class="rkind">${ROAD_KINDS.filter(([k]) => (k !== 'lane4' || S.research.lanes4) && (k === 'road' || k === 'oneway' || S.research.highways)).map(([k, n, key]) => `<button data-rk="${k}" class="${(UIS.roadKind || 'road') === k ? 'on' : ''}" title="${key ? key + '-drag' : 'Plain road'}${cost[k] ? ' · ' + cost[k] + '/tile' : ''}">${n}</button>`).join('')}</span>`;
+}
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${S.research.highways ? `<span><kbd>Shift</kbd>-drag: highway · +${fmt(HW_TILE)}/tile</span>` : ''}<span><kbd>Alt</kbd>-drag: one-way (again to undo)</span><span>Right-click to finish</span>`;
+  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'assign') s = `<b>Service area</b><span>Click buildings to add or take them off this depot's list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
@@ -619,7 +633,7 @@ function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<
 const GUIDE = [
   ['Transport', 'Trucks serve everything on their depot’s roads. Lines (rail, barge, ferry, airship, plane) join regions; add more stops from a station’s panel. Ferry, plane and airship lines with 3+ stops can loop.'],
   ['Belts and pipes', 'Conveyor belts (ch. 6) feed a neighbour up to 6 tiles away with no vehicles. Pipelines (ch. 10) carry milk, wine, water and cider between pumps; with Multi-stop Lines one pipeline can join more than two pumps.'],
-  ['Roads', 'More than 3 trucks on a tile slow each other down. Junctions (a road tile with 3 or 4 road neighbours) slow trucks to 70%, and less when several cross at once; the traffic view (<kbd>M</kbd>) marks them and the problems list names busy ones. <kbd>Shift</kbd>-drag in road mode builds highways (ch. 6). <kbd>Alt</kbd>-drag makes a road one-way in the drag direction (again to make it two-way): no oncoming traffic, so it counts half the trucks for congestion, but every network needs a way back. Long bridges and tunnels charge a toll.'],
+  ['Roads', 'More than 3 trucks on a tile slow each other down. Junctions (a road tile with 3 or 4 road neighbours) slow trucks to 70%, and less when several cross at once; the traffic view (<kbd>M</kbd>) marks them and the problems list names busy ones. <kbd>Shift</kbd>-drag in road mode builds highways (ch. 6), where oncoming trucks no longer count; <kbd>Ctrl</kbd>-drag builds four-lane roads that take twice the traffic, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>-drag marks a fast lane for express and perishable loads (+30%). <kbd>Alt</kbd>-drag (or One-way in the road bar) makes a road one-way in the drag direction (again to make it two-way): no oncoming traffic, so it counts half the trucks for congestion, but every network needs a way back. Long bridges and tunnels charge a toll.'],
   ['Vehicles', 'From chapter 5 trains burn coal; without it they crawl. Vehicles over 30 days old break down now and then: renew them from the depot or station.'],
   ['Depots', 'Switch goods off, mark one as express, refit to cold trucks (ch. 7), or choose the buildings its trucks serve. Warehouses can become transfer hubs. <kbd>F</kbd> shows the whole fleet.'],
   ['Production', 'Deposits run dry; forests and shoals regrow when rested. Build a Survey Office to reveal new land. At level 3 a building picks a specialisation; neighbours of their supplier get a short-haul bonus.'],
@@ -824,7 +838,7 @@ function initInput() {
     if (e.button === 0) {
       if (UIS.mode === 'road') {
         const s = snapRoad(tx, ty);
-        if (s >= 0) { drag.road = s; drag.ow = e.altKey; drag.hw = !drag.ow && e.shiftKey && !!S.research.highways; drag.pan = false; UIS.plan = drag.hw ? planHighway(s, s) : planRoad(s, s); }
+        if (s >= 0) { drag.road = s; drag.kind = roadKindFor(e); drag.pan = false; UIS.plan = roadPlan(drag.kind, s, s); }
       } else if (UIS.mode === 'doze') {
         if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
       }
@@ -846,7 +860,7 @@ function initInput() {
       if (d > 6) drag.moved = true;
       if (drag.road != null) {
         const g = snapRoad(tx, ty);
-        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = drag.hw ? planHighway(drag.road, g) : planRoad(drag.road, g); UIS.plan._g = g; }
+        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = roadPlan(drag.kind, drag.road, g); UIS.plan._g = g; }
         return;
       }
       if (drag.doze) {
@@ -876,11 +890,12 @@ function initInput() {
     const [tx, ty] = tileAt(e.clientX, e.clientY);
     if (dg.road != null) {
       const p = UIS.plan; UIS.plan = null;
-      if (p && dg.ow) { // Alt-drag: one-way road (point 72); builds any missing tiles first
+      if (p && dg.kind === 'oneway') { // one-way road (point 72); builds any missing tiles first
         if (p.tiles.some(i => !S.road[i])) { if (!p.ok) { err(p.reason); return; } buildRoad(p); }
         const why = setOneWay(p.tiles); if (why) err(why);
       }
-      else if (p && p.hw) { if (p.tiles.some(i => S.road[i] !== 2 && !entOf[i])) { if (p.ok) buildHighway(p); else err(p.reason); } }
+      else if (p && p.kind) { if (p.up) { if (p.ok) buildLanes(p); else err(p.reason); } }
+      else if (p && p.hw) { if (p.tiles.some(i => S.road[i] < 2 && !entOf[i])) { if (p.ok) buildHighway(p); else err(p.reason); } }
       else if (p && p.tiles.some(i => !S.road[i])) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
@@ -1109,3 +1124,5 @@ function startNew(mode, rival) {
   if (mode === 'free') HOOK.toast(`<b>Free play${rival ? ' with ' + RIVAL : ''}.</b> Everything is open — start wherever you like.`, 'big');
   else openWelcome();
 }
+// point 71: road kind buttons in the hint bar
+$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); });

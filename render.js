@@ -772,13 +772,20 @@ function roadConns(i) {
   return c;
 }
 function buildRoadCache() {
-  const p = new Path2D(), hwp = new Path2D(), bridges = [], tunnels = [];
-  let hwN = 0;
+  const p = new Path2D(), hwp = new Path2D(), l4p = new Path2D(), fp = new Path2D(), bridges = [], tunnels = [];
+  let hwN = 0, l4N = 0, fN = 0;
   for (let i = 0; i < MW * MH; i++) {
     if (!S.road[i]) continue;
     const x = i % MW, y = (i / MW) | 0, cx = (x + .5) * TS, cy = (y + .5) * TS, H = TS / 2;
     const c = roadConns(i);
-    if (S.road[i] === 2) { hwN++; if (!c.length) { hwp.moveTo(cx - .5, cy); hwp.lineTo(cx + .5, cy); } for (const d of c) { hwp.moveTo(cx, cy); hwp.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } }
+    if (S.road[i] >= 2) {
+      // point 71: four-lane roads (3) and fast lanes (S.fast) get their own paths; arms only towards other multi-lane tiles
+      const q = S.road[i] === 3 ? l4p : hwp, cc = c.filter(d => S.road[i + DIRS[d][0] + DIRS[d][1] * MW] >= 2 || entOf[i + DIRS[d][0] + DIRS[d][1] * MW]);
+      if (S.road[i] === 3) l4N++; else hwN++;
+      const seg = (path, cs) => { if (!cs.length) { path.moveTo(cx - .5, cy); path.lineTo(cx + .5, cy); } for (const d of cs) { path.moveTo(cx, cy); path.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } };
+      seg(q, c);
+      if (S.fast && S.fast[i]) { fN++; seg(fp, cc.filter(d => S.fast[i + DIRS[d][0] + DIRS[d][1] * MW])); }
+    }
     if (W.ter[i] === WATER) bridges.push([i, c]);
     if (W.ter[i] === MTN) tunnels.push([i, c]);
     if (!c.length) { p.moveTo(cx - .5, cy); p.lineTo(cx + .5, cy); continue; }
@@ -789,7 +796,7 @@ function buildRoadCache() {
     }
     for (const d of c) { p.moveTo(cx, cy); p.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); }
   }
-  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, bridges, tunnels };
+  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, l4: l4N ? l4p : null, fast: fN ? fp : null, bridges, tunnels };
 }
 function drawRoads(g) {
   if (roadCache.v !== roadVersion) buildRoadCache();
@@ -815,6 +822,22 @@ function drawRoads(g) {
     g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
     g.strokeStyle = '#a9a49b'; g.lineWidth = 26; g.stroke(roadCache.hw);
     if (cam.z > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(roadCache.hw); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; g.stroke(roadCache.hw); }
+  }
+  // point 71: four-lane roads: wider still, with dashed lane lines either side of the double centre line
+  if (roadCache.l4) {
+    const l4 = roadCache.l4;
+    g.strokeStyle = '#7f7a72'; g.lineWidth = 36; g.stroke(l4);
+    g.strokeStyle = '#9d988f'; g.lineWidth = 32; g.stroke(l4);
+    if (cam.z > .45) {
+      g.strokeStyle = '#f4f1ea'; g.lineWidth = 17; g.setLineDash([6, 7]); g.stroke(l4); g.setLineDash([]);
+      g.strokeStyle = '#9d988f'; g.lineWidth = 14.5; g.stroke(l4);
+      g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(l4); g.strokeStyle = '#9d988f'; g.lineWidth = 1.2; g.stroke(l4);
+    }
+  }
+  // fast lanes: a green-blue band with chevrons
+  if (roadCache.fast) {
+    g.strokeStyle = 'rgba(70,170,190,.38)'; g.lineWidth = 22; g.stroke(roadCache.fast);
+    if (cam.z > .45) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.setLineDash([3, 9]); g.stroke(roadCache.fast); g.setLineDash([]); }
   }
   // tunnels: shade the road where it runs under the mountain
   for (const [i, c] of roadCache.tunnels) {
@@ -1447,6 +1470,13 @@ function drawGhosts(g, t) {
     }
     g.setLineDash([]); g.restore();
     for (const i of p.tiles) if (W.ter[i] === WATER && !S.road[i]) tileRect(g, i, 'rgba(255,255,255,.25)', 'rgba(255,255,255,.7)');
+    // point 71: the ghost says what the drag builds
+    if (p.hw && p.tiles.length) {
+      const e = p.tiles[p.tiles.length - 1], lbl = p.kind === 'lane4' ? '4 lanes' : p.kind === 'fast' ? (p.unmark ? 'remove fast lane' : 'fast lane') : '2 lanes';
+      const x = (e % MW + .5) * TS, y = (((e / MW) | 0) - .2) * TS;
+      g.save(); g.font = '800 13px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; const w = g.measureText(lbl).width + 14;
+      g.fillStyle = 'rgba(75,64,56,.92)'; rr(g, x - w / 2, y - 11, w, 20, 10); g.fill(); g.fillStyle = '#ffd28a'; g.fillText(lbl, x, y + 4); g.restore();
+    }
   } else if (m === 'road' && UIS.hover) {
     const [x, y] = UIS.hover; if (inb(x, y)) tileRect(g, idx(x, y), 'rgba(255,255,255,.35)', 'rgba(255,255,255,.9)');
   }

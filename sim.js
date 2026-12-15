@@ -223,7 +223,7 @@ function upgradeBuilding(b, spec) {
 }
 
 // ---------------- roads ----------------
-function roadsChanged() { netsDirty = true; roadVersion++; bldVersion++; fieldCache.clear(); }
+function roadsChanged() { if (typeof laneClean === 'function') laneClean(); netsDirty = true; roadVersion++; bldVersion++; fieldCache.clear(); }
 function ensureNets() {
   if (!netsDirty) return;
   comp.fill(-1); let c = 0; const q = [];
@@ -679,7 +679,7 @@ function updateTruck(tr, dt) {
   let vmax = truckSpeed();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
   const tm = congestMult(tr) * junctionMult(tr); // traffic: busy roads and junctions (points 28, 69)
-  vmax *= sl * truckEnvMult(tr) * tm * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
+  vmax *= sl * truckEnvMult(tr) * tm * (typeof laneMult === 'function' ? laneMult(tr) : 1) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
   const end = tr.pending ? 1e9 : p.total - tr.s;
   const vbrake = Math.sqrt(2 * ACC * Math.max(0, end)) + 3, vfree = Math.min(vmax / tm, vbrake); // the speed with no other trucks around
   vmax = Math.min(vmax, vbrake);
@@ -1917,11 +1917,12 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
-  const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 2) hw.push(i);
-  const data = { v: SAVE_V, stats: S.stats, roads, hw,
+  const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
+  const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
+  const data = { v: SAVE_V, stats: S.stats, roads, hw, hw4,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
@@ -1943,6 +1944,7 @@ function deserialize(data) {
     econLoadTowns();
     for (const i of data.roads) S.road[i] = 1;
     for (const i of data.hw || []) if (S.road[i]) S.road[i] = 2;
+    for (const i of data.hw4 || []) if (S.road[i]) S.road[i] = 3;
     const idmap = new Map();
     for (const d of data.bld) {
       const b = addBuilding(d.kind, d.x, d.y, d.dir, true);

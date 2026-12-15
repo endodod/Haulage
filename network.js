@@ -133,13 +133,15 @@ function congestTick() {
     if (congest[i] < 255) congest[i]++;
     TRAFFIC.set(i, (TRAFFIC.get(i) || 0) + 1);
   }
+  if (typeof laneTick === 'function') laneTick();
   // traffic heat for the map view (45.F3): fades slowly, so it shows the busy roads of the last minutes
   if (++trafficN % 30 === 0) for (const [i, v] of TRAFFIC) { const n = v * .97; if (n < .5) TRAFFIC.delete(i); else TRAFFIC.set(i, n); }
 }
 const TRAFFIC = new Map(); let trafficN = 0;
 const congestAt = i => congest && i >= 0 ? congest[i] : 0;
 function congestMult(tr) {
-  const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
+  const i = truckTile(tr); if (i < 0 || entOf[i]) return 1;
+  if (S.road[i] >= 2) return typeof laneCongest === 'function' ? laneCongest(tr, i) : 1; // point 71 (lanes.js)
   const x = i % MW, y = (i / MW) | 0; let n = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) n += congestAt(i + dx + dy * MW);
   if (owArr().a[i]) n = Math.ceil(n / 2); // one-way roads have no oncoming traffic (point 72)
@@ -151,7 +153,7 @@ function planHighway(s, g) {
   const p = planRoad(s, g); p.hw = true;
   if (!S.research.highways) { p.ok = false; p.reason = 'Needs research: Highways'; return p; }
   if (!p.tiles.length || (p.reason && p.reason !== 'Not enough money')) return p;
-  const up = p.tiles.filter(i => S.road[i] !== 2 && !entOf[i]).length;
+  const up = p.tiles.filter(i => S.road[i] < 2 && !entOf[i]).length;
   p.cost += up * HW_TILE; p.up = up;
   p.ok = p.cost <= S.money; p.reason = p.ok ? '' : 'Not enough money';
   return p;
@@ -159,7 +161,7 @@ function planHighway(s, g) {
 function buildHighway(plan) {
   if (!plan || !plan.ok) return false;
   let n = 0;
-  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] !== 2) { S.road[i] = 2; n++; } }
+  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] < 2) { S.road[i] = 2; n++; } }
   if (!n) return false;
   spend(plan.cost);
   roadsChanged(); HOOK.sound('road');
