@@ -172,19 +172,51 @@ const fs = require('fs');
     const trs = S.trucks.filter(t => t.depot === dep.id);
     // park all trucks on one road tile next to the town and pretend they are driving
     const i = idx(TOWNS[mb.town].x - 2, TOWNS[mb.town].y + 3), x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS;
-    for (const t of trs) { t.state = 'move'; t.x = x; t.y = y; }
+    for (const t of trs) { t.state = 'move'; t.x = x; t.y = y; t.ang = 0; }
     while (S.trucks.filter(t => t.depot === dep.id).length < 6) { const t = G.S.trucks[G.S.trucks.push({ ...trs[0], id: 9999 + G.S.trucks.length }) - 1]; }
     congestTick();
     const slow = congestMult(trs[0]);
     const noRes = planHighway(mb.ent, dep.ent).reason;
     S.research.highways = 1;
     const p = planHighway(i, i + 3), m0 = S.money, built = buildHighway(p), paid = m0 - S.money;
+    // point 71: on a highway oncoming trucks have their own lane: half of them drive the other way
+    S.trucks.filter(t => t.depot === dep.id).forEach((t, k) => { t.ang = k % 2 ? Math.PI : 0; });
     congestTick();
     const fast = congestMult(trs[0]);
     G.saveGame(); G.loadGame();
     return { reason: p.reason, slow, noRes, built, paid, up: p.up, fast, kept: G.S.road[i] === 2, road: G.S.road[i + 3] };
   });
-  check('congestion: a crowded road tile slows trucks, a highway does not; needs research; saved', r.slow < 1 && r.noRes.includes('Highways') && r.built && r.paid > 0 && r.fast === 1 && r.kept, r);
+  check('congestion: a crowded road tile slows trucks, a highway with oncoming traffic does not; needs research; saved', r.slow < 1 && r.noRes.includes('Highways') && r.built && r.paid > 0 && r.fast === 1 && r.kept, r);
+
+  // ---- 71. four-lane roads and fast lanes
+  await fresh();
+  r = await pg.evaluate(() => {
+    const { G, nearT, road, T } = H, S = G.S;
+    const mb = T('millbrook'), dep = nearT('depot', 'millbrook', 2, 6); road(dep, mb);
+    S.research.highways = 1;
+    const i = idx(TOWNS[mb.town].x - 2, TOWNS[mb.town].y + 3), x = (i % MW + .5) * TS, y = (((i / MW) | 0) + .5) * TS;
+    buildHighway(planHighway(i, i + 3));
+    const base = S.trucks.find(t => t.depot === dep.id);
+    S.trucks.length = 0;
+    for (let k = 0; k < 6; k++) S.trucks.push({ ...base, id: 5000 + k, state: 'move', x, y, ang: 0, cargo: null });
+    congestTick(); const hwSame = congestMult(S.trucks[0]);
+    const noRes = planLanes(i, i + 3, 'lane4').reason;
+    S.research.lanes4 = 1;
+    const p4 = planLanes(i, i + 3, 'lane4'), m0 = S.money, b4 = buildLanes(p4), paid4 = m0 - S.money;
+    congestTick(); const l4 = congestMult(S.trucks[0]);
+    // 13 trucks one way jam even a four-lane road
+    for (let k = 6; k < 13; k++) S.trucks.push({ ...base, id: 5000 + k, state: 'move', x, y, ang: 0, cargo: null });
+    congestTick(); const l4full = congestMult(S.trucks[0]);
+    // fast lane: perishable cargo drives faster and skips the queue; empty trucks don't
+    const pf = planLanes(i, i + 3, 'fast'), bf = buildLanes(pf);
+    S.trucks[0].cargo = { g: 'fish', n: 4 }; congestTick();
+    const fastC = congestMult(S.trucks[0]), fastM = laneMult(S.trucks[0]), slowM = laneMult(S.trucks[1]), slowC = congestMult(S.trucks[1]);
+    const un = planLanes(i, i + 3, 'fast');
+    G.saveGame(); G.loadGame();
+    return { hwSame, noRes, b4, paid4, l4, l4full, bf, fastC, fastM, slowM, slowC, unmark: un.unmark, kept: G.S.road[i] === 3, fastKept: !!(G.S.fast && G.S.fast[i]) };
+  });
+  check('four-lane roads and fast lanes: one-way crowds slow a highway, a 4-lane road takes twice as many; fast lane speeds express/perishable trucks; saved',
+    r.hwSame < 1 && r.noRes.includes('Four-lane') && r.b4 && r.paid4 > 0 && r.l4 === 1 && r.l4full < 1 && r.bf && r.fastC === 1 && r.fastM > 1.2 && r.slowM === 1 && r.slowC < 1 && r.unmark && r.kept && r.fastKept, r);
 
   // ---- 9. pipelines
   await fresh();
