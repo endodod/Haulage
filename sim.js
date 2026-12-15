@@ -884,6 +884,11 @@ function deliver(b, g, n, tr) {
     if (lmBuilding(b) && Object.keys(lmDef(b).goods).every(x => lmLeft(b, x) <= 0)) finishLandmark(b);
     const T = TOWNS[b.town];
     while (b.lvl < townMaxLvl(b) && b.pts >= lvlPts(b.lvl)) {
+      if (!growReady(b)) { // point 101: growth waits for more different goods
+        b.pts = lvlPts(b.lvl);
+        if (b.gateTold !== b.lvl) { b.gateTold = b.lvl; HOOK.toast(`<b>${T.name}</b> is ready for level ${b.lvl + 1} but wants more variety: ${growNeed(b)} different goods on its shelves (now ${growHave(b)}).`); }
+        break;
+      }
       b.lvl++; growHouses(b, 1);
       const nw = townWantsAt(T, b.lvl).filter(x => !townWantsAt(T, b.lvl - 1).includes(x)).map(x => GOODS[x].name);
       HOOK.toast(`<b>${T.name}</b> grew to level ${b.lvl}!` + (nw.length ? ` Now also wants ${nw.join(', ')}.` : ''), 'big');
@@ -1889,7 +1894,7 @@ function curDiff() {
 }
 // free play: no chapters, just a realm to finish
 const FREE_GOALS = [
-  { t: 'Every town at its top level', h: 'Each town has its own top level — Kingsport goes all the way to 5.', p: () => S.bld.filter(b => b.kind === 'town' && !TOWNS[b.town].village && b.lvl >= TOWNS[b.town].wants.length).length, n: TOWNS.length },
+  { t: 'Every town grown big', h: 'Level 4 for most towns, level 5 for Kingsport. They can keep growing much higher after that.', p: () => S.bld.filter(b => b.kind === 'town' && !TOWNS[b.town].village && b.lvl >= TOWNS[b.town].wants.length).length, n: TOWNS.length },
   { t: `Build all ${TOWNS.length} landmarks`, h: 'Open a town that reached level 3 and start its landmark.', p: () => S.bld.filter(b => b.kind === 'town' && lmDone(b)).length, n: TOWNS.length },
   { t: 'Fulfil 25 contracts', h: 'Contracts pay well and build reputation.', p: () => S.stats.contractsDone, n: 25 },
   { t: 'Hold the Grand Exhibition', h: 'Deliver 5 of each of 12 different goods to Kingsport.', p: () => S.exhDone ? 1 : 0, n: 1 },
