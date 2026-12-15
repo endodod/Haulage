@@ -79,7 +79,7 @@ function pickVehicle(wx, wy) {
   for (const L of S.links) { if (!L.poly || L.type === 'pipe' || (onB && L.veh.state === 'wait')) continue; const [x, y] = polyAt(L.poly, L.veh.s), d = Math.hypot(x - wx, y - wy); if (d < bd * 1.4) { bd = d / 1.4; best = { k: 'link', id: L.id }; } }
   return best;
 }
-function selectVehicle(v) { select(null); UIS.veh = v; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
+function selectVehicle(v) { select(null); closeSidePanels(); UIS.veh = v; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
 const vehTruck = () => UIS.veh && UIS.veh.k === 'truck' && S.trucks.find(t => t.id === UIS.veh.id);
 const vehLink = () => UIS.veh && UIS.veh.k === 'link' && S.links.find(l => l.id === UIS.veh.id);
 const bName = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name + ' near ' + nearTown(x)) : '?';
@@ -205,7 +205,7 @@ function renderProblems(force) {
   }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
-function toggleProblems() { probOpen = !probOpen; HOOK.sound('click'); renderProblems(true); }
+function toggleProblems() { probOpen = !probOpen; if (probOpen) { select(null); UIS.veh = null; $('menu').classList.add('hidden'); } HOOK.sound('click'); renderProblems(true); }
 
 // ---------- 44. photo mode (P) ----------
 let photoOn = false;

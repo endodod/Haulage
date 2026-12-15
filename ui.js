@@ -190,8 +190,14 @@ function select(id) {
   UIS.sel = id; UIS.veh = null; armDemolish = 0;
   const el = $('insp');
   if (!id) { el.classList.add('hidden'); el._h = ''; return; }
+  closeSidePanels(); // point 89: one panel at a time
   el.classList.remove('hidden'); el._h = '';
   renderInspector(true);
+}
+// point 89: opening a panel or screen closes the problems list and the menu so nothing overlaps
+function closeSidePanels() {
+  $('menu').classList.add('hidden');
+  if (typeof probOpen !== 'undefined' && probOpen) { probOpen = false; renderProblems(true); }
 }
 // Point 67: per-second (and per-day) rates in the building panel, so production lines can be planned
 const fmtRate = r => r >= 10 ? r.toFixed(0) : r >= 1 ? r.toFixed(1) : r >= .1 ? r.toFixed(2) : r > 0 ? r.toFixed(3) : '0';
@@ -840,6 +846,8 @@ function snapRoad(x, y) {
 }
 function initInput() {
   cv.addEventListener('contextmenu', e => e.preventDefault());
+  // point 89: any screen that opens (stats, research, ledger, fleet, log...) closes the problems list and the menu
+  new MutationObserver(() => { if (!$('modal').classList.contains('hidden')) closeSidePanels(); }).observe($('modal'), { attributes: true, attributeFilter: ['class'] });
   // point 86: right-click anywhere on the UI closes the topmost menu, like Esc (text fields keep the browser menu)
   window.addEventListener('contextmenu', e => {
     if (e.target === cv || e.target.closest('input,textarea,select')) return;

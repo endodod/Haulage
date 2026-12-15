@@ -138,7 +138,7 @@ function drawJuncCtl(g, t) {
 }
 
 // ---------------- panel ----------------
-function openJunc(i) { if (typeof select === 'function') select(null); UIS.veh = { k: 'junc', id: i }; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
+function openJunc(i) { if (typeof select === 'function') { select(null); closeSidePanels(); } UIS.veh = { k: 'junc', id: i }; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
 function renderJuncInsp(el) {
   const i = UIS.veh.id;
   if (!isJunc(i)) { UIS.veh = null; el.classList.add('hidden'); el._h = ''; return; }

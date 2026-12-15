@@ -54,6 +54,15 @@ const fs = require('fs');
     const real = buildingStatus; buildingStatus = b => b === d ? { t: 'warn', msg: 'All trucks busy — goods are piling up.', icon: 'busy' } : real(b);
     const p = collectProblems().find(x => x.id === d.id); buildingStatus = real; return p && p.sev; });
   ok(dep === 0, 'a full depot (all trucks busy) is a minor problem', dep);
+  // point 89: opening a panel closes the others
+  const ov = await pg.evaluate(() => {
+    const mb = H.T('millbrook'), hid = id => document.getElementById(id).classList.contains('hidden');
+    select(null); if (!probOpen) toggleProblems(); const a = hid('probs');
+    select(mb.id); const b = [hid('probs'), hid('insp')];
+    toggleProblems(); const c = [hid('probs'), hid('insp')];
+    openStats(); return new Promise(r => setTimeout(() => { const d = hid('probs'); closeModal(); r({ a, b, c, d }); }, 50));
+  });
+  ok(!ov.a && ov.b[0] && !ov.b[1] && !ov.c[0] && ov.c[1] && ov.d, 'town panel closes problems, problems close the panel, a screen closes problems', ov);
   ok(errs.length === 0, 'no page errors', errs);
   console.log(fails ? fails + ' failed' : 'all passed');
   await br.close();
