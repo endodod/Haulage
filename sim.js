@@ -2081,6 +2081,7 @@ function deserialize(data) {
     for (const o of [...(S.offers || []), ...(S.contracts || [])]) S.nextId = Math.max(S.nextId, o.id + 1);
     worldLoad(data);
     if (data.rc && !data.rcv) for (const b of S.bld) if (entOf[b.ent]) for (let d = 0; d < 4; d++) { const k = nbTile(b.ent, d); if (k >= 0 && S.road[k]) linkPath([b.ent, k]); } // point 93: saves from point 84 joined entrances to every road next to them
+    for (const b of S.bld) if (entOf[b.ent] && !S.rc[b.ent]) { const nb = []; for (let d = 0; d < 4; d++) { const k = nbTile(b.ent, d); if (k >= 0 && S.road[k] && !S.occ[k] && !entOf[k]) nb.push(k); } if (nb.length === 1) linkPath([b.ent, nb[0]]); } // bug 2026-12-15: buildings left unjoined by a road dragged beside them join it on load
     roadsChanged();
     return true;
   } catch (e) { console.warn('load failed', e); newGame(); return false; }

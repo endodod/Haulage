@@ -70,6 +70,9 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
       const ex = b3.ent % MW, ey = (b3.ent / MW) | 0;
       drag([ex + 4, ey + 1], [ex, ey + 1]); ensureNets();
       o.besideJoins = roadLink(b3.ent, 0) && b3.net >= 0 && b3.net === comp[idx(ex + 4, ey + 1)];
+      // a save where the road was dragged beside the entrance before the fix: joined on load
+      const sv = serialize(); const E3 = b3.ent; S.rc[E3] = 0; S.rc[idx(ex, ey + 1)] &= ~(1 << 2); const sv2 = serialize(); deserialize(JSON.parse(JSON.stringify(sv2)));
+      o.loadJoins = roadLink(E3, 0); deserialize(JSON.parse(JSON.stringify(sv)));
     }
     // save and load keep the links; old saves without links connect neighbours as before
     const d = serialize();
@@ -88,7 +91,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     return o;
   });
   ok(!r.none, 'found open land', r);
-  for (const k of ['apart', 'noJunc', 'noRoute', 'joined', 'juncAt', 'stillApart', 'stubApart', 'freeLink', 'unlinked', 'saveKeeps', 'oldSave', 'town', 'entPlaced', 'entNone', 'entBoth', 'entOnly', 'entAuto', 'save84', 'saveEnt', 'loneNoNet', 'besideJoins']) ok(r[k], k);
+  for (const k of ['apart', 'noJunc', 'noRoute', 'joined', 'juncAt', 'stillApart', 'stubApart', 'freeLink', 'unlinked', 'saveKeeps', 'oldSave', 'town', 'entPlaced', 'entNone', 'entBoth', 'entOnly', 'entAuto', 'save84', 'saveEnt', 'loneNoNet', 'besideJoins', 'loadJoins']) ok(r[k], k);
   ok(!errs.length, 'no page errors', errs.slice(0, 3));
   await br.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');
