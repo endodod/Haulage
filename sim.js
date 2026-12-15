@@ -58,6 +58,14 @@ function goalTownNeed(b, out) {
     for (const g of G.want) { if (out.some(o => o.g === g)) continue; const n = G.n - del(g); if (n >= 1) out.push({ g, n, prio: 2 }); }
   });
 }
+// point 91: a good is available once you can build something that makes it (goods with no maker, such as imports, always are).
+// Until then a town's want for it is shown locked and doesn't count for happiness, "Waiting for" or the problems list.
+const GOOD_MAKERS = {};
+const goodMakers = g => GOOD_MAKERS[g] || (GOOD_MAKERS[g] = Object.keys(KINDS).filter(k => KINDS[k].out === g));
+const goodOpen = g => { const m = goodMakers(g); return !m.length || m.some(k => !KINDS[k].req || S.research[KINDS[k].req]); };
+const goodLockReq = g => { const k = goodMakers(g).find(k => KINDS[k].req); return k && RBYID[KINDS[k].req] ? RBYID[KINDS[k].req].name : null; };
+const wantOpen = (b, g) => goodOpen(g) || b.stock[g] > 0 || !!b.got[g];
+const townWantsOpen = b => townWants(b).filter(g => wantOpen(b, g));
 const townById = id => S.bld.find(b => b.kind === 'town' && TOWNS[b.town].id === id);
 
 function entrance(x, y, w, h, dir) {
@@ -1452,7 +1460,7 @@ function buildingStatus(b) {
   if (b.kind === 'town' && b.site) return { t: 'warn', msg: 'Village site: waiting for ' + Object.keys(VILLAGE_FOUND).filter(g => siteLeft(b, g) > 0).map(g => GOODS[g].name).join(', '), icon: 'want', g: Object.keys(VILLAGE_FOUND).filter(g => siteLeft(b, g) > 0) };
   if (b.kind === 'town') {
     if (!townOpen(b)) return { t: 'lock', msg: `${REGIONS[TOWNS[b.town].reg].name} ${opensTxt(TOWNS[b.town].reg)}` };
-    const miss = townWants(b).filter(g => !(b.stock[g] > 0));
+    const miss = townWants(b).filter(g => !(b.stock[g] > 0) && wantOpen(b, g)); // point 91: locked goods aren't waited for
     return miss.length ? { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(', '), icon: 'want', g: miss } : { t: 'ok', msg: 'Well supplied' };
   }
   if (b.kind === 'survey') return surveyStatus(b);

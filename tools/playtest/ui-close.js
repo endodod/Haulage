@@ -63,6 +63,11 @@ const fs = require('fs');
     openStats(); return new Promise(r => setTimeout(() => { const d = hid('probs'); closeModal(); r({ a, b, c, d }); }, 50));
   });
   ok(!ov.a && ov.b[0] && !ov.b[1] && !ov.c[0] && ov.c[1] && ov.d, 'town panel closes problems, problems close the panel, a screen closes problems', ov);
+  // point 91: wants for goods you can't make yet don't hurt happiness or show as problems
+  const lk = await pg.evaluate(() => { const mb = H.T('millbrook'); mb.lvl = 3; mb.served = 1; mb.stock = { bread: 13, bricks: 10, planks: 5 }; mb.got = {};
+    const a = [happiness(mb), buildingStatus(mb).t, collectProblems().some(p => p.id === mb.id)];
+    S.research.cuisine = 1; const c = [happiness(mb), buildingStatus(mb).msg]; delete S.research.cuisine; return { a, c }; });
+  ok(lk.a[0] === 1 && lk.a[1] === 'ok' && !lk.a[2] && lk.c[0] === .75 && /Fish Pie/.test(lk.c[1]), 'locked goods do not count until researched', lk);
   ok(errs.length === 0, 'no page errors', errs);
   console.log(fails ? fails + ' failed' : 'all passed');
   await br.close();

@@ -162,7 +162,7 @@ function collectProblems() {
     if (b.kind === 'town') {
       if (!townOpen(b) || !b.served) continue;
       const fa = typeof fashionOf === 'function' && fashionOf(b);
-      const miss = townWants(b).filter(g => !(b.stock[g] > 0) && (g !== fa || b.got[g])); // an in-fashion good isn't a problem until you start supplying it
+      const miss = townWants(b).filter(g => !(b.stock[g] > 0) && (g !== fa || b.got[g]) && wantOpen(b, g)); // point 91: locked goods aren't a problem // an in-fashion good isn't a problem until you start supplying it
       const ng = typeof neglectNote === 'function' ? neglectNote(b) : '';
       if (ng) out.push({ id: b.id, sev: 2, ico: '🏚', t: TOWNS[b.town].name, m: ng });
       else if (miss.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + miss.map(g => GOODS[g].name).join(', ') });

@@ -93,6 +93,7 @@ const fs = require('fs');
   // ---- 22. happiness
   r = await pg.evaluate(() => {
     const { G, T } = H, S = G.S;
+    S.research.metallurgy = 1; // tools must be makeable to count (point 91)
     const w = T('woolhaven'); w.lvl = 2; w.stock = { bread: 5 }; const h1 = G.happiness(w);
     const p0 = w.pts; deliver(w, 'bricks', 0.0001, null); w.stock = { bread: 5 };
     const a = w.pts; deliver(w, 'bread', 4, null); const gainOne = w.pts - a;

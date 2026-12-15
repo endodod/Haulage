@@ -22,7 +22,7 @@ function satTick(dt) {
 // ---------------- 22. happiness: variety of supplied wants ----------------
 // share of a town's wants that are in stock right now (0..1)
 function happiness(b) {
-  const w = townWants(b);
+  const w = townWantsOpen(b); // point 91: goods you can't make yet don't count
   if (!w.length) return 0;
   return w.filter(g => b.stock[g] > 0).length / w.length;
 }
@@ -363,7 +363,7 @@ function priceCell(b, g) {
 function econTownHTML(b) {
   if (!townOpen(b)) return '';
   const h = happiness(b), pol = pollutersNear(b), T = TOWNS[b.town];
-  let s = `<div class="sec"><h4>Happiness ${happyFace(h)}</h4><div class="row">${bar(h, h >= .5 ? 'g' : '')}<span class="v">${Math.round(h * 100)}%</span></div><p class="muted">Share of its wants in stock. Growth ×${happyMult(b).toFixed(2)}: the more different goods, the faster it grows.</p></div>`;
+  let s = `<div class="sec"><h4>Happiness ${happyFace(h)}</h4><div class="row">${bar(h, h >= .5 ? 'g' : '')}<span class="v">${Math.round(h * 100)}%</span></div><p class="muted">Share of its wants in stock (goods you can't make yet don't count). Growth ×${happyMult(b).toFixed(2)}: the more different goods, the faster it grows.</p></div>`;
   if (pol.length) s += `<div class="sec"><h4>Pollution 🏭</h4><p class="muted">${pol.map(o => KINDS[o.kind].name).join(', ')} nearby: growth ×${pollMult(b).toFixed(2)}. A Tree Belt within ${PARK_R} tiles of a smoky building cancels its smoke.</p></div>`;
   s += `<p class="muted">Workers: ${b.employed || 0} of ${workersOf(b)} employed${T.village ? ' · a village founded by your company' : ''}.</p>`;
   return s;
