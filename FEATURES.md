@@ -184,6 +184,11 @@ Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing g
 
 ## 12. Balance pass with the 10-chapter bot `[ ]`
 
+_Paused 2026-12-15 (user: put on the list for later). Not on main. All work is on branch `claude/project-thread-8u411w` (it already contains the older `claude/project-thread-kiii4e` work). Resume from there:_
+- _Ready and tested earlier: workshops hold two truckloads (`inCap` 12+6/lvl, `LV.cap` [10,15,20]); the bot `tools/playtest/bot.js` and per-chapter table in `campaign.js` (`campaign-table.json`, now also income per day, assets, upkeep multiplier, upkeep)._
+- _Tried on the branch, not merged: network surcharge in `finance.js` made linear and capped (`NET_FREE` 150, +25% per 100 assets, max ×1.75, was 60 / ^1.5 uncapped, which hit ×3-5 on the bot's 300-500 assets); chapter upkeep +3% instead of +5% (`defaultDiff`); the bot no longer gets free money for day-to-day builds (only for scripted chapter set-ups), so its debt is real._
+- _Finding: chapters 1-3 (often 4-5) go fine; from chapter 5-6 the bot ends in debt (income ~$1.5-2.4k a day vs upkeep $2-5k). The main cause is a truck shortage, not prices: under 2% of trucks idle, most gatherers sit full and workshops sit empty, so buildings make only ~55% of their rated output, towns run short, reputation falls and with it prices (0.8 + rep/250), and debt costs −4 rep a day (a spiral). Building more depots when trucks are all busy (last bot change, run 7) didn't help yet: it costs money early (chapter 2 missed). Next: smarter depot placement near full gatherers, or game-side help (more trucks per depot level, or a cheaper extra truck), then fix ch. 6 (tools and iron to Stonebridge, lanterns) and ch. 9 (Vinerest). A full campaign run takes about 6 minutes._
+
 Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, ending money and reputation per chapter in a table; tune until each chapter is beatable. Depends on: 11.
 
 Also balance everything the new features added, in a full campaign:
