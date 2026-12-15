@@ -295,14 +295,14 @@ function renderInspector(force) {
   h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.site ? 'Village site' : b.kind === 'town' ? 'Town · Level ' + b.lvl : isDeco(b.kind) ? 'Decoration' : 'Level ' + b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
   h += `<div class="st ${st.t}"><i></i>${st.msg}</div>`;
   if (isGather(b.kind)) {
-    const sp = LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
+    const sp = LV.speed[b.lvl - 1] * (S.research.tools ? TOOL_BONUS : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
     h += ratesHTML(b);
     h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${K.season ? ' · summer and autumn only' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
-    const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.25 : 1);
+    const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? TOOL_BONUS : 1);
     h += `<div class="sec"><h4>Recipe · ${(K.time / sp).toFixed(1)}s</h4><div class="recipe">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gchip(g)).join('<span class="ar">+</span>')}<span class="ar">→</span>${gchip(K.out)}</div>`;
     h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div>${ratesHTML(b)}`;
     const fr = feedRatio(b.kind); // point 98: clean ratios at equal level
@@ -361,7 +361,7 @@ function renderInspector(force) {
     if (b.link) {
       const L = S.links.find(l => l.id === b.link), P = linkStops(L), o = P.find(x => x && x !== b) || b, multi = P.length > 2, lowest = Math.min(...P.map(x => x.lvl));
       const req = Object.keys(b.req), sq = Object.keys(b.sendQ).filter(g => b.sendQ[g] >= 1), rv = Object.keys(b.recv).filter(g => b.recv[g] >= 1);
-      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${lt === 'pipe' ? `Liquids flow ${Math.round(DAY / PIPE_TIME * LV.vcap[lowest - 1])} a day ${multi ? 'from each pump' : 'each way'}` : `${LINK_VEH[lt]} carries ${linkCap(L)}`}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
+      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${lt === 'pipe' ? `Liquids flow ${Math.round(DAY / PIPE_TIME * LV.vcap[lowest - 1])} a day ${multi ? 'from each pump' : 'each way'}` : `${LINK_VEH[lt]} carries ${linkCap(L)}${lt === 'rail' && staSpeed(L) > 1 ? ` and runs ${Math.round((staSpeed(L) - 1) * 100)}% faster (every stop level ${lowest})` : ''}`}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
       if (multi || (S.research.multistop && MULTI_TYPES.includes(lt))) {
         h += `<div class="route">${P.map((x, k) => `<div class="row"><span class="rs ${x === b ? 'me' : ''}">${k + 1}</span><span style="flex:1">${x === b ? '<b>This ' + LINK_END[lt] + '</b>' : nearTown(x)}${linkAt(L) === x && L.veh.state === 'wait' ? ' · ' + LINK_VEH[lt].toLowerCase() + ' here' : ''}</span>${multi ? `<button class="btn ghost" style="flex:none;width:auto;padding:2px 8px;font-size:11px" data-act="unstop" data-id="${x.id}">Remove stop</button>` : ''}</div>`).join('')}</div>`;
         if (isLineEnd(L, b) && MULTI_TYPES.includes(lt)) h += S.research.multistop ? `<button class="btn" data-act="extend">Add a stop after this one</button>` : '';
@@ -445,7 +445,7 @@ function renderInspector(force) {
       if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks` + (DEP_LV.capAdd[b.lvl] > DEP_LV.capAdd[b.lvl - 1] ? ` · +${DEP_LV.capAdd[b.lvl] - DEP_LV.capAdd[b.lvl - 1]} load per truck · loads ${Math.round((1 - DEP_LV.load[b.lvl] / DEP_LV.load[b.lvl - 1]) * 100)}% faster · ${Math.round((DEP_LV.speed[b.lvl] / DEP_LV.speed[b.lvl - 1] - 1) * 100)}% faster trucks` : '');
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
       else if (b.kind === 'survey') eff = `Surveys ${SURVEY_RS[b.lvl - 1]} → ${SURVEY_RS[b.lvl]} tiles · ${Math.round((LV.speed[b.lvl] / LV.speed[b.lvl - 1] - 1) * 100)}% faster`; // point 101: no storage
-      else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
+      else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once ${b.lvl >= 3 ? 'every stop is' : 'both ends are'} level ${b.lvl + 1}` + (b.kind === 'station' && STA_LV.speed[b.lvl] > STA_LV.speed[b.lvl - 1] ? ` and run ${Math.round((STA_LV.speed[b.lvl] / STA_LV.speed[b.lvl - 1] - 1) * 100)}% faster · trains load here ${Math.round((1 - STA_LV.load[b.lvl] / STA_LV.load[b.lvl - 1]) * 100)}% quicker` : ''); // point 103
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
       const blk = chainsUpBlock(b);
       const sp = b.lvl === 2 && specsFor(b);
@@ -1171,7 +1171,7 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'build' && UIS.place) {
     const c = UIS.place.c, K = KINDS[UIS.kind];
     let h = `<b>${K.name}</b> · ${fmt(K.cost)}`;
-    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'}${K.coastal ? '' : ` of ${depNeed(UIS.kind)} needed`}`;
+    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'} of ${depNeed(UIS.kind)} needed`;
     if (!c.ok) h += `<br><span class="m">${c.reason}</span>`;
     showTip(h, e.clientX, e.clientY);
     return;

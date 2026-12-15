@@ -288,9 +288,9 @@ const fs = require('fs');
     const f = gat('farm', 'millbrook'); let bk = null;
     for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [1, 2], [1, -2]]) for (let d = 0; d < 4 && !bk; d++) if (G.canPlace('bakery', f.x + dx, f.y + dy, d).ok) bk = G.placeBuilding('bakery', f.x + dx, f.y + dy, d);
     const far = H.nearT('bakery', 'millbrook', 8, 8);
-    return { placed: !!bk, near: bk && chainsSpeed(bk), far: chainsSpeed(far) };
+    return { placed: !!bk, near: bk && chainsSpeed(bk), far: chainsSpeed(far), adj: ADJ };
   });
-  check('27: a bakery touching its farm works 15% faster, one far away doesn’t', r.placed && Math.abs(r.near - 1.15) < .01 && r.far === 1, r);
+  check('27: a bakery touching its farm works 25% faster, one far away doesn’t', r.placed && r.adj === 1.25 && Math.abs(r.near - r.adj) < .01 && r.far === 1, r);
 
   // save/load keeps by-products, mail and waste
   r = await pg.evaluate(() => {

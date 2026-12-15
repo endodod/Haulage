@@ -163,8 +163,8 @@ function depCount(kind, x, y) {
 // planning is simple (one farm feeds one bakery). Kept as a function for old saves and the UI.
 function depYield(kind, n) { return 1; }
 // point 99: how many deposit tiles a gatherer needs under it: 75% of its footprint (3 of 4); fisheries
-// still only need to touch 2 shoal tiles. Gatherers already standing in old saves keep working.
-function depNeed(kind) { const K = KINDS[kind]; return K.coastal ? 2 : Math.ceil(K.w * K.h * .75); }
+// need to touch 3 shoal tiles (point 104, was 2). Gatherers already standing in old saves keep working.
+function depNeed(kind) { const K = KINDS[kind]; return K.coastal ? 3 : Math.ceil(K.w * K.h * .75); } // point 104: fisheries touch 3 shoal tiles
 function isUnlocked(kind) { const r = KINDS[kind].req; return !r || !!S.research[r]; }
 
 function canPlace(kind, x, y, dir, mir) {
@@ -198,7 +198,7 @@ function canPlace(kind, x, y, dir, mir) {
   if (K.dep) {
     res.n = inb(x, y) ? depCount(kind, x, y) : 0;
     const need = depNeed(kind); // point 99: land gatherers need 3 of their 4 tiles on the deposit
-    if (!res.reason && res.n < need) res.reason = K.coastal ? 'Needs to touch a fish shoal' : res.n ? `Needs ${need} of its ${K.w * K.h} tiles on the ${DEP[K.dep].name.toLowerCase()} (has ${res.n})` : 'Place it on a ' + DEP[K.dep].name.toLowerCase();
+    if (!res.reason && res.n < need) res.reason = K.coastal ? (res.n ? `Needs to touch ${need} fish shoal tiles (touches ${res.n})` : 'Needs to touch a fish shoal') : res.n ? `Needs ${need} of its ${K.w * K.h} tiles on the ${DEP[K.dep].name.toLowerCase()} (has ${res.n})` : 'Place it on a ' + DEP[K.dep].name.toLowerCase();
   }
   if (!res.reason && !isUnlocked(kind)) res.reason = 'Needs research: ' + RBYID[K.req].name;
   if (!res.reason && S.money < K.cost) res.reason = 'Not enough money';
@@ -1230,9 +1230,13 @@ function linkCap(L) {
   const m = L.type === 'rail' && S.research.express ? 1.5 : L.type === 'air' && S.research.jets ? 2 : 1;
   return Math.round(LINK_CAP[L.type] * LV.vcap[lv - 1] * m);
 }
+// point 103: trains run faster once every stop on the line is a level 4 / 5 station
+const STEEL_SPEED = 1.25;
+function staSpeed(L) { const lv = Math.min(...linkStops(L).map(b => b ? b.lvl : 1)); return STA_LV.speed[lv - 1] || 1; }
+const staLoad = b => b && b.kind === 'station' ? STA_LV.load[b.lvl - 1] || 1 : 1; // a level 4 / 5 station loads quicker
 function linkSpeed(L) {
   const t = L.type;
-  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5) * tarMult(L) * (typeof lhSpeed === 'function' ? lhSpeed(L) : 1);
+  return TS * (t === 'rail' ? 3 * (S.research.express ? 1.5 : 1) * (S.research.steelrails ? STEEL_SPEED : 1) * staSpeed(L) : t === 'air' ? 5 : t === 'sea' ? 1.4 * (S.research.bigships ? 1.6 : 1) : t === 'river' ? 1.1 : t === 'airship' ? 3 : 2.5) * tarMult(L) * (typeof lhSpeed === 'function' ? lhSpeed(L) : 1);
 }
 // load at the stop the vehicle is at: first what stops ahead need, then goods nobody behind wants go to the end of the line
 function loadLink(L, P, here, room) {
@@ -1280,7 +1284,7 @@ function updateLink(L, dt) {
   if (Math.abs(target - v.s) < .05) {
     // on a loop, reaching the end of the path (index n) means being back at the first stop
     const real = L.loop ? nxt % n : nxt;
-    v.s = L.loop && nxt === n ? L.stopS[0] : target; v.at = real; v.state = 'wait'; v.timer = L.type === 'sea' || L.type === 'river' ? 2.5 : 1.5; v.v = 0;
+    v.s = L.loop && nxt === n ? L.stopS[0] : target; v.at = real; v.state = 'wait'; v.timer = (L.type === 'sea' || L.type === 'river' ? 2.5 : 1.5) * staLoad(P[real]); v.v = 0;
     const D = vehDest(L), there = P[real], endStop = !L.loop && (real === 0 || real === n - 1);
     // unload what is addressed here (and everything, at the end of the line)
     for (const j in D) if (+j === real || endStop) for (const g in D[j]) { add(there.recv, g, D[j][g]); add(v.cargo, g, -D[j][g]); }
@@ -1351,7 +1355,7 @@ function updateBuilding(b, dt) {
     if (b.out >= prodCap(b)) { b.state = 'full'; return; }
     const sm = seasonMult(b);
     b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
-    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b) * chainsSpeed(b);
+    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.tools ? TOOL_BONUS : 1) * sm * staffMult(b) * chainsSpeed(b);
     if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; madeAdd(K.out, 1); chainsMade(b); }
   } else if (isMake(b.kind)) {
     if (!b.busy) {
@@ -1364,7 +1368,7 @@ function updateBuilding(b, dt) {
     }
     if (hazardStop(b)) { b.state = 'fire'; return; }
     b.state = 'work';
-    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.25 : 1) * staffMult(b) * chainsSpeed(b);
+    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? TOOL_BONUS : 1) * staffMult(b) * chainsSpeed(b);
     if (b.prog >= 1) {
       if (b.out >= prodCap(b)) { b.prog = 1; b.state = 'full'; return; }
       b.prog = 0; b.busy = false; b.made++;
@@ -1388,18 +1392,18 @@ function updateBuilding(b, dt) {
 function bldRates(b) {
   const K = KINDS[b.kind];
   if (isGather(b.kind)) {
-    const out = LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * seasonMult(b) * staffMult(b) * chainsSpeed(b) / K.time;
+    const out = LV.speed[b.lvl - 1] * (S.research.tools ? TOOL_BONUS : 1) * seasonMult(b) * staffMult(b) * chainsSpeed(b) / K.time;
     return { g: K.out, out };
   }
   if (!isMake(b.kind)) return null;
-  const crafts = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.25 : 1) * staffMult(b) * chainsSpeed(b) / K.time;
+  const crafts = LV.speed[b.lvl - 1] * (S.research.machinery ? TOOL_BONUS : 1) * staffMult(b) * chainsSpeed(b) / K.time;
   const big = Object.keys(K.inp).sort((x, y) => K.inp[y] - K.inp[x])[0], inp = {};
   for (const g in K.inp) inp[g] = crafts * (K.inp[g] - (b.spec === 'eff' && g === big ? 1 / 3 : 0));
   return { g: K.out, out: crafts, crafts, inp };
 }
 // what one level-1 gatherer of good g makes per second on an average deposit (for "how many farms feed this")
 function baseGatherRate(g) {
-  for (const k in KINDS) if (isGather(k) && KINDS[k].out === g && KINDS[k].time) return { kind: k, r: LV.speed[0] * (S.research.tools ? 1.25 : 1) / KINDS[k].time };
+  for (const k in KINDS) if (isGather(k) && KINDS[k].out === g && KINDS[k].time) return { kind: k, r: LV.speed[0] * (S.research.tools ? TOOL_BONUS : 1) / KINDS[k].time };
   return null;
 }
 function spoiled(b, g) { S.stats.spoiled++; S.today.spoil++; if (g) add(S.today.sp, g, 1); if (b) b.spoilT = S.t; const k = !b ? 'trucks' : isPort(b.kind) ? 'stations' : b.kind === 'warehouse' ? 'warehouses' : 'producers'; S.stats.spoilBy[k] = (S.stats.spoilBy[k] || 0) + 1; }
