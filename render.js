@@ -1561,6 +1561,10 @@ function drawGhosts(g, t) {
   } else if (m === 'road' && UIS.hover) {
     const [x, y] = UIS.hover; if (inb(x, y)) tileRect(g, idx(x, y), 'rgba(255,255,255,.35)', 'rgba(255,255,255,.9)');
   }
+  if (m === 'jctl') { // point 95: every junction marked, the one under the cursor highlighted
+    if (typeof drawJunctions === 'function') drawJunctions(g);
+    if (UIS.hover) { const [x, y] = UIS.hover; if (inb(x, y)) { const i = idx(x, y), ok = isJunc(i); tileRect(g, i, ok ? 'rgba(120,200,110,.35)' : 'rgba(230,90,80,.25)', ok ? 'rgba(80,160,70,.95)' : 'rgba(200,60,50,.6)'); } }
+  }
   if (m === 'doze') {
     if (UIS.dozeTiles) tileRegion(g, UIS.dozeTiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
     else if (UIS.hover) {

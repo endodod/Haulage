@@ -81,13 +81,14 @@ function buildDock() {
   d.onclick = e => {
     const b = e.target.closest('.tool'); if (!b) return;
     const c = b.dataset.cat; HOOK.sound('click');
-    if (c === 'road') return setMode(UIS.mode === 'road' ? 'select' : 'road');
+    if (c === 'road') return roadCatToggle();
     if (c === 'doze') return setMode(UIS.mode === 'doze' ? 'select' : 'doze');
     toggleCat(c);
   };
   $('fly').onclick = e => {
     const ar = e.target.closest('.flyArr'); if (ar) { const f = $('fly'); f.scrollBy({ left: (ar.classList.contains('l') ? -1 : 1) * f.clientWidth * .8, behavior: 'smooth' }); return; }
     const c = e.target.closest('.card'); if (!c) return;
+    if (c.dataset.r) return pickRoadTool(c.dataset.r); // point 95
     const k = c.dataset.k;
     if (!isUnlocked(k)) { err(`${KINDS[k].name} needs research: <b>${RBYID[KINDS[k].req].name}</b>`); return; }
     HOOK.sound('click');
@@ -95,6 +96,7 @@ function buildDock() {
   };
   $('fly').addEventListener('pointermove', e => {
     const c = e.target.closest('.card'); if (!c) return hideTip();
+    if (c.dataset.r) { const T = ROAD_TOOLS.find(t => t.k === c.dataset.r); return showTip(`<b>${T.n}</b> · ${roadToolCost(T)}<br>${T.d}`, e.clientX, e.clientY - 120); }
     const K = KINDS[c.dataset.k];
     let extra = '';
     if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gdot(g) + GOODS[g].name).join(' + ')} → ${gdot(K.out)}${GOODS[K.out].name}</div>`;
@@ -116,20 +118,87 @@ function flyArrows() {
 }
 function toggleCat(c) {
   if (openCat === c) { openCat = null; if (UIS.mode === 'build') setMode('select'); }
-  else { openCat = c; if (UIS.mode === 'road' || UIS.mode === 'doze') setMode('select', null, true); }
+  else { openCat = c; if (UIS.mode === 'road' || UIS.mode === 'doze' || UIS.mode === 'jctl') setMode('select', null, true); }
   refreshDock();
+}
+// ---------- point 95: the Road category ----------
+// road kinds are dragged in road mode; junction controls are placed by clicking a junction ('jctl' mode)
+const ROAD_TOOLS = [
+  { k: 'road', n: 'Road', d: 'Drag to build. Roads only join where you drag into another road.', sub: 'drag' },
+  { k: 'hw', n: 'Highway', req: 'highways', d: 'Drag over roads to upgrade them to two lanes. Oncoming trucks no longer slow each other down. Shortcut: Shift-drag.', sub: 'two lanes' },
+  { k: 'lane4', n: '4-lane road', req: 'lanes4', d: 'Twice as many trucks going the same way before they slow down. Shortcut: Ctrl-drag.', sub: 'four lanes' },
+  { k: 'fast', n: 'Fast lane', req: 'highways', d: 'Express goods and perishables drive 30% faster and skip the queues. Drag again to remove. Shortcut: Ctrl+Shift-drag.', sub: 'express' },
+  { k: 'oneway', n: 'One-way', d: 'Drag along a road in the direction trucks should drive. Drag again to make it two-way. Shortcut: Alt-drag.', sub: 'drag direction' },
+  { k: 'ra', n: 'Roundabout', req: 'traffic', j: 1, d: 'Click a junction. Trucks never queue and cross at 90% speed. Needs the 4 corner tiles free.', sub: 'click a junction' },
+  { k: 'tl', n: 'Traffic lights', req: 'traffic', j: 1, d: 'Click a junction. Directions take turns; a green light doesn\'t slow down with traffic.', sub: 'click a junction' },
+  { k: 'pr', n: 'Priority sign', req: 'traffic', j: 1, d: 'Click a junction. The main road drives through at full speed, side roads give way.', sub: 'click a junction' },
+];
+const roadToolCost = T => T.k === 'road' || T.k === 'oneway' ? fmt(10) + '/tile' : T.k === 'hw' ? '+' + fmt(HW_TILE) + '/tile' : T.k === 'lane4' ? '+' + fmt(LANE4_TILE) + '/tile' : T.k === 'fast' ? '+' + fmt(FAST_TILE) + '/tile' : fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST);
+const roadToolOn = T => !T.req || !!S.research[T.req];
+function roadCatToggle() {
+  if (UIS.mode === 'road' || UIS.mode === 'jctl') { setMode('select'); return; }
+  setMode('road'); // opens the Road item bar too
+}
+function pickRoadTool(k) {
+  const T = ROAD_TOOLS.find(t => t.k === k); if (!T) return;
+  if (!roadToolOn(T)) { err(`${T.n} needs research: <b>${RBYID[T.req].name}</b>`); return; }
+  HOOK.sound('click');
+  if (T.j) { UIS.jctl = k; setMode('jctl'); }
+  else { UIS.roadKind = k; setMode('road'); }
+}
+// small pictures for the road items, drawn once
+const RTHUMB = {};
+function roadThumb(k) {
+  if (RTHUMB[k]) return RTHUMB[k];
+  const c = document.createElement('canvas'); c.width = 200; c.height = 152; const g = c.getContext('2d'); g.scale(2, 2);
+  g.fillStyle = '#cfe3a6'; rr(g, 2, 2, 96, 72, 12); g.fill();
+  g.lineCap = 'butt';
+  const road = (w, edge, top, y = 38, x0 = 2, x1 = 98) => { g.strokeStyle = edge; g.lineWidth = w + 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.strokeStyle = top; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); };
+  const vroad = () => { g.strokeStyle = '#cdb38a'; g.lineWidth = 24; g.beginPath(); g.moveTo(50, 2); g.lineTo(50, 74); g.stroke(); g.strokeStyle = '#ecdcb6'; g.lineWidth = 20; g.beginPath(); g.moveTo(50, 2); g.lineTo(50, 74); g.stroke(); };
+  if (k === 'road' || k === 'oneway') {
+    road(20, '#cdb38a', '#ecdcb6');
+    if (k === 'oneway') { g.fillStyle = '#fff'; for (const x of [28, 50, 72]) { g.beginPath(); g.moveTo(x - 4, 31); g.lineTo(x + 4, 38); g.lineTo(x - 4, 45); g.lineTo(x - 1, 38); g.closePath(); g.fill(); } }
+  } else if (k === 'hw' || k === 'fast') {
+    road(26, '#8f8a82', '#a9a49b'); g.strokeStyle = '#f2d16b'; g.lineWidth = 3; g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke();
+    if (k === 'fast') { g.strokeStyle = 'rgba(70,170,190,.55)'; g.lineWidth = 22; g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([3, 8]); g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke(); g.setLineDash([]); }
+  } else if (k === 'lane4') {
+    road(32, '#7f7a72', '#9d988f'); g.strokeStyle = '#f4f1ea'; g.lineWidth = 1.5; g.setLineDash([6, 6]); for (const y of [30, 46]) { g.beginPath(); g.moveTo(2, y); g.lineTo(98, y); g.stroke(); } g.setLineDash([]);
+    g.strokeStyle = '#f2d16b'; g.lineWidth = 3; g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke();
+  } else {
+    vroad(); road(20, '#cdb38a', '#ecdcb6');
+    if (k === 'ra') { g.fillStyle = '#cdb38a'; g.beginPath(); g.arc(50, 38, 24, 0, 7); g.fill(); g.fillStyle = '#ecdcb6'; g.beginPath(); g.arc(50, 38, 21, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 38, 7, 0, 7); g.fill(); g.fillStyle = '#7cbf6a'; g.beginPath(); g.arc(50, 38, 5.5, 0, 7); g.fill(); }
+    else if (k === 'tl') for (const [dx, dy, on] of [[-1, -1, 1], [1, 1, 1], [1, -1, 0], [-1, 1, 0]]) { g.fillStyle = '#4a4440'; rr(g, 50 + dx * 17 - 5, 38 + dy * 17 - 5, 10, 10, 3); g.fill(); g.fillStyle = on ? '#5fd16a' : '#e5574a'; g.beginPath(); g.arc(50 + dx * 17, 38 + dy * 17, 3.4, 0, 7); g.fill(); }
+    else { g.save(); g.translate(30, 26); g.rotate(Math.PI / 4); g.fillStyle = '#fff'; g.fillRect(-6, -6, 12, 12); g.fillStyle = '#f2c230'; g.fillRect(-4, -4, 8, 8); g.restore(); g.fillStyle = '#d9483b'; g.beginPath(); g.moveTo(56, 12); g.lineTo(68, 12); g.lineTo(62, 22); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(59, 14); g.lineTo(65, 14); g.lineTo(62, 19); g.closePath(); g.fill(); }
+  }
+  return (RTHUMB[k] = c.toDataURL());
+}
+function roadCards() {
+  return ROAD_TOOLS.map(T => {
+    const un = roadToolOn(T), on = T.j ? UIS.mode === 'jctl' && UIS.jctl === T.k : UIS.mode === 'road' && (UIS.roadKind || 'road') === T.k;
+    return `<button class="card ${un ? '' : 'lock'} ${on ? 'on' : ''}" data-r="${T.k}"><img src="${roadThumb(T.k)}" alt=""><div class="n">${T.n}</div><div class="c">${roadToolCost(T)}</div><div class="s">${un ? T.sub : '🔒 ' + RBYID[T.req].name}</div></button>`;
+  }).join('');
+}
+// jctl mode: a click on a junction builds the picked control there
+function jctlClick(tx, ty) {
+  if (!inb(tx, ty)) return;
+  const i = idx(tx, ty), T = ROAD_TOOLS.find(t => t.k === UIS.jctl);
+  if (!isJunc(i)) { err(`Click a junction (a road tile where 3 or 4 roads meet) to place the ${T.n.toLowerCase()}`); return; }
+  const c = S.junc && S.junc[i];
+  if (c && c.t === UIS.jctl) { openJunc(i); return; }
+  const why = buildJuncCtl(i, UIS.jctl);
+  if (why) err(why); else HOOK.toast(`${T.n} built${c ? ' (replaces the old one)' : ''}`);
 }
 function refreshDock() {
   document.querySelectorAll('#dock .tool').forEach(t => {
     const c = t.dataset.cat;
-    t.classList.toggle('on', c === openCat || (c === 'road' && UIS.mode === 'road') || (c === 'doze' && UIS.mode === 'doze'));
+    t.classList.toggle('on', c === openCat || (c === 'doze' && UIS.mode === 'doze'));
   });
   const f = $('fly');
   if (!openCat) { f.classList.add('hidden'); return; }
   f.classList.remove('hidden');
   // unlocked buildings first, so what you can build is in view without scrolling
-  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
-  const html = kinds.map(k => {
+  const kinds = openCat === 'road' ? [] : Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
+  const html = openCat === 'road' ? roadCards() : kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
     const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits', park: 'stops smoke', roadcrew: 'repairs roads', watch: 'guards roads', lighthouse: 'faster ferries' })[k] || '' : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
@@ -150,6 +219,7 @@ function setMode(m, kind, keepCat) {
   if (m !== 'belt') { UIS.beltFrom = null; UIS.beltPlan = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
+  if (m === 'road' || m === 'jctl') openCat = 'road'; // point 95
   if (m !== 'assign') UIS.assignDep = null;
   if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
@@ -174,6 +244,7 @@ function updateHint() {
   const m = UIS.mode;
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
+  else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'assign') s = `<b>Service area</b><span>Click buildings to add or take them off this depot's list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
@@ -935,6 +1006,7 @@ function initInput() {
     }
     if (dg.moved) return;
     if (UIS.mode === 'select' && !photoOn) { const [wx, wy] = s2w(e.clientX, e.clientY), v = pickVehicle(wx, wy); if (v) { selectVehicle(v); return; } }
+    if (UIS.mode === 'jctl') { jctlClick(tx, ty); return; } // point 95
     clickTile(tx, ty);
   };
   cv.addEventListener('pointerup', up);
@@ -952,7 +1024,7 @@ function initInput() {
     if (k === 'escape') closeTopUI();
     else if (k === 'h' && $('modal').dataset.kind === 'wiki' && !$('modal').classList.contains('hidden')) closeModal();
     else if (!$('modal').classList.contains('hidden')) return;
-    else if (k === 'q') setMode(UIS.mode === 'road' ? 'select' : 'road');
+    else if (k === 'q') roadCatToggle();
     else if (k === 'x') setMode(UIS.mode === 'doze' ? 'select' : 'doze');
     else if (k === '1') toggleCat('gather');
     else if (k === '2') toggleCat('make');
@@ -1144,4 +1216,4 @@ function startNew(mode, rival) {
   else openWelcome();
 }
 // point 71: road kind buttons in the hint bar
-$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); });
+$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); refreshDock(); });

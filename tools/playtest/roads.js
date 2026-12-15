@@ -111,7 +111,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     run(60); return [(G.S.stats.del.bread || 0) - d0, G.S.trucks.filter(t => t.state !== 'home').length];
   });
   ok(del[0] > 0, 'trucks keep delivering', del);
-  await ev(([x0, y0]) => { H.G.cam.x = (x0 + 3) * 32; H.G.cam.y = (y0 + 1) * 32; H.G.cam.z = H.G.cam.tz = 1.4; }, [o.x0, o.y0]);
+  await ev(([x0, y0]) => { H.G.cam.x = (x0 + 3) * 32; H.G.cam.y = (y0 + 5) * 32; H.G.cam.z = H.G.cam.tz = 1.4; if ("ty" in H.G.cam) H.G.cam.ty = H.G.cam.y; }, [o.x0, o.y0]); // the ring sits in the upper half, clear of the road item bar
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: 'v_oneway.png' });
   // through the UI: road mode, the One-way button in the road bar, drag down the ring's left side
