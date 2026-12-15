@@ -83,6 +83,7 @@ const vehTruck = () => UIS.veh && UIS.veh.k === 'truck' && S.trucks.find(t => t.
 const vehLink = () => UIS.veh && UIS.veh.k === 'link' && S.links.find(l => l.id === UIS.veh.id);
 const bName = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name + ' near ' + nearTown(x)) : '?';
 function renderVehInsp() {
+  if (UIS.veh && UIS.veh.k === 'junc') return renderJuncInsp($('insp')); // point 70 (signals.js)
   const el = $('insp');
   let h = '';
   const tr = vehTruck(), L = vehLink();
