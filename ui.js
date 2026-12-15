@@ -442,6 +442,18 @@ function renderGoal() {
   if (S.events.length) h += `<div class="evs">${S.events.map(eventChip).join('')}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
   el.classList.toggle('collapsed', goalCollapsed);
+  placeGoal(el);
+}
+// point 82: the chapter card sits in the top bar, in the gap between the reputation box and the time controls.
+// When that gap is too narrow, the stylesheet's own placement (centred, or below the bar) applies.
+function placeGoal(el) {
+  const L = $('topL'), R = $('topR');
+  if (!L || !R || document.body.classList.contains('photo')) return;
+  const a = L.getBoundingClientRect().right + 12, b = R.getBoundingClientRect().left - 12, room = b - a;
+  if (room >= 300) {
+    const w = Math.min(460, room), x = Math.round(a + (room - w) / 2);
+    if (el._px !== x + ':' + w) { el._px = x + ':' + w; Object.assign(el.style, { top: '14px', left: x + 'px', width: w + 'px', transform: 'none', minWidth: '0' }); }
+  } else if (el._px) { el._px = ''; Object.assign(el.style, { top: '', left: '', width: '', transform: '', minWidth: '' }); }
 }
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
 const totalStars = () => S.stars.reduce((a, st) => a + (st ? st.reduce((x, y) => x + y, 0) : 0), 0);
@@ -1117,7 +1129,7 @@ function initUI() {
     else if (id === 'mFleet') { $('menu').classList.add('hidden'); openFleet(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
-  window.addEventListener('resize', () => { resize(); clampCam(); });
+  window.addEventListener('resize', () => { resize(); clampCam(); placeGoal($('goal')); });
 }
 function startNew(mode, rival) {
   clearSaves(); newGame(mode, rival); select(null); setMode('select'); FX.length = 0;

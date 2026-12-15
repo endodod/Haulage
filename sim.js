@@ -44,8 +44,19 @@ function townNeedList(b) {
   for (const c of S.contracts) if (c.town === tid && c.got < c.n && !wants.includes(c.g) && !out.some(o => o.g === c.g)) out.push({ g: c.g, n: c.n - c.got, prio: 3 });
   const lan = lanternNeed(b); if (lan) out.push(lan);
   chainsTownNeed(b, out); // mail (chains.js)
+  goalTownNeed(b, out); // chapter goal goods the town doesn't want yet (point 81)
   if (lmBuilding(b)) for (const g in lmDef(b).goods) if (!wants.includes(g)) { const n = lmLeft(b, g); if (n > 0) out.push({ g, n, prio: 2 }); }
   return out;
+}
+// point 81: a chapter goal asks for goods (bricks, planks in chapter 1) that the chapter's towns only want at a higher level.
+// Until the goal is done they take them anyway, so producers don't fill up and the trucks don't sit idle.
+function goalTownNeed(b, out) {
+  if (isFree() || S.won) return;
+  const C = chapDef(); if (!C || !C.goals || (C.reg && TOWNS[b.town].reg !== C.reg)) return;
+  C.goals.forEach((G, i) => {
+    if (!G.want || S.cdone[i]) return;
+    for (const g of G.want) { if (out.some(o => o.g === g)) continue; const n = G.n - del(g); if (n >= 1) out.push({ g, n, prio: 2 }); }
+  });
 }
 const townById = id => S.bld.find(b => b.kind === 'town' && TOWNS[b.town].id === id);
 
@@ -1681,7 +1692,7 @@ const CHAPTERS = [
       { t: 'Build a Bakery', h: 'Bakeries turn 2 wheat into bread. It’s under <b>Produce</b>.', p: () => cnt('bakery'), n: 1 },
       { t: 'Build a Truck Depot', h: 'Trucks serve every building on the depot’s road network. Press <b>Q</b> and drag to build roads.', p: () => cnt('depot'), n: 1 },
       { t: 'Deliver 20 bread to Millbrook', h: 'Connect farm, bakery, depot and Millbrook’s street with roads.', p: () => tg('millbrook', 'bread'), n: 20 },
-      { t: 'Deliver 15 bricks and 15 planks', h: 'Clay lies on the river banks, forests to the north and west.', p: () => Math.min(del('bricks'), del('planks')), n: 15 },
+      { t: 'Deliver 15 bricks and 15 planks', h: 'Clay lies on the river banks, forests to the north and west.', p: () => Math.min(del('bricks'), del('planks')), n: 15, want: ['bricks', 'planks'] },
       { t: 'Supply Ashford with 20 goods', h: 'Ashford lies across the river. Bridges span up to 5 tiles.', p: () => tgo('ashford'), n: 20 },
       { t: 'Grow Millbrook to level 3', h: 'Towns grow from steady deliveries. Keep everything they want in stock.', p: () => tl('millbrook') >= 3 ? 1 : 0, n: 1 },
     ] },
@@ -1692,7 +1703,7 @@ const CHAPTERS = [
       { t: 'Run a rail line into Eastmoor', h: 'Build a Train Station on each side of the ridge, then link them from the station’s panel.', p: () => linkInto('rail', 2), n: 1 },
       { t: 'Deliver 25 goods to Woolhaven', h: 'Eastmoor needs its own depot. Trains forward whatever the far side asks for.', p: () => tgo('woolhaven'), n: 25 },
       { t: 'Smelt 20 iron', h: 'Research Metallurgy. Smelters need 2 ore and 1 coal.', p: () => made('iron'), n: 20 },
-      { t: 'Deliver 15 tools', h: 'Toolsmiths need iron and planks.', p: () => del('tools'), n: 15 },
+      { t: 'Deliver 15 tools', h: 'Toolsmiths need iron and planks.', p: () => del('tools'), n: 15, want: ['tools'] },
       { t: 'Grow Woolhaven to level 3', h: 'Keep bread, bricks, planks and tools coming.', p: () => tl('woolhaven') >= 3 ? 1 : 0, n: 1 },
     ] },
   { name: 'The Lakelands', days: 30, reg: 3,
@@ -1711,7 +1722,7 @@ const CHAPTERS = [
       { t: 'Open a ferry route to the coast', h: 'Harbours go right on the shore. Link two of them from the harbour’s panel.', p: () => linkInto('sea', 4), n: 1 },
       { t: 'Make 20 glass', h: 'Research Glassmaking. Glassworks need 2 sand and 1 coal.', p: () => made('glass'), n: 20 },
       { t: 'Hold 40 goods in warehouses', h: 'Warehouses buffer surplus. Set a good to <b>stockpile</b> in a warehouse’s panel.', p: () => Math.floor(S.stats.whMax), n: 40 },
-      { t: 'Deliver 20 fish pies', h: 'Pie kitchens need fish and bread. Fish spoils — keep the trips short.', p: () => del('pie'), n: 20 },
+      { t: 'Deliver 20 fish pies', h: 'Pie kitchens need fish and bread. Fish spoils — keep the trips short.', p: () => del('pie'), n: 20, want: ['pie'] },
       { t: 'Grow Saltmere to level 3', h: 'Saltmere wants bread, fish, bricks and glass.', p: () => tl('saltmere') >= 3 ? 1 : 0, n: 1 },
     ] },
   { name: 'The Frost Uplands', days: 32, reg: 5,

@@ -43,6 +43,17 @@ _Done: third button in the junction panel; the main road starts as the busier di
 Mornings and evenings, towns of level 3+ fill their own streets and the roads within 3 tiles with local carts: those tiles count extra trucks for congestion (town level − 1: 2 at level 3, up to 5). Shown in the traffic view. Depots whose trucks must cross a town at rush hour lose time; bypasses (78) and multi-lane roads (71) help.
 _Done (from chapter 3 and in free play): `rushAt` in `signals.js`, added in `congestMult` and `laneCongest`; rush hour is 6–20% and 58–72% of the day; the clock shows "· rush hour" and the traffic view marks affected roads with purple dots sized by the extra load._
 
+## ~~81. Bug: most trucks sat idle in chapter 1 while every building was full~~ `[x]` (user, 2026-12-15)
+Not a traffic regression: dispatch worked, but nothing on the map wanted the goods. Chapter 1's goal asks for 15 bricks and 15 planks, yet Millbrook only wants them from level 2 (and Ashford across the river wants planks only), so kilns and sawmills filled up, then claypits and lumber camps, and once Millbrook's bread shelf was full only one or two trucks had work.
+_Done: a chapter goal can list `want` goods (ch1 bricks + planks, ch2 tools, the pie goal); until that goal is done, towns in the chapter's region take those goods as prio-2 needs up to the goal's remaining count (`goalTownNeed` in `sim.js`). Checked with a chapter 1 build (3 farms, bakery, clay + kiln, logs + sawmill, level 3 depot): before, 4 to 5 of 7 trucks sat at home from day 5; after, all 7 kept driving._
+
+## ~~82. Chapter goals card in the top bar~~ `[x]` (user, 2026-12-15)
+_Done: `placeGoal` in `ui.js` puts the card in the gap between the reputation box and the time controls (up to 460 px wide, centred in the gap). When the gap is under 300 px the old CSS placement applies._
+
+## ~~83. One design for locked-chapter markers~~ `[x]` (user, 2026-12-15)
+Town labels showed a grey "Ch2" pill, region labels a 🔒 emoji with "Chapter 2".
+_Done: both draw the same grey pill with a padlock and "Chapter N" (`drawLockPill` in `render.js`)._
+
 ## 68. How to play rework: searchable in-game wiki `[ ]` (user request 2026-12-14)
 Replace the How to play screen (`H`) with a full in-game wiki: a search box at the top and one article per game mechanic (every transport and link type, belts, pipelines, multi-stop and loop lines, fuel, breakdowns, tolls, congestion and highways, depots and hubs, each production chain and good, towns, wants, saturation, happiness, pollution, workers, villages, landmarks, seasons and day/night, hazards, survey, rival, contracts and relief, money, loans, upkeep, hardships, fashions, road wear, bandits, weak bridges, specialties, exhibition, lighthouses, research, stars and difficulty). Articles list the real numbers from the code (costs, rates, research chapter), so they stay correct when balance changes, and link to each other and to the matching building or research. Searching matches titles, text and good/building names. Builds on the "Systems guide" from point 13 (`GUIDE` in `ui.js`) and fits with first-time tips (64), whose tips can link to their article.
 ## ~~53. Sound upgrade and music theme~~ `[x]` (user request) done on `claude/project-thread-x3r6po`, in `audio.js` (all Web Audio, no files). Test `tools/playtest/sound.js`.

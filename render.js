@@ -1067,6 +1067,17 @@ function drawBadge(b, st, t) {
 }
 
 // ---------------- labels ----------------
+// point 83: one locked-chapter marker for town and region labels: a grey pill with a padlock and "Chapter N"
+function lockPillW(ch) { ctx.font = '900 10px Nunito, sans-serif'; return ctx.measureText(ch ? 'Chapter ' + ch : 'Coming later').width + 30; }
+function drawLockPill(ch, x, cy) {
+  const t = ch ? 'Chapter ' + ch : 'Coming later', w = lockPillW(ch);
+  ctx.fillStyle = '#a09486'; rr(ctx, x, cy - 8, w, 16, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x + 12, cy - 1.5, 2.6, Math.PI, 0); ctx.stroke(); // shackle
+  rr(ctx, x + 8, cy - 1.5, 8, 6, 1.5); ctx.fill(); // body
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + 21, cy + .5);
+  return w;
+}
 function drawTownLabels() {
   for (const b of S.bld) {
     if (b.kind !== 'town') continue;
@@ -1079,14 +1090,17 @@ function drawTownLabels() {
     ctx.font = '800 14px Nunito, sans-serif';
     const tw = ctx.measureText(T.name).width;
     const star = !locked && lmDone(b) ? 16 : 0;
-    const w = Math.max(tw + 44 + star, wants.length * 14 + 20 + (con ? 22 : 0)), h = locked ? 26 : 40, x = sx - w / 2, y = sy - h - 14;
+    const lch = locked ? REGIONS[T.reg].ch : 0, pw = locked ? lockPillW(lch) : 0;
+    ctx.font = '800 14px Nunito, sans-serif';
+    const w = locked ? tw + 28 + pw : Math.max(tw + 44 + star, wants.length * 14 + 20 + (con ? 22 : 0)), h = locked ? 26 : 40, x = sx - w / 2, y = sy - h - 14;
     ctx.globalAlpha = locked ? .75 : 1;
     ctx.save(); ctx.shadowColor = 'rgba(60,45,30,.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
     ctx.fillStyle = 'rgba(255,252,245,.96)'; rr(ctx, x, y, w, h, 12); ctx.fill(); ctx.restore();
     ctx.fillStyle = '#4b4038'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(T.name, x + 10, y + 12);
-    ctx.fillStyle = locked ? '#a09486' : '#f0b429'; rr(ctx, x + w - 28, y + 5, 20, 14, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(locked ? 'Ch' + (REGIONS[TOWNS[b.town].reg].ch || '?') : b.site ? '⛺' : 'L' + b.lvl, x + w - 18, y + 12.5);
+    if (locked) { drawLockPill(lch, x + w - pw - 8, y + 12.5); ctx.textAlign = 'center'; }
+    else { ctx.fillStyle = '#f0b429'; rr(ctx, x + w - 28, y + 5, 20, 14, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(b.site ? '⛺' : 'L' + b.lvl, x + w - 18, y + 12.5); }
     if (con) { ctx.fillStyle = '#7f62c9'; rr(ctx, x + w - 26, y + 22, 18, 13, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('✉' + (con > 1 ? con : ''), x + w - 17, y + 29); }
     if (star) { ctx.fillStyle = '#f0b429'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText('★', x + w - 39, y + 12.5); }
     if (!locked && S.events.some(e => e.type === 'festival' && e.town === T.id)) { ctx.font = '13px sans-serif'; ctx.fillText('🎉', x - 2, y - 2); }
@@ -1113,9 +1127,7 @@ function drawRegionLabels() {
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.strokeText(REGIONS[r].name, sx, sy);
     ctx.fillStyle = locked ? '#5f5a66' : '#5d6b55'; ctx.fillText(REGIONS[r].name, sx, sy);
     if (locked) {
-      ctx.font = '800 12px Nunito, sans-serif';
-      const s = REGIONS[r].ch ? `🔒 Chapter ${REGIONS[r].ch}` : '🔒 Coming later';
-      ctx.strokeText(s, sx, sy + 18); ctx.fillStyle = '#6d6577'; ctx.fillText(s, sx, sy + 18);
+      const pw = lockPillW(REGIONS[r].ch); drawLockPill(REGIONS[r].ch, sx - pw / 2, sy + 16); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     }
     ctx.globalAlpha = 1;
   }
