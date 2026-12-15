@@ -79,6 +79,17 @@ const fs = require('fs');
     const p = collectProblems().find(x => x.id === mb.id); probOpen = true; renderProblems(true);
     return { sev: p && p.sev, m: p && p.m, head: document.querySelector('#probs .prg') && document.querySelector('#probs .prg').textContent }; });
   ok(em.sev === 3 && /Ran out of Bricks/.test(em.m) && /also short of Planks/.test(em.m) && /^Emergency/.test(em.head), 'town that ran out of a good it got is an Emergency', em);
+  // point 95: mirrored buildings put the entrance on the other half of the side; copy and save keep it
+  const mr = await pg.evaluate(() => { S.money = 1e5; const mb = H.T('millbrook');
+    const x = mb.x + 8, y = mb.y + 8; let a = null, bb = null;
+    for (let dy = 0; dy < 12 && !a; dy++) for (let dx = 0; dx < 12 && !a; dx++) if (canPlace('bakery', x + dx, y + dy, 0).ok && canPlace('bakery', x + dx, y + dy, 0, 1).ok) { a = placeBuilding('bakery', x + dx, y + dy, 0, 1); }
+    const e1 = canPlace('bakery', 0, 0, 0).ent, e2 = canPlace('bakery', 0, 0, 0, 1).ent;
+    UIS.hover = [a.x, a.y]; copyBuilding(); const copied = UIS.mir;
+    const hintBtn = !!document.querySelector('#hint [data-mir]'); document.querySelector('#hint [data-mir]').click(); const toggled = UIS.mir;
+    setMode('select');
+    const data = serialize(); deserialize(data); const a2 = S.bld.find(b => b.kind === 'bakery' && b.x === a.x && b.y === a.y);
+    return { e1, e2, mir: a.mir, entX: a.ent % MW - a.x, copied, hintBtn, toggled, saved: a2 && a2.mir, ent2: a2 && a2.ent === a.ent }; });
+  ok(mr.e2[0] === mr.e1[0] + 1 && mr.mir === 1 && mr.entX === 1 && mr.copied === 1 && mr.hintBtn && mr.toggled === 0 && mr.saved === 1 && mr.ent2, 'mirror moves the entrance; copy, button and save keep it', mr);
   ok(errs.length === 0, 'no page errors', errs);
   console.log(fails ? fails + ' failed' : 'all passed');
   await br.close();

@@ -66,7 +66,14 @@ function drawGatherer(g, b, x0, y0, K, roof, wall, working, t) {
   for (let k = 0; k < 6; k++) { const px = x0 + 40 + (k % 2) * 10, py = y0 + 18 + ((k / 2) | 0) * 12; circ(g, px, py, 4, shade(c, (k % 3) * .1)); }
   for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3.4, k % 2 ? shade(c, .15) : c);
 }
+// point 95: a mirrored building is drawn flipped left to right (or top to bottom when its entrance faces east or west)
 function drawBuilding(g, b, t, ghost) {
+  if (!b.mir || b.kind === 'town') return drawBuilding0(g, b, t, ghost);
+  const cx = (b.x + b.w / 2) * TS, cy = (b.y + b.h / 2) * TS, side = b.dir === 1 || b.dir === 3;
+  g.save(); g.translate(cx, cy); g.scale(side ? 1 : -1, side ? -1 : 1); g.translate(-cx, -cy);
+  const r = drawBuilding0(g, b, t, ghost); g.restore(); return r;
+}
+function drawBuilding0(g, b, t, ghost) {
   const x0 = b.x * TS, y0 = b.y * TS, W0 = b.w * TS, H0 = b.h * TS;
   const K = KINDS[b.kind], roof = b.kind === 'depot' ? (b.color || K.roof) : b.kind === 'town' ? TOWNS[b.town].pal[0] : K.roof;
   const wall = '#fbf3e4';
@@ -1514,7 +1521,7 @@ function drawGhosts(g, t) {
   if (m === 'build' && UIS.hover) {
     const K = KINDS[UIS.kind];
     const x = UIS.hover[0] - ((K.w - 1) >> 1), y = UIS.hover[1] - ((K.h - 1) >> 1);
-    const c = canPlace(UIS.kind, x, y, UIS.dir);
+    const c = canPlace(UIS.kind, x, y, UIS.dir, UIS.mir);
     UIS.place = { x, y, c };
     // deposit highlights for gatherers
     if (K.coastal === 2) for (let yy = y - 1; yy <= y + K.h; yy++) for (let xx = x - 1; xx <= x + K.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER) tileRect(g, idx(xx, yy), 'rgba(255,255,255,.3)', 'rgba(255,255,255,.8)');
@@ -1526,7 +1533,7 @@ function drawGhosts(g, t) {
     drawTownLand(g);
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
-    drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);
+    drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, mir: UIS.mir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);
     g.restore();
     const [ex, ey] = c.ent;
     if (inb(ex, ey)) { tileRect(g, idx(ex, ey), c.entBad ? 'rgba(230,90,80,.35)' : 'rgba(255,255,255,.55)'); drawArrow(g, ex, ey, UIS.dir, c.entBad ? '#d9534f' : '#4d8f5a'); }

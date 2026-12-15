@@ -68,11 +68,13 @@ const wantOpen = (b, g) => goodOpen(g) || b.stock[g] > 0 || !!b.got[g];
 const townWantsOpen = b => townWants(b).filter(g => wantOpen(b, g));
 const townById = id => S.bld.find(b => b.kind === 'town' && TOWNS[b.town].id === id);
 
-function entrance(x, y, w, h, dir) {
-  if (dir === 0) return [x + ((w - 1) >> 1), y + h];
-  if (dir === 2) return [x + ((w - 1) >> 1), y - 1];
-  if (dir === 1) return [x - 1, y + ((h - 1) >> 1)];
-  return [x + w, y + ((h - 1) >> 1)];
+// point 95: a mirrored building (mir) has its entrance on the other half of the same side (matters for even sizes, e.g. 2 × 2)
+function entrance(x, y, w, h, dir, mir) {
+  const ox = mir ? w - 1 - ((w - 1) >> 1) : (w - 1) >> 1, oy = mir ? h - 1 - ((h - 1) >> 1) : (h - 1) >> 1;
+  if (dir === 0) return [x + ox, y + h];
+  if (dir === 2) return [x + ox, y - 1];
+  if (dir === 1) return [x - 1, y + oy];
+  return [x + w, y + oy];
 }
 function dims(kind) { return kind === 'town' ? [2, 2] : [KINDS[kind].w, KINDS[kind].h]; }
 
@@ -133,10 +135,10 @@ function growHouses(b, pop) {
 }
 
 // ---------------- buildings ----------------
-function addBuilding(kind, x, y, dir, free) {
+function addBuilding(kind, x, y, dir, free, mir) {
   const [w, h] = dims(kind);
-  const [ex, ey] = entrance(x, y, w, h, dir);
-  const b = { id: S.nextId++, kind, x, y, w, h, dir, lvl: 1, ent: idx(ex, ey), net: -1, out: 0, inp: {}, prog: 0, busy: false,
+  const [ex, ey] = entrance(x, y, w, h, dir, mir);
+  const b = { id: S.nextId++, kind, x, y, w, h, dir, mir: mir ? 1 : 0, lvl: 1, ent: idx(ex, ey), net: -1, out: 0, inp: {}, prog: 0, busy: false,
     resIn: {}, resOut: {}, store: {}, sendQ: {}, recv: {}, req: {}, link: 0, spent: free ? 0 : KINDS[kind].cost, made: 0, mult: 1, born: S.t, lastSrv: {}, prio: 0, mode: {}, shortT: 0, totT: 0, wShort: 0, wTot: 0, served: 0, got: {}, shortG: {} };
   for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) S.occ[idx(xx, yy)] = b.id;
   if (isDeco(kind)) b.ent = idx(x, y); // decorations (tree belts) have no entrance
@@ -162,7 +164,7 @@ function depYield(kind, n) {
 }
 function isUnlocked(kind) { const r = KINDS[kind].req; return !r || !!S.research[r]; }
 
-function canPlace(kind, x, y, dir) {
+function canPlace(kind, x, y, dir, mir) {
   const K = KINDS[kind];
   const res = { ok: false, reason: '', n: 0, tiles: [], ent: null, bad: new Set() };
   for (let yy = y; yy < y + K.h; yy++) for (let xx = x; xx < x + K.w; xx++) {
@@ -177,7 +179,7 @@ function canPlace(kind, x, y, dir) {
     else if (S.occ[i] || S.road[i] || S.rail[i]) { res.bad.add(i); res.reason = 'Something is in the way'; }
     else if (W.town[i] >= 0) { res.bad.add(i); res.reason = 'Town land is kept free for houses'; }
   }
-  const [ex, ey] = entrance(x, y, K.w, K.h, dir);
+  const [ex, ey] = entrance(x, y, K.w, K.h, dir, mir);
   res.ent = [ex, ey];
   if (K.deco) res.ent = [-1, -1];
   else if (!inb(ex, ey)) { res.reason = res.reason || 'Entrance is off the map'; res.entBad = true; }
@@ -199,11 +201,11 @@ function canPlace(kind, x, y, dir) {
   res.ok = !res.reason;
   return res;
 }
-function placeBuilding(kind, x, y, dir) {
-  const c = canPlace(kind, x, y, dir);
+function placeBuilding(kind, x, y, dir, mir) {
+  const c = canPlace(kind, x, y, dir, mir);
   if (!c.ok) return null;
   spend(KINDS[kind].cost);
-  const b = addBuilding(kind, x, y, dir);
+  const b = addBuilding(kind, x, y, dir, false, mir);
   if (entAutoLink(b) > 1) HOOK.toast('Several roads touch the entrance: drag from the entrance to the road it should use', 'big');
   b.bornR = nowR(); // scaffolding for a moment (45.B7, draw only)
   HOOK.sound('place');
@@ -1997,7 +1999,7 @@ function serialize() {
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data); if (typeof lateSave === 'function') lateSave(data);
@@ -2025,7 +2027,7 @@ function deserialize(data) {
     for (const i of data.hw4 || []) if (S.road[i]) S.road[i] = 3;
     const idmap = new Map();
     for (const d of data.bld) {
-      const b = addBuilding(d.kind, d.x, d.y, d.dir, true);
+      const b = addBuilding(d.kind, d.x, d.y, d.dir, true, d.mir);
       idmap.set(d.id, b);
       Object.assign(b, { lvl: d.lvl, out: d.out || 0, inp: d.inp || {}, store: d.store || {}, sendQ: d.sendQ || {}, recv: d.recv || {}, spent: d.spent || 0, made: d.made || 0, prog: d.prog || 0, busy: !!d.busy,
         prio: d.prio || 0, mode: d.mode || {}, served: d.served || 0, got: d.got || {}, wShort: d.wShort || 0, wTot: d.wTot || 0, lm: d.lm || null, skip: d.skip || null, reefer: d.reefer || 0, express: d.express || null, fuel: d.fuel || 0, from: d.from || d.only || null, to: d.to || d.only || null, hub: d.hub || 0 });
