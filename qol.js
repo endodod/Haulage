@@ -15,7 +15,7 @@ function toggleSupply() {
 function toggleMapView() {
   UIS.overlay = UIS.overlay === 'traffic' ? 'regions' : UIS.overlay === 'regions' ? null : 'traffic';
   HOOK.sound('click');
-  HOOK.toast(UIS.overlay === 'traffic' ? '<b>Traffic view</b> · busy roads glow red, ◆ marks junctions (red: trucks queue there). <kbd>M</kbd> for region borders.' : UIS.overlay === 'regions' ? '<b>Region view</b> · borders and names of all regions. <kbd>M</kbd> to hide.' : 'Map view off');
+  HOOK.toast(UIS.overlay === 'traffic' ? '<b>Traffic view</b> · busy roads glow red, ◆ marks junctions (red: trucks queue there), orange squares are town streets (slow from chapter 3). <kbd>M</kbd> for region borders.' : UIS.overlay === 'regions' ? '<b>Region view</b> · borders and names of all regions. <kbd>M</kbd> to hide.' : 'Map view off');
 }
 function drawTrafficWorld(g) {
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
@@ -28,6 +28,7 @@ function drawTrafficWorld(g) {
     g.fillStyle = `rgba(${Math.round(120 + 135 * u)},${Math.round(200 - 150 * u)},70,${.35 + .5 * u})`;
     g.fillRect(x + 3, y + 3, TS - 6, TS - 6);
   }
+  if (typeof drawStreets === 'function') { drawStreets(g); drawRush(g); } // points 78, 80
   drawJunctions(g); // point 69
 }
 function drawRegionsWorld(g) {

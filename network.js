@@ -145,6 +145,7 @@ function congestMult(tr) {
   const x = i % MW, y = (i / MW) | 0; let n = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) n += congestAt(i + dx + dy * MW);
   if (owArr().a[i]) n = Math.ceil(n / 2); // one-way roads have no oncoming traffic (point 72)
+  if (typeof rushAt === 'function') n += rushAt(i); // point 80: rush hour near towns
   const free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0); // point 55: Busy roads
   return n <= free ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - free));
 }
@@ -153,6 +154,7 @@ function planHighway(s, g) {
   const p = planRoad(s, g); p.hw = true;
   if (!S.research.highways) { p.ok = false; p.reason = 'Needs research: Highways'; return p; }
   if (!p.tiles.length || (p.reason && p.reason !== 'Not enough money')) return p;
+  if (typeof streetBlocks === 'function' && streetBlocks(p)) { p.ok = false; p.reason = STREET_WHY; return p; } // point 78
   const up = p.tiles.filter(i => S.road[i] < 2 && !entOf[i]).length;
   p.cost += up * HW_TILE; p.up = up;
   p.ok = p.cost <= S.money; p.reason = p.ok ? '' : 'Not enough money';

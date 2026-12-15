@@ -680,7 +680,7 @@ function updateTruck(tr, dt) {
   let vmax = truckSpeed();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
   const tm = congestMult(tr) * junctionMult(tr); // traffic: busy roads and junctions (points 28, 69)
-  vmax *= sl * truckEnvMult(tr) * tm * (typeof laneMult === 'function' ? laneMult(tr) : 1) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
+  vmax *= sl * truckEnvMult(tr) * tm * (typeof laneMult === 'function' ? laneMult(tr) : 1) * (typeof streetMult === 'function' ? streetMult(tr) : 1) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
   const end = tr.pending ? 1e9 : p.total - tr.s;
   const vbrake = Math.sqrt(2 * ACC * Math.max(0, end)) + 3, vfree = Math.min(vmax / tm, vbrake); // the speed with no other trucks around
   vmax = Math.min(vmax, vbrake);

@@ -1471,8 +1471,9 @@ function drawGhosts(g, t) {
     g.setLineDash([]); g.restore();
     for (const i of p.tiles) if (W.ter[i] === WATER && !S.road[i]) tileRect(g, i, 'rgba(255,255,255,.25)', 'rgba(255,255,255,.7)');
     // point 71: the ghost says what the drag builds
-    if (p.hw && p.tiles.length) {
-      const e = p.tiles[p.tiles.length - 1], lbl = p.kind === 'lane4' ? '4 lanes' : p.kind === 'fast' ? (p.unmark ? 'remove fast lane' : 'fast lane') : '2 lanes';
+    const street = typeof streetsOn === 'function' && streetsOn() && p.tiles.some(i => isStreet(i));
+    if ((p.hw || street) && p.tiles.length) {
+      const e = p.tiles[p.tiles.length - 1], lbl = p.hw ? (p.kind === 'lane4' ? '4 lanes' : p.kind === 'fast' ? (p.unmark ? 'remove fast lane' : 'fast lane') : '2 lanes') + (street ? ' · not in town' : '') : 'town street · ' + Math.round(STREET_MULT * 100) + '% speed';
       const x = (e % MW + .5) * TS, y = (((e / MW) | 0) - .2) * TS;
       g.save(); g.font = '800 13px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; const w = g.measureText(lbl).width + 14;
       g.fillStyle = 'rgba(75,64,56,.92)'; rr(g, x - w / 2, y - 11, w, 20, 10); g.fill(); g.fillStyle = '#ffd28a'; g.fillText(lbl, x, y + 4); g.restore();

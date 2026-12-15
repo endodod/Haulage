@@ -36,6 +36,7 @@ function laneCongest(tr, i) {
   if (!congestD) return 1;
   const x = i % MW, y = (i / MW) | 0, d = headDir(tr.ang); let n = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) n += congestD[(i + dx + dy * MW) * 4 + d];
+  if (typeof rushAt === 'function') n += rushAt(i); // point 80
   let free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0);
   if (S.road[i] === 3) free *= LANE4_FREE_MULT;
   return n <= free ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - free));
@@ -50,6 +51,7 @@ function planLanes(s, g, kind) {
   if (kind === 'lane4' && !S.research.lanes4) { p.ok = false; p.reason = 'Needs research: Four-lane Roads'; return p; }
   if (kind === 'fast' && !S.research.highways) { p.ok = false; p.reason = 'Needs research: Highways'; return p; }
   if (!p.tiles.length || (p.reason && p.reason !== 'Not enough money')) return p;
+  if (typeof streetBlocks === 'function' && streetBlocks(p)) { p.ok = false; p.reason = STREET_WHY; return p; } // point 78
   if (kind === 'lane4') {
     const up = p.tiles.filter(i => S.road[i] !== 3 && !entOf[i]);
     p.cost += up.reduce((c, i) => c + (S.road[i] === 2 ? LANE4_TILE : LANE4_TILE + HW_TILE), 0); p.up = up.length;

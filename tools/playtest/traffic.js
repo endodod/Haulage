@@ -13,7 +13,7 @@ const fs = require('fs');
   let fails = 0;
   const runs = [];
   for (const shape of ['corner', 'tee', 'cross']) for (let seed = 1; seed <= 2; seed++) runs.push([shape, seed, '']);
-  runs.push(['cross', 1, 'tl'], ['cross', 2, 'tl'], ['cross', 1, 'ra'], ['tee', 1, 'tl'], ['tee', 1, 'ra']);
+  runs.push(['cross', 1, 'tl'], ['cross', 2, 'tl'], ['cross', 1, 'ra'], ['tee', 1, 'tl'], ['tee', 1, 'ra'], ['cross', 1, 'pr'], ['tee', 1, 'pr']);
   for (const [shape, seed, ctl] of runs) {
   const r = await pg.evaluate(([shape, seed, ctl]) => {
     const { G } = H; G.newGame(); const S = G.S; S.money = 1e7; S.nextEvent = 1e12; H.surveyed();
@@ -49,7 +49,7 @@ const fs = require('fs');
     for (let k = 0; k < 30 * 300; k++) {
       if (k % 25 === 0) spawn();
       G.tick(1 / 30);
-      for (const tr of S.trucks) if (tr.redT === S.t && tr.v < 1) reds++;
+      for (const tr of S.trucks) if ((tr.redT === S.t || tr.yieldT === S.t) && tr.v < 1) reds++;
       for (let i = S.trucks.length - 1; i >= 0; i--) { const tr = S.trucks[i]; if (tr.state !== 'move' || tr.goal === 'x' && tr.s >= tr.path.total - .02) { S.trucks.splice(i, 1); done++; still.delete(tr.id); } }
       for (const tr of S.trucks) {
         const p = still.get(tr.id);
@@ -59,8 +59,8 @@ const fs = require('fs');
     }
     return { shape, seed, ctl, built, reds, spawned, done, left: S.trucks.length, worst: +worst.toFixed(1), info };
   }, [shape, seed, ctl]);
-  const ok = r.worst < 15 && r.done > 200 && (!ctl || r.built === 'ok') && (ctl !== 'tl' || r.reds > 0);
-  console.log((ok ? 'PASS ' : 'FAIL ') + `${shape} #${seed}${ctl ? ' with ' + (ctl === 'tl' ? 'traffic lights' : 'a roundabout') : ''}: trucks keep moving (longest stop ${r.worst}s, ${r.done} through${ctl === 'tl' ? ', ' + r.reds + ' truck-frames waiting at red' : ''}) · ` + JSON.stringify(r.info));
+  const ok = r.worst < 15 && r.done > 200 && (!ctl || r.built === 'ok') && (ctl !== 'tl' && ctl !== 'pr' || r.reds > 0);
+  console.log((ok ? 'PASS ' : 'FAIL ') + `${shape} #${seed}${ctl ? ' with ' + (ctl === 'tl' ? 'traffic lights' : ctl === 'pr' ? 'a priority sign' : 'a roundabout') : ''}: trucks keep moving (longest stop ${r.worst}s, ${r.done} through${ctl === 'tl' || ctl === 'pr' ? ', ' + r.reds + ' truck-frames waiting' : ''}) · ` + JSON.stringify(r.info));
   if (!ok) fails++;
   }
   // roundabout space, building rules, panel, save
@@ -89,6 +89,39 @@ const fs = require('fs');
   const qok = q.noRes.includes('Traffic Control') && q.notJ === 'Not a junction' && q.ra === '' && q.paid === 120 && /roundabout/.test(q.blocked) && q.panel && q.kept && q.gone;
   console.log((qok ? 'PASS ' : 'FAIL ') + 'roundabout: needs research and a junction, costs $120, keeps its corners free, panel, saved, removed with the junction · ' + JSON.stringify(q));
   if (!qok) fails++;
+  // 78. town streets, 79. priority sign rules
+  const st = await pg.evaluate(() => {
+    const { G, T } = H; G.newGame(); const S = G.S; S.money = 1e6; S.nextEvent = 1e12; H.surveyed();
+    const mb = T('millbrook'); let ti = -1;
+    for (let i = 0; i < MW * MH && ti < 0; i++) if (W.town[i] === mb.town && !S.occ[i] && W.ter[i] === LAND) ti = i;
+    S.road[ti] = 1; roadsChanged();
+    const tr = { x: (ti % MW + .5) * TS, y: (((ti / MW) | 0) + .5) * TS, ang: 0, state: 'move' };
+    const ch1 = streetMult(tr); S.chapter = 3; const ch3 = streetMult(tr), own = streetMult({ ...tr, job: { src: -1, dst: mb.id }, goal: 'dst' });
+    S.research.highways = 1; const hw = planHighway(ti, ti).reason;
+    // a priority sign: east-west main road by default, side-road trucks at half speed
+    let cx = -1, cy = -1;
+    outer: for (let y = 20; y < MH - 20; y++) for (let x = 20; x < MW - 20; x++) {
+      let ok = true; for (let dy = -3; dy <= 3 && ok; dy++) for (let dx = -3; dx <= 3; dx++) { const i = idx(x + dx, y + dy); if (W.ter[i] !== LAND || S.road[i] || S.occ[i] || W.town[i] >= 0 || !tileOpen(i)) { ok = false; break; } }
+      if (ok) { cx = x; cy = y; break outer; }
+    }
+    for (let k = -2; k <= 2; k++) { S.road[idx(cx + k, cy)] = 1; S.road[idx(cx, cy + k)] = 1; }
+    roadsChanged(); S.research.traffic = 1; const C = idx(cx, cy);
+    const m0 = S.money, pr = buildJuncCtl(C, 'pr'), paid = m0 - S.money;
+    const at = (ang) => ({ x: (cx + .5) * TS, y: (cy + .5) * TS, ang, state: 'move' });
+    const main = junctionMult(at(0)), side = junctionMult(at(Math.PI / 2));
+    S.junc[C].main = 0; const main2 = junctionMult(at(Math.PI / 2));
+    G.saveGame(); G.loadGame();
+    const kept = G.S.junc[C] && G.S.junc[C].t === 'pr' && G.S.junc[C].main === 0;
+    // 80. rush hour: a level-3 town crowds the street at 10% of the day, not at noon
+    const S2 = G.S; S2.chapter = 3; const town = S2.bld.find(b => b.kind === 'town' && b.town === mb.town); town.lvl = 4;
+    S2.road[ti] = 1; roadsChanged();
+    S2.t = DAY * 3 + DAY * .1; const rushT = rushAt(ti), cm = congestMult(tr);
+    S2.t = DAY * 3 + DAY * .4; const noonT = rushAt(ti);
+    return { ch1, ch3, own, hw, pr, paid, main, side, main2, kept, rushT, cm, noonT };
+  });
+  const sok = st.ch1 === 1 && st.ch3 < .9 && st.own === 1 && /town streets/.test(st.hw) && st.pr === '' && st.paid === 20 && st.main === 1 && st.side === .5 && st.main2 === 1 && st.kept && st.rushT === 3 && st.cm === 1 && st.noonT === 0;
+  console.log((sok ? 'PASS ' : 'FAIL ') + 'town streets slow through-traffic (not the town’s own deliveries) from chapter 3 and refuse highways; priority sign: main road full speed, side road half, saved; rush hour adds town level − 1 to congestion mornings and evenings · ' + JSON.stringify(st));
+  if (!sok) fails++;
   await br.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
   process.exit(fails ? 1 : 0);

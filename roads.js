@@ -20,7 +20,7 @@ function juncMap() {
 const isJunc = i => i >= 0 && juncMap().a[i] === 1;
 function junctionMult(tr) {
   const i = truckTile(tr); if (i < 0 || !isJunc(i)) return 1;
-  if (typeof juncCtl === 'function') { const m = juncCtl(i); if (m) return m; } // roundabouts and lights (point 70, signals.js)
+  if (typeof juncCtl === 'function') { const m = juncCtl(i, tr); if (m) return m; } // roundabouts and lights (point 70, signals.js)
   const others = Math.max(0, congestAt(i) - 1);
   return Math.max(JUNC_MIN, JUNC_SLOW * Math.pow(JUNC_EACH, others));
 }
