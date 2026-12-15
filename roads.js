@@ -11,7 +11,7 @@ function juncMap() {
   for (let i = 0; i < MW * MH; i++) {
     if (!roadT(i)) continue;
     const x = i % MW, y = (i / MW) | 0; let n = 0;
-    for (const [dx, dy] of DIRS) { const xx = x + dx, yy = y + dy; if (inb(xx, yy) && roadT(idx(xx, yy))) n++; }
+    for (let d = 0; d < 4; d++) if (roadLink(i, d) && roadT(nbTile(i, d))) n++;
     if (n >= 3) { a[i] = 1; list.push(i); }
   }
   juncCache = { v: roadVersion, a, list };
@@ -109,6 +109,7 @@ function owArr() {
   return owCache;
 }
 function canGo(a, b, d) { // d: the direction from tile a to tile b
+  if (!roadLink(a, d)) return false; // point 84: only connected road tiles
   const c = owArr(); if (!c.n) return true;
   const o = OPP(d) + 1;
   return c.a[a] !== o && c.a[b] !== o;

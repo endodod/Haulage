@@ -74,7 +74,7 @@ function newGame(mode, rival) {
   TOWNS.length = BASE_TOWNS; // drop villages founded in an earlier game (econ.js)
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
     hist: [], today: freshToday(), chapSum: [], evlog: [], ow: {},
-    money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
+    money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), rc: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
     links: [], belts: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
     chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
   if (S.mode === 'free') { S.chapter = CHAPTERS.length; S.money = 8000; S.deadline = 1e9; }
@@ -82,8 +82,8 @@ function newGame(mode, rival) {
   TOWNS.forEach((T, ti) => {
     const b = addBuilding('town', T.x, T.y, 0, true);
     b.town = ti; b.lvl = 1; b.pts = 0; b.stock = {}; b.lm = null;
-    for (let x = T.x - 2; x <= T.x + 3; x++) S.road[idx(x, T.y + 3)] = 1;
-    S.road[idx(T.x, T.y + 3)] = 1;
+    const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { S.road[idx(x, T.y + 3)] = 1; st.push(idx(x, T.y + 3)); }
+    linkPath(st);
     // house plots, nearest first
     const cand = [];
     for (let y = T.y - 5; y <= T.y + 7; y++) for (let x = T.x - 5; x <= T.x + 6; x++) {
@@ -235,6 +235,37 @@ function upgradeBuilding(b, spec) {
 }
 
 // ---------------- roads ----------------
+// ---------------- explicit road connections (point 84) ----------------
+// S.rc[i] bit d: road tile i connects to its neighbour in DIRS[d]. Roads only join where the player
+// dragged one road into another, so parallel roads side by side stay apart. Building entrances join
+// every road next to them.
+function nbTile(i, d) { const x = i % MW + DIRS[d][0], y = ((i / MW) | 0) + DIRS[d][1]; return inb(x, y) ? idx(x, y) : -1; }
+function roadLink(a, d) {
+  const b = nbTile(a, d);
+  return b >= 0 && !!S.road[a] && !!S.road[b] && (((S.rc[a] >> d) & 1) === 1 || entOf[a] > 0 || entOf[b] > 0);
+}
+function adjDir(a, b) { const d = dirOf(a, b); return nbTile(a, d) === b ? d : -1; }
+// links each pair of consecutive tiles of a dragged path; returns how many links are new
+function linkPath(tiles, dry) {
+  let n = 0;
+  for (let k = 0; k + 1 < tiles.length; k++) {
+    const a = tiles[k], b = tiles[k + 1], d = adjDir(a, b); if (d < 0) continue;
+    if (!((S.rc[a] >> d) & 1)) { n++; if (!dry) { S.rc[a] |= 1 << d; S.rc[b] |= 1 << ((d + 2) % 4); } }
+  }
+  return n;
+}
+const newLinks = tiles => linkPath(tiles, true);
+function unlinkTile(i) {
+  for (let d = 0; d < 4; d++) { const b = nbTile(i, d); if (b >= 0) S.rc[b] &= ~(1 << ((d + 2) % 4)); }
+  S.rc[i] = 0;
+}
+// old saves (and test maps): every pair of neighbouring road tiles is connected, as before
+function linkAllAdjacent() {
+  for (let i = 0; i < MW * MH; i++) {
+    if (!S.road[i]) continue;
+    for (const d of [0, 3]) { const b = nbTile(i, d); if (b >= 0 && S.road[b]) { S.rc[i] |= 1 << d; S.rc[b] |= 1 << ((d + 2) % 4); } }
+  }
+}
 function roadsChanged() { if (typeof laneClean === 'function') laneClean(); netsDirty = true; roadVersion++; bldVersion++; fieldCache.clear(); if (typeof juncClean === 'function') juncClean(); }
 function ensureNets() {
   if (!netsDirty) return;
@@ -244,9 +275,9 @@ function ensureNets() {
     comp[i] = c; q.length = 0; q.push(i);
     while (q.length) {
       const j = q.pop(), x = j % MW, y = (j / MW) | 0;
-      for (const [dx, dy] of DIRS) {
-        const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue;
-        const k = idx(xx, yy); if (S.road[k] && comp[k] < 0) { comp[k] = c; q.push(k); }
+      for (let d = 0; d < 4; d++) {
+        if (!roadLink(j, d)) continue;
+        const k = nbTile(j, d); if (comp[k] < 0) { comp[k] = c; q.push(k); }
       }
     }
     c++;
@@ -305,7 +336,7 @@ function planRoad(s, g) {
   const MAXW = 5, NS = MW * MH * (MAXW + 1);
   const gs = new Float32Array(NS).fill(1e9), from = new Int32Array(NS).fill(-1), closed = new Uint8Array(NS);
   const gx = g % MW, gy = (g / MW) | 0;
-  const hfn = i => (Math.abs(i % MW - gx) + Math.abs(((i / MW) | 0) - gy)) * .4;
+  const hfn = i => (Math.abs(i % MW - gx) + Math.abs(((i / MW) | 0) - gy)) * .9; // cheapest step: an existing road (point 84)
   const heap = new Heap();
   const s0 = s * (MAXW + 1) + (W.ter[s] === WATER && !S.road[s] ? 1 : 0);
   gs[s0] = 0; heap.push(s0, hfn(s));
@@ -321,7 +352,7 @@ function planRoad(s, g) {
       const wet = W.ter[k] === WATER && !S.road[k];
       const nw = wet ? wr + 1 : 0; if (nw > MAXW) continue;
       const t = W.ter[k];
-      const c = S.road[k] ? .4 : t === WATER ? 3.2 : t === MTN ? 5 : t === HILL ? 1.25 : 1;
+      const c = S.road[k] ? .9 : t === WATER ? 3.2 : t === MTN ? 5 : t === HILL ? 1.25 : 1;
       const ns = k * (MAXW + 1) + nw, ng = gs[st] + c;
       if (ng < gs[ns]) { gs[ns] = ng; from[ns] = st; heap.push(ns, ng + hfn(k)); }
     }
@@ -349,7 +380,7 @@ function tollGroups() {
       const j = q.pop(), x = j % MW, y = (j / MW) | 0;
       for (const [dx, dy] of DIRS) {
         const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue;
-        const k = idx(xx, yy); if (!S.road[k] || grp[k] || W.ter[k] !== t) continue;
+        const k = idx(xx, yy); if (!S.road[k] || grp[k] || W.ter[k] !== t || !roadLink(j, dirOf(j, k))) continue;
         grp[k] = id; q.push(k); run.push(k);
       }
     }
@@ -376,7 +407,8 @@ function buildRoad(plan) {
   if (!plan.ok) return false;
   let n = 0;
   for (const i of plan.tiles) if (!S.road[i]) { S.road[i] = 1; n++; }
-  if (!n) return false;
+  const nl = linkPath(plan.tiles);
+  if (!n && !nl) return false;
   spend(plan.cost);
   roadsChanged();
   HOOK.sound('road');
@@ -385,7 +417,7 @@ function buildRoad(plan) {
 }
 function removeRoad(i) {
   if (!S.road[i] || entOf[i]) return 0;
-  S.road[i] = 0;
+  S.road[i] = 0; unlinkTile(i);
   const ref = Math.round(tileCost(i) * .5);
   S.money += ref;
   roadsChanged();
@@ -1936,7 +1968,7 @@ function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
-  const data = { v: SAVE_V, stats: S.stats, roads, hw, hw4,
+  const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), hw, hw4,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
@@ -1949,7 +1981,7 @@ function clearSaves() { try { localStorage.removeItem(SAVE_KEY); localStorage.re
 function deserialize(data) {
   try {
     newGame(data.mode);
-    S.bld.length = 0; BY.clear(); S.occ.fill(0); S.road.fill(0); entOf.fill(0); S.trucks.length = 0; S.depotN = 0;
+    S.bld.length = 0; BY.clear(); S.occ.fill(0); S.road.fill(0); S.rc.fill(0); entOf.fill(0); S.trucks.length = 0; S.depotN = 0;
     for (const k of SCALARS) if (data[k] !== undefined) S[k] = data[k];
     S.stats = Object.assign(freshStats(), data.stats || {});
     if (!S.mode) S.mode = 'campaign';
@@ -1957,6 +1989,7 @@ function deserialize(data) {
     S.today = Object.assign(freshToday(), S.today || {}); if (!S.chapSum) S.chapSum = [];
     econLoadTowns();
     for (const i of data.roads) S.road[i] = 1;
+    if (data.rc) data.roads.forEach((i, k) => { S.rc[i] = data.rc[k] || 0; }); else linkAllAdjacent(); // point 84: old saves keep their connections
     for (const i of data.hw || []) if (S.road[i]) S.road[i] = 2;
     for (const i of data.hw4 || []) if (S.road[i]) S.road[i] = 3;
     const idmap = new Map();

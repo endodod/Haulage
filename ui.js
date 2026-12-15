@@ -903,12 +903,12 @@ function initInput() {
     if (dg.road != null) {
       const p = UIS.plan; UIS.plan = null;
       if (p && dg.kind === 'oneway') { // one-way road (point 72); builds any missing tiles first
-        if (p.tiles.some(i => !S.road[i])) { if (!p.ok) { err(p.reason); return; } buildRoad(p); }
+        if (p.tiles.some(i => !S.road[i]) || newLinks(p.tiles)) { if (!p.ok) { err(p.reason); return; } buildRoad(p); }
         const why = setOneWay(p.tiles); if (why) err(why);
       }
-      else if (p && p.kind) { if (p.up) { if (p.ok) buildLanes(p); else err(p.reason); } }
-      else if (p && p.hw) { if (p.tiles.some(i => S.road[i] < 2 && !entOf[i])) { if (p.ok) buildHighway(p); else err(p.reason); } }
-      else if (p && p.tiles.some(i => !S.road[i])) {
+      else if (p && p.kind) { if (p.up || newLinks(p.tiles)) { if (p.ok) buildLanes(p); else err(p.reason); } }
+      else if (p && p.hw) { if (p.tiles.some(i => S.road[i] < 2 && !entOf[i]) || newLinks(p.tiles)) { if (p.ok) buildHighway(p); else err(p.reason); } }
+      else if (p && (p.tiles.some(i => !S.road[i]) || newLinks(p.tiles))) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
       else if (!dg.moved && inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70

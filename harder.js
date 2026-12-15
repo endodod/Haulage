@@ -106,7 +106,7 @@ function weakBridges() {
     const run = [i]; seen[i] = 1; q.length = 0; q.push(i);
     while (q.length) {
       const j = q.pop(), x = j % MW, y = (j / MW) | 0;
-      for (const [dx, dy] of DIRS) { const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue; const k = idx(xx, yy); if (!S.road[k] || seen[k] || W.ter[k] !== WATER) continue; seen[k] = 1; q.push(k); run.push(k); }
+      for (const [dx, dy] of DIRS) { const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue; const k = idx(xx, yy); if (!S.road[k] || seen[k] || W.ter[k] !== WATER || !roadLink(j, dirOf(j, k))) continue; seen[k] = 1; q.push(k); run.push(k); }
     }
     if (run.length >= WEAK_LEN) for (const k of run) t[k] = 1;
   }

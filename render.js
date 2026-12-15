@@ -766,7 +766,7 @@ function roadConns(i) {
   for (let d = 0; d < 4; d++) {
     const xx = x + DIRS[d][0], yy = y + DIRS[d][1]; if (!inb(xx, yy)) continue;
     const k = idx(xx, yy);
-    if (S.road[k]) c.push(d);
+    if (roadLink(i, d)) c.push(d);
     else if (entOf[i] && S.occ[k] === entOf[i]) c.push(d);
   }
   return c;

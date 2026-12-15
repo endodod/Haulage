@@ -59,7 +59,7 @@ const fs = require('fs');
     let long = null, short = null;
     if (water.length) {
       const i = water[0];
-      for (let k = 0; k < 4; k++) S.road[i + k] = 1; roadsChanged();
+      for (let k = 0; k < 4; k++) S.road[i + k] = 1; linkAllAdjacent(); roadsChanged();
       long = tollGroups().fee[tollGroups().grp[i]] || 0;
       S.road[i + 3] = 0; roadsChanged();
       short = tollGroups().grp[i] > 0 ? tollGroups().fee[tollGroups().grp[i]] : 0;

@@ -23,7 +23,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     // a plus-shaped crossing on open ground near Millbrook
     const T = H.T('millbrook'), cx = T.x + 8, cy = T.y + 8, i = (x, y) => y * MW + x;
     for (let d = -3; d <= 3; d++) { G.S.road[i(cx + d, cy)] = 1; G.S.road[i(cx, cy + d)] = 1; }
-    roadsChanged();
+    linkAllAdjacent(); roadsChanged();
     const mid = i(cx, cy), straight = i(cx + 2, cy), tee = isJunc(i(cx + 3, cy));
     // a truck alone on the junction, then with 3 more
     const fake = (x, y) => ({ x: (x + .5) * TS, y: (y + .5) * TS, state: 'move' });
@@ -64,7 +64,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     const ring = []; for (let x = x0; x <= x0 + 5; x++) ring.push(i(x, y0)); for (let y = y0 + 1; y <= y0 + 5; y++) ring.push(i(x0 + 5, y)); for (let x = x0 + 4; x >= x0; x--) ring.push(i(x, y0 + 5)); for (let y = y0 + 4; y >= y0 + 1; y--) ring.push(i(x0, y));
     for (const t of ring) G.S.road[t] = 1;
     const spur = [i(x0 + 2, y0 + 6), i(x0 + 2, y0 + 7), i(x0 + 2, y0 + 8)]; for (const t of spur) G.S.road[t] = 1;
-    roadsChanged(); ensureNets();
+    linkAllAdjacent(); roadsChanged(); ensureNets();
     const r = {};
     r.deadEnd = setOneWay([i(x0 + 2, y0 + 5), ...spur]);
     r.deadEndKept = Object.keys(G.S.ow).length;

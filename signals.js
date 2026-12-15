@@ -118,7 +118,7 @@ function drawJuncCtl(g, t) {
       const m = c.main || 0;
       for (const d of [0, 1, 2, 3]) {
         const ax = d % 2, px = cx + DIRS[d][0] * 14 + DIRS[d][1] * 11, py = cy + DIRS[d][1] * 14 - DIRS[d][0] * 11;
-        if (!roadT(i + DIRS[d][0] + DIRS[d][1] * MW)) continue;
+        if (!roadLink(i, d) || !roadT(nbTile(i, d))) continue;
         g.save(); g.translate(px, py);
         if (ax === m) { g.rotate(Math.PI / 4); g.fillStyle = '#fff'; g.fillRect(-4.5, -4.5, 9, 9); g.fillStyle = '#f2c230'; g.fillRect(-3, -3, 6, 6); }
         else { g.fillStyle = '#d9483b'; g.beginPath(); g.moveTo(-5, -4); g.lineTo(5, -4); g.lineTo(0, 5); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-2.6, -2.4); g.lineTo(2.6, -2.4); g.lineTo(0, 2.2); g.closePath(); g.fill(); }

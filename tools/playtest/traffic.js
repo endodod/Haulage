@@ -27,7 +27,7 @@ const fs = require('fs');
     const arms = { corner: [1, 0], tee: [1, 3, 0], cross: [0, 1, 2, 3] }[shape];
     const armTiles = d => { const a = []; for (let k = 5; k >= 1; k--) a.push(idx(cx + DIRS[d][0] * k, cy + DIRS[d][1] * k)); return a; };
     const C = idx(cx, cy); S.road[C] = 1; for (const d of arms) for (const t of armTiles(d)) S.road[t] = 1;
-    G.ensureNets(); roadsChanged();
+    linkAllAdjacent(); G.ensureNets(); roadsChanged();
     let built = '';
     if (ctl) { S.research.traffic = 1; built = buildJuncCtl(C, ctl) || 'ok'; }
     let reds = 0;
@@ -74,7 +74,7 @@ const fs = require('fs');
     const out = {};
     // a + shaped crossing
     for (let k = -3; k <= 3; k++) { S.road[idx(cx + k, cy)] = 1; S.road[idx(cx, cy + k)] = 1; }
-    roadsChanged(); const C = idx(cx, cy);
+    linkAllAdjacent(); roadsChanged(); const C = idx(cx, cy);
     out.noRes = buildJuncCtl(C, 'ra');
     S.research.traffic = 1;
     out.notJ = buildJuncCtl(idx(cx + 2, cy), 'tl');
@@ -105,7 +105,7 @@ const fs = require('fs');
       if (ok) { cx = x; cy = y; break outer; }
     }
     for (let k = -2; k <= 2; k++) { S.road[idx(cx + k, cy)] = 1; S.road[idx(cx, cy + k)] = 1; }
-    roadsChanged(); S.research.traffic = 1; const C = idx(cx, cy);
+    linkAllAdjacent(); roadsChanged(); S.research.traffic = 1; const C = idx(cx, cy);
     const m0 = S.money, pr = buildJuncCtl(C, 'pr'), paid = m0 - S.money;
     const at = (ang) => ({ x: (cx + .5) * TS, y: (cy + .5) * TS, ang, state: 'move' });
     const main = junctionMult(at(0)), side = junctionMult(at(Math.PI / 2));
