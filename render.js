@@ -66,7 +66,14 @@ function drawGatherer(g, b, x0, y0, K, roof, wall, working, t) {
   for (let k = 0; k < 6; k++) { const px = x0 + 40 + (k % 2) * 10, py = y0 + 18 + ((k / 2) | 0) * 12; circ(g, px, py, 4, shade(c, (k % 3) * .1)); }
   for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3.4, k % 2 ? shade(c, .15) : c);
 }
+// point 95: a mirrored building is drawn flipped left to right (or top to bottom when its entrance faces east or west)
 function drawBuilding(g, b, t, ghost) {
+  if (!b.mir || b.kind === 'town') return drawBuilding0(g, b, t, ghost);
+  const cx = (b.x + b.w / 2) * TS, cy = (b.y + b.h / 2) * TS, side = b.dir === 1 || b.dir === 3;
+  g.save(); g.translate(cx, cy); g.scale(side ? 1 : -1, side ? -1 : 1); g.translate(-cx, -cy);
+  const r = drawBuilding0(g, b, t, ghost); g.restore(); return r;
+}
+function drawBuilding0(g, b, t, ghost) {
   const x0 = b.x * TS, y0 = b.y * TS, W0 = b.w * TS, H0 = b.h * TS;
   const K = KINDS[b.kind], roof = b.kind === 'depot' ? (b.color || K.roof) : b.kind === 'town' ? TOWNS[b.town].pal[0] : K.roof;
   const wall = '#fbf3e4';
@@ -737,9 +744,10 @@ function drawPipes(g, t) {
     g.strokeStyle = '#8ea3b3'; g.lineWidth = 6; g.stroke(L.sp);
     g.strokeStyle = '#6f8597'; g.lineWidth = 8; g.setLineDash([2, 22]); g.stroke(L.sp); g.setLineDash([]);
     const v = L.veh;
-    for (const k of [0, 1]) {
-      const f = v.flow && v.flow[k]; if (!f || S.t - f.t > 3) continue;
-      g.strokeStyle = GOODS[f.g].c; g.globalAlpha = .9; g.lineWidth = 2.6; g.setLineDash([6, 18]); g.lineDashOffset = (k ? 1 : -1) * t * 30; g.stroke(L.sp);
+    for (const k in v.flow || {}) {
+      const f = v.flow[k]; if (!f || S.t - f.t > 3) continue;
+      const fwd = f.to != null ? f.to > +k : +k === 0;
+      g.strokeStyle = GOODS[f.g].c; g.globalAlpha = .9; g.lineWidth = 2.6; g.setLineDash([6, 18]); g.lineDashOffset = (fwd ? -1 : 1) * t * 30; g.stroke(L.sp);
     }
     g.restore();
   }
@@ -765,19 +773,26 @@ function roadConns(i) {
   for (let d = 0; d < 4; d++) {
     const xx = x + DIRS[d][0], yy = y + DIRS[d][1]; if (!inb(xx, yy)) continue;
     const k = idx(xx, yy);
-    if (S.road[k]) c.push(d);
+    if (roadLink(i, d)) c.push(d);
     else if (entOf[i] && S.occ[k] === entOf[i]) c.push(d);
   }
   return c;
 }
 function buildRoadCache() {
-  const p = new Path2D(), hwp = new Path2D(), bridges = [], tunnels = [];
-  let hwN = 0;
+  const p = new Path2D(), hwp = new Path2D(), l4p = new Path2D(), fp = new Path2D(), bridges = [], tunnels = [];
+  let hwN = 0, l4N = 0, fN = 0;
   for (let i = 0; i < MW * MH; i++) {
     if (!S.road[i]) continue;
     const x = i % MW, y = (i / MW) | 0, cx = (x + .5) * TS, cy = (y + .5) * TS, H = TS / 2;
     const c = roadConns(i);
-    if (S.road[i] === 2) { hwN++; if (!c.length) { hwp.moveTo(cx - .5, cy); hwp.lineTo(cx + .5, cy); } for (const d of c) { hwp.moveTo(cx, cy); hwp.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } }
+    if (S.road[i] >= 2) {
+      // point 71: four-lane roads (3) and fast lanes (S.fast) get their own paths; arms only towards other multi-lane tiles
+      const q = S.road[i] === 3 ? l4p : hwp, cc = c.filter(d => S.road[i + DIRS[d][0] + DIRS[d][1] * MW] >= 2 || entOf[i + DIRS[d][0] + DIRS[d][1] * MW]);
+      if (S.road[i] === 3) l4N++; else hwN++;
+      const seg = (path, cs) => { if (!cs.length) { path.moveTo(cx - .5, cy); path.lineTo(cx + .5, cy); } for (const d of cs) { path.moveTo(cx, cy); path.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } };
+      seg(q, c);
+      if (S.fast && S.fast[i]) { fN++; seg(fp, cc.filter(d => S.fast[i + DIRS[d][0] + DIRS[d][1] * MW])); }
+    }
     if (W.ter[i] === WATER) bridges.push([i, c]);
     if (W.ter[i] === MTN) tunnels.push([i, c]);
     if (!c.length) { p.moveTo(cx - .5, cy); p.lineTo(cx + .5, cy); continue; }
@@ -788,33 +803,100 @@ function buildRoadCache() {
     }
     for (const d of c) { p.moveTo(cx, cy); p.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); }
   }
-  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, bridges, tunnels };
+  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, l4: l4N ? l4p : null, fast: fN ? fp : null, bridges, tunnels };
+}
+// ---------------- point 94: bridges ----------------
+// point 57: long bridges are wooden until Stone Bridges; short and researched ones are stone
+const bridgeStone = i => S.research.stonebridge || (typeof isWeakBridge === 'function' && !isWeakBridge(i));
+const isWet = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
+// the deck runs along one axis (horizontal unless the road only goes north/south); a junction on water is a square platform
+function bridgeAxis(c) { const h = c.includes(1) || c.includes(3), v = c.includes(0) || c.includes(2); return h && v ? 2 : v ? 1 : 0; }
+// in local coordinates the deck runs along +x from 0 to TS, y is across (-13..13)
+function bridgeFrame(g, i, ax, f) {
+  const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
+  g.save(); g.translate(x + TS / 2, y + TS / 2); if (ax === 1) g.rotate(Math.PI / 2); g.translate(-TS / 2, 0); f(); g.restore();
+}
+function bridgeUnder(g, i, c) {
+  const ax = bridgeAxis(c), x = (i % MW) * TS, y = ((i / MW) | 0) * TS, tx = i % MW, ty = (i / MW) | 0;
+  // shadow on the water, offset down-right like the buildings
+  g.fillStyle = 'rgba(20,55,80,.22)';
+  if (ax === 2) { rr(g, x + 4, y + 7, TS, TS, 4); g.fill(); }
+  else if (ax === 0) g.fillRect(x, y + TS / 2 - 6, TS, 28);
+  else g.fillRect(x + TS / 2 - 6, y + 6, 26, TS);
+  // a pier every other tile, with a ripple ring
+  if ((tx + ty) % 2 === 0) {
+    const stone = bridgeStone(i), px = ax === 1 ? x + TS / 2 + 17 : x + TS / 2 + 3, py = ax === 1 ? y + TS / 2 + 4 : y + TS / 2 + 18;
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(px, py + 3, 9, 3.5, 0, 0, 7); g.stroke();
+    g.fillStyle = stone ? '#8d857a' : '#7a5c42'; rr(g, px - 5, py - 6, 10, 9, 2); g.fill();
+  }
+}
+function bridgeDeck(g, i, c) {
+  const ax = bridgeAxis(c), stone = bridgeStone(i), base = stone ? '#c9c2b5' : '#c39a70', edge = stone ? '#9c9487' : '#94704f', line = stone ? 'rgba(120,112,100,.55)' : 'rgba(110,78,50,.5)';
+  const tx = i % MW, ty = (i / MW) | 0;
+  if (ax === 2) { const x = tx * TS, y = ty * TS; g.fillStyle = edge; rr(g, x + 1, y + 1, TS - 2, TS - 2, 4); g.fill(); g.fillStyle = base; rr(g, x + 3, y + 3, TS - 6, TS - 6, 3); g.fill(); return; }
+  bridgeFrame(g, i, ax, () => {
+    g.fillStyle = edge; g.fillRect(-.5, -14, TS + 1, 28);
+    g.fillStyle = base; g.fillRect(-.5, -12, TS + 1, 24);
+    if (cam.z > .5) {
+      g.strokeStyle = line; g.lineWidth = 1;
+      g.beginPath();
+      if (stone) { g.moveTo(0, 0); g.lineTo(TS, 0); for (const k of [0, 16]) { g.moveTo(k + 4, -12); g.lineTo(k + 4, 0); g.moveTo(k + 12, 0); g.lineTo(k + 12, 12); } } // stone slabs in a running bond
+      else { for (let k = 0; k < TS; k += 5.33) { g.moveTo(k, -12); g.lineTo(k, 12); } g.stroke(); g.beginPath(); g.fillStyle = 'rgba(255,240,210,.18)'; for (let k = 0; k < TS; k += 10.67) g.fillRect(k + .6, -12, 4.2, 24); } // planks across the deck
+      g.stroke();
+    }
+  });
+}
+function bridgeRails(g, i, c) {
+  const ax = bridgeAxis(c); if (ax === 2) return;
+  const stone = bridgeStone(i), tx = i % MW, ty = (i / MW) | 0;
+  const prev = ax === 0 ? isWet(tx - 1, ty) : isWet(tx, ty - 1), next = ax === 0 ? isWet(tx + 1, ty) : isWet(tx, ty + 1);
+  bridgeFrame(g, i, ax, () => {
+    const rail = stone ? '#e9e4da' : '#7d5a3c', post = stone ? '#a79f92' : '#5e4330';
+    for (const s of [-1, 1]) {
+      const yy = s * 14.5;
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, yy + 1.5); g.lineTo(TS, yy + 1.5); g.stroke();
+      g.strokeStyle = rail; g.lineWidth = stone ? 3.4 : 2.4; g.beginPath(); g.moveTo(0, yy); g.lineTo(TS, yy); g.stroke();
+      if (cam.z > .45) { g.fillStyle = post; for (const k of [0, 16]) { g.beginPath(); g.arc(k, yy, stone ? 2 : 1.6, 0, 7); g.fill(); } }
+      // abutments where the bridge meets the bank
+      g.fillStyle = post;
+      if (!prev) { g.beginPath(); g.arc(1, yy, 3, 0, 7); g.fill(); }
+      if (!next) { g.beginPath(); g.arc(TS - 1, yy, 3, 0, 7); g.fill(); }
+    }
+  });
 }
 function drawRoads(g) {
   if (roadCache.v !== roadVersion) buildRoadCache();
   const paved = S.research.paving;
   // bridges underneath
-  for (const [i, c] of roadCache.bridges) {
-    const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
-    const hz = c.includes(1) || c.includes(3);
-    g.fillStyle = 'rgba(40,70,90,.18)';
-    if (hz) { g.fillRect(x, y + 8, TS, 20); } else { g.fillRect(x + 8, y + 4, 20, TS); }
-    // point 57: long bridges are wooden (brown) until Stone Bridges, short ones and researched ones are stone (grey)
-    const stone = S.research.stonebridge || (typeof isWeakBridge === 'function' && !isWeakBridge(i)), c1 = stone ? '#b7b0a4' : '#b48d68', c2 = stone ? '#968e82' : '#9b7554';
-    g.fillStyle = c1;
-    if (hz) { rr(g, x - .5, y + 4, TS + 1, 24, 2); g.fill(); g.fillStyle = c2; g.fillRect(x, y + 4, TS, 2.5); g.fillRect(x, y + 25.5, TS, 2.5); }
-    else { rr(g, x + 4, y - .5, 24, TS + 1, 2); g.fill(); g.fillStyle = c2; g.fillRect(x + 4, y, 2.5, TS); g.fillRect(x + 25.5, y, 2.5, TS); }
-  }
+  for (const [i, c] of roadCache.bridges) bridgeUnder(g, i, c);
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);
   g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; g.stroke(roadCache.path);
   if (paved && cam.z > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(roadCache.path); g.setLineDash([]); }
+  for (const [i, c] of roadCache.bridges) bridgeDeck(g, i, c); // point 94: bridges get their own deck over the road
   // highways: wider, darker asphalt with a double centre line
   if (roadCache.hw) {
     g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
     g.strokeStyle = '#a9a49b'; g.lineWidth = 26; g.stroke(roadCache.hw);
     if (cam.z > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(roadCache.hw); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; g.stroke(roadCache.hw); }
   }
+  // point 71: four-lane roads: wider still, with dashed lane lines either side of the double centre line
+  if (roadCache.l4) {
+    const l4 = roadCache.l4;
+    g.strokeStyle = '#7f7a72'; g.lineWidth = 36; g.stroke(l4);
+    g.strokeStyle = '#9d988f'; g.lineWidth = 32; g.stroke(l4);
+    if (cam.z > .45) {
+      g.strokeStyle = '#f4f1ea'; g.lineWidth = 17; g.setLineDash([6, 7]); g.stroke(l4); g.setLineDash([]);
+      g.strokeStyle = '#9d988f'; g.lineWidth = 14.5; g.stroke(l4);
+      g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(l4); g.strokeStyle = '#9d988f'; g.lineWidth = 1.2; g.stroke(l4);
+    }
+  }
+  // fast lanes: a green-blue band with chevrons
+  if (roadCache.fast) {
+    g.strokeStyle = 'rgba(70,170,190,.38)'; g.lineWidth = 22; g.stroke(roadCache.fast);
+    if (cam.z > .45) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.setLineDash([3, 9]); g.stroke(roadCache.fast); g.setLineDash([]); }
+  }
+  for (const [i, c] of roadCache.bridges) bridgeRails(g, i, c);
   // tunnels: shade the road where it runs under the mountain
   for (const [i, c] of roadCache.tunnels) {
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
@@ -1043,6 +1125,17 @@ function drawBadge(b, st, t) {
 }
 
 // ---------------- labels ----------------
+// point 83: one locked-chapter marker for town and region labels: a grey pill with a padlock and "Chapter N"
+function lockPillW(ch) { ctx.font = '900 10px Nunito, sans-serif'; return ctx.measureText(ch ? 'Chapter ' + ch : 'Coming later').width + 30; }
+function drawLockPill(ch, x, cy) {
+  const t = ch ? 'Chapter ' + ch : 'Coming later', w = lockPillW(ch);
+  ctx.fillStyle = '#a09486'; rr(ctx, x, cy - 8, w, 16, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x + 12, cy - 1.5, 2.6, Math.PI, 0); ctx.stroke(); // shackle
+  rr(ctx, x + 8, cy - 1.5, 8, 6, 1.5); ctx.fill(); // body
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + 21, cy + .5);
+  return w;
+}
 function drawTownLabels() {
   for (const b of S.bld) {
     if (b.kind !== 'town') continue;
@@ -1050,19 +1143,22 @@ function drawTownLabels() {
     const [sx, sy] = w2s((b.x + 1) * TS, (b.y - .4) * TS);
     if (sx < -200 || sy < -100 || sx > VW + 200 || sy > VH + 100) continue;
     const locked = !townOpen(b);
-    const wants = locked ? [] : townWants(b);
+    const wants = locked ? [] : townWantsOpen(b); // point 94: no circles for goods you can't make yet
     const con = locked ? 0 : S.contracts.filter(c => c.town === T.id).length;
     ctx.font = '800 14px Nunito, sans-serif';
     const tw = ctx.measureText(T.name).width;
     const star = !locked && lmDone(b) ? 16 : 0;
-    const w = Math.max(tw + 44 + star, wants.length * 14 + 20 + (con ? 22 : 0)), h = locked ? 26 : 40, x = sx - w / 2, y = sy - h - 14;
+    const lch = locked ? REGIONS[T.reg].ch : 0, pw = locked ? lockPillW(lch) : 0;
+    ctx.font = '800 14px Nunito, sans-serif';
+    const w = locked ? tw + 28 + pw : Math.max(tw + 44 + star, wants.length * 14 + 20 + (con ? 22 : 0)), h = locked ? 26 : 40, x = sx - w / 2, y = sy - h - 14;
     ctx.globalAlpha = locked ? .75 : 1;
     ctx.save(); ctx.shadowColor = 'rgba(60,45,30,.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
     ctx.fillStyle = 'rgba(255,252,245,.96)'; rr(ctx, x, y, w, h, 12); ctx.fill(); ctx.restore();
     ctx.fillStyle = '#4b4038'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(T.name, x + 10, y + 12);
-    ctx.fillStyle = locked ? '#a09486' : '#f0b429'; rr(ctx, x + w - 28, y + 5, 20, 14, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(locked ? 'Ch' + (REGIONS[TOWNS[b.town].reg].ch || '?') : b.site ? '⛺' : 'L' + b.lvl, x + w - 18, y + 12.5);
+    if (locked) { drawLockPill(lch, x + w - pw - 8, y + 12.5); ctx.textAlign = 'center'; }
+    else { ctx.fillStyle = '#f0b429'; rr(ctx, x + w - 28, y + 5, 20, 14, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(b.site ? '⛺' : 'L' + b.lvl, x + w - 18, y + 12.5); }
     if (con) { ctx.fillStyle = '#7f62c9'; rr(ctx, x + w - 26, y + 22, 18, 13, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('✉' + (con > 1 ? con : ''), x + w - 17, y + 29); }
     if (star) { ctx.fillStyle = '#f0b429'; ctx.font = '900 13px Nunito, sans-serif'; ctx.fillText('★', x + w - 39, y + 12.5); }
     if (!locked && S.events.some(e => e.type === 'festival' && e.town === T.id)) { ctx.font = '13px sans-serif'; ctx.fillText('🎉', x - 2, y - 2); }
@@ -1089,9 +1185,7 @@ function drawRegionLabels() {
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.strokeText(REGIONS[r].name, sx, sy);
     ctx.fillStyle = locked ? '#5f5a66' : '#5d6b55'; ctx.fillText(REGIONS[r].name, sx, sy);
     if (locked) {
-      ctx.font = '800 12px Nunito, sans-serif';
-      const s = REGIONS[r].ch ? `🔒 Chapter ${REGIONS[r].ch}` : '🔒 Coming later';
-      ctx.strokeText(s, sx, sy + 18); ctx.fillStyle = '#6d6577'; ctx.fillText(s, sx, sy + 18);
+      const pw = lockPillW(REGIONS[r].ch); drawLockPill(REGIONS[r].ch, sx - pw / 2, sy + 16); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     }
     ctx.globalAlpha = 1;
   }
@@ -1342,6 +1436,23 @@ function tileRect(g, i, fill, stroke) {
   g.fillStyle = fill; rr(g, x + 2, y + 2, TS - 4, TS - 4, 7); g.fill();
   if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); }
 }
+// a set of tiles as one merged shape: filled without gaps, outlined only along its outer edges (point 89)
+function tileRegion(g, tiles, fill, stroke) {
+  const set = tiles instanceof Set ? tiles : new Set(tiles); if (!set.size) return;
+  const f = new Path2D(), e = new Path2D();
+  for (const i of set) {
+    const tx = i % MW, ty = (i / MW) | 0, x = tx * TS, y = ty * TS;
+    f.rect(x, y, TS, TS);
+    const has = (dx, dy) => inb(tx + dx, ty + dy) && set.has(idx(tx + dx, ty + dy));
+    if (!has(0, -1)) { e.moveTo(x, y); e.lineTo(x + TS, y); }
+    if (!has(0, 1)) { e.moveTo(x, y + TS); e.lineTo(x + TS, y + TS); }
+    if (!has(-1, 0)) { e.moveTo(x, y); e.lineTo(x, y + TS); }
+    if (!has(1, 0)) { e.moveTo(x + TS, y); e.lineTo(x + TS, y + TS); }
+  }
+  g.save(); g.fillStyle = fill; g.fill(f);
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2.5; g.lineCap = 'round'; g.stroke(e); }
+  g.restore();
+}
 function drawArrow(g, ex, ey, dir, col) {
   const cx = (ex + .5) * TS, cy = (ey + .5) * TS, D = DIRS[dir];
   g.save(); g.translate(cx, cy); g.rotate(Math.atan2(D[1], D[0]));
@@ -1410,7 +1521,7 @@ function drawGhosts(g, t) {
   if (m === 'build' && UIS.hover) {
     const K = KINDS[UIS.kind];
     const x = UIS.hover[0] - ((K.w - 1) >> 1), y = UIS.hover[1] - ((K.h - 1) >> 1);
-    const c = canPlace(UIS.kind, x, y, UIS.dir);
+    const c = canPlace(UIS.kind, x, y, UIS.dir, UIS.mir);
     UIS.place = { x, y, c };
     // deposit highlights for gatherers
     if (K.coastal === 2) for (let yy = y - 1; yy <= y + K.h; yy++) for (let xx = x - 1; xx <= x + K.w; xx++) if (inb(xx, yy) && W.ter[idx(xx, yy)] === WATER) tileRect(g, idx(xx, yy), 'rgba(255,255,255,.3)', 'rgba(255,255,255,.8)');
@@ -1422,7 +1533,7 @@ function drawGhosts(g, t) {
     drawTownLand(g);
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
-    drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);
+    drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, mir: UIS.mir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);
     g.restore();
     const [ex, ey] = c.ent;
     if (inb(ex, ey)) { tileRect(g, idx(ex, ey), c.entBad ? 'rgba(230,90,80,.35)' : 'rgba(255,255,255,.55)'); drawArrow(g, ex, ey, UIS.dir, c.entBad ? '#d9534f' : '#4d8f5a'); }
@@ -1446,18 +1557,30 @@ function drawGhosts(g, t) {
     }
     g.setLineDash([]); g.restore();
     for (const i of p.tiles) if (W.ter[i] === WATER && !S.road[i]) tileRect(g, i, 'rgba(255,255,255,.25)', 'rgba(255,255,255,.7)');
+    // point 71: the ghost says what the drag builds
+    const street = typeof streetsOn === 'function' && streetsOn() && p.tiles.some(i => isStreet(i));
+    if ((p.hw || street) && p.tiles.length) {
+      const e = p.tiles[p.tiles.length - 1], lbl = p.hw ? (p.kind === 'lane4' ? '4 lanes' : p.kind === 'fast' ? (p.unmark ? 'remove fast lane' : 'fast lane') : '2 lanes') + (street ? ' · not in town' : '') : 'town street · ' + Math.round(STREET_MULT * 100) + '% speed';
+      const x = (e % MW + .5) * TS, y = (((e / MW) | 0) - .2) * TS;
+      g.save(); g.font = '800 13px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; const w = g.measureText(lbl).width + 14;
+      g.fillStyle = 'rgba(75,64,56,.92)'; rr(g, x - w / 2, y - 11, w, 20, 10); g.fill(); g.fillStyle = '#ffd28a'; g.fillText(lbl, x, y + 4); g.restore();
+    }
   } else if (m === 'road' && UIS.hover) {
     const [x, y] = UIS.hover; if (inb(x, y)) tileRect(g, idx(x, y), 'rgba(255,255,255,.35)', 'rgba(255,255,255,.9)');
   }
+  if (m === 'jctl') { // point 95: every junction marked, the one under the cursor highlighted
+    if (typeof drawJunctions === 'function') drawJunctions(g);
+    if (UIS.hover) { const [x, y] = UIS.hover; if (inb(x, y)) { const i = idx(x, y), ok = isJunc(i); tileRect(g, i, ok ? 'rgba(120,200,110,.35)' : 'rgba(230,90,80,.25)', ok ? 'rgba(80,160,70,.95)' : 'rgba(200,60,50,.6)'); } }
+  }
   if (m === 'doze') {
-    if (UIS.dozeTiles) for (const i of UIS.dozeTiles) tileRect(g, i, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)');
+    if (UIS.dozeTiles) tileRegion(g, UIS.dozeTiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
     else if (UIS.hover) {
       const [x, y] = UIS.hover;
       if (inb(x, y)) {
         const i = idx(x, y), o = S.occ[i];
         const b = o > 0 ? BY.get(o) : entOf[i] ? BY.get(entOf[i]) : null;
         if (b && b.kind !== 'town') { g.fillStyle = 'rgba(230,90,80,.35)'; rr(g, b.x * TS + 2, b.y * TS + 2, b.w * TS - 4, b.h * TS - 4, 10); g.fill(); }
-        else if (o === BELT_OCC) { const l = beltAt(i); if (l) for (const k of l.tiles) tileRect(g, k, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)'); }
+        else if (o === BELT_OCC) { const l = beltAt(i); if (l) tileRegion(g, l.tiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)'); }
         else if (S.road[i]) tileRect(g, i, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)');
       }
     }
@@ -1480,9 +1603,13 @@ function drawGhosts(g, t) {
   }
   // a depot's service area (point 50): its chosen buildings get a dashed outline in the depot colour
   { const d = BY.get(UIS.mode === 'assign' ? UIS.assignDep : UIS.sel);
-    if (d && d.kind === 'depot' && (d.only || UIS.mode === 'assign')) {
-      g.save(); g.strokeStyle = d.color || '#5b8fd1'; g.lineWidth = 3; g.setLineDash([8, 6]); g.lineDashOffset = -t * 20;
-      for (const id of d.only || []) { const b = BY.get(id); if (!b) continue; const [x, y, w, h] = b.kind === 'town' ? [b.x - 1, b.y - 1, 4, 4] : [b.x, b.y, b.w, b.h]; rr(g, x * TS - 3, y * TS - 3, w * TS + 6, h * TS + 6, 12); g.stroke(); }
+    if (d && d.kind === 'depot' && (d.from || d.to || UIS.mode === 'assign')) {
+      // point 92: pick-up buildings get a solid outline, delivery buildings a dashed one just outside it
+      g.save(); g.strokeStyle = d.color || '#5b8fd1'; g.lineWidth = 3;
+      for (const [sd, pad] of [['from', 3], ['to', 8]]) {
+        if (sd === 'to') { g.setLineDash([8, 6]); g.lineDashOffset = -t * 20; } else g.setLineDash([]);
+        for (const id of d[sd] || []) { const b = BY.get(id); if (!b) continue; const [x, y, w, h] = b.kind === 'town' ? [b.x - 1, b.y - 1, 4, 4] : [b.x, b.y, b.w, b.h]; rr(g, x * TS - pad, y * TS - pad, w * TS + pad * 2, h * TS + pad * 2, 12); g.stroke(); }
+      }
       g.restore();
     } }
   // selection outline (soft, rounded)
@@ -1652,7 +1779,8 @@ function render(t, rdt) {
   drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
   drawRails(ctx);
-  drawRoads(ctx);
+  drawRoads(ctx); drawOneWay(ctx); // one-way arrows (point 72, roads.js)
+  if (typeof drawJuncCtl === 'function') drawJuncCtl(ctx, t);
   if (typeof drawWear === 'function') drawWear(ctx); // point 58
   drawBelts(ctx, t);
   watchBuildings(t);

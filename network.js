@@ -133,15 +133,19 @@ function congestTick() {
     if (congest[i] < 255) congest[i]++;
     TRAFFIC.set(i, (TRAFFIC.get(i) || 0) + 1);
   }
+  if (typeof laneTick === 'function') laneTick();
   // traffic heat for the map view (45.F3): fades slowly, so it shows the busy roads of the last minutes
   if (++trafficN % 30 === 0) for (const [i, v] of TRAFFIC) { const n = v * .97; if (n < .5) TRAFFIC.delete(i); else TRAFFIC.set(i, n); }
 }
 const TRAFFIC = new Map(); let trafficN = 0;
 const congestAt = i => congest && i >= 0 ? congest[i] : 0;
 function congestMult(tr) {
-  const i = truckTile(tr); if (i < 0 || S.road[i] === 2 || entOf[i]) return 1;
+  const i = truckTile(tr); if (i < 0 || entOf[i]) return 1;
+  if (S.road[i] >= 2) return typeof laneCongest === 'function' ? laneCongest(tr, i) : 1; // point 71 (lanes.js)
   const x = i % MW, y = (i / MW) | 0; let n = 0;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(x + dx, y + dy)) n += congestAt(i + dx + dy * MW);
+  if (owArr().a[i]) n = Math.ceil(n / 2); // one-way roads have no oncoming traffic (point 72)
+  if (typeof rushAt === 'function') n += rushAt(i); // point 80: rush hour near towns
   const free = CONGEST_FREE - (typeof condOn === 'function' && condOn('roads') ? 1 : 0); // point 55: Busy roads
   return n <= free ? 1 : Math.max(CONGEST_MIN, 1 - CONGEST_STEP * (n - free));
 }
@@ -150,7 +154,8 @@ function planHighway(s, g) {
   const p = planRoad(s, g); p.hw = true;
   if (!S.research.highways) { p.ok = false; p.reason = 'Needs research: Highways'; return p; }
   if (!p.tiles.length || (p.reason && p.reason !== 'Not enough money')) return p;
-  const up = p.tiles.filter(i => S.road[i] !== 2 && !entOf[i]).length;
+  if (typeof streetBlocks === 'function' && streetBlocks(p)) { p.ok = false; p.reason = STREET_WHY; return p; } // point 78
+  const up = p.tiles.filter(i => S.road[i] < 2 && !entOf[i]).length;
   p.cost += up * HW_TILE; p.up = up;
   p.ok = p.cost <= S.money; p.reason = p.ok ? '' : 'Not enough money';
   return p;
@@ -158,8 +163,9 @@ function planHighway(s, g) {
 function buildHighway(plan) {
   if (!plan || !plan.ok) return false;
   let n = 0;
-  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] !== 2) { S.road[i] = 2; n++; } }
-  if (!n) return false;
+  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] < 2) { S.road[i] = 2; n++; } }
+  const nl = linkPath(plan.tiles);
+  if (!n && !nl) return false;
   spend(plan.cost);
   roadsChanged(); HOOK.sound('road');
   checkTrucksAfterRoadChange();
@@ -178,17 +184,24 @@ function planPipe(a, b) {
   p.cost = r10(p.cost * .7);
   return p;
 }
+// Point 77: a pipeline can have more than two pumps (Multi-stop Lines). Each pump pushes its queued
+// liquid at the line's rate to the pump whose side needs it most (with two pumps: to the other one).
 function pipeFlow(L, dt) {
-  const v = L.veh, A = BY.get(L.a), B = BY.get(L.b); if (!A || !B) return;
-  if (!v.pf) v.pf = [0, 0];
+  const v = L.veh, P = L.stops.map(id => BY.get(id)); if (P.some(x => !x)) return;
+  const n = P.length, rate = LV.vcap[Math.min(...P.map(x => x.lvl)) - 1] / PIPE_TIME;
+  if (!v.pf || v.pf.length !== n) v.pf = P.map(() => 0);
   if (!v.flow) v.flow = {};
-  [[A, B, 0], [B, A, 1]].forEach(([X, Y, k]) => {
+  P.forEach((X, k) => {
     let g = null; for (const x in X.sendQ) if (X.sendQ[x] >= 1 && isLiquid(x)) { g = x; break; }
     if (!g) { v.pf[k] = 0; return; }
-    v.pf[k] += dt / PIPE_TIME * LV.vcap[Math.min(A.lvl, B.lvl) - 1];
-    while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t }; }
+    let to = -1, best = 0;
+    for (let j = 0; j < n; j++) { if (j === k || P[j].net === X.net && X.net >= 0) continue; const nd = (L.need && L.need[j] && L.need[j][g]) || 0; if (nd > best) { best = nd; to = j; } }
+    if (to < 0) to = n === 2 ? 1 - k : k < n - 1 ? n - 1 : 0; // nobody asks any more: on to the far end
+    const Y = P[to];
+    v.pf[k] += dt * rate;
+    while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t, to }; }
   });
-  v.state = (v.flow[0] && S.t - v.flow[0].t < 3) || (v.flow[1] && S.t - v.flow[1].t < 3) ? 'go' : 'wait';
+  v.state = Object.values(v.flow).some(f => f && S.t - f.t < 3) ? 'go' : 'wait';
 }
 
 // ---------------- 29. train fuel ----------------
@@ -215,5 +228,5 @@ function burnFuel(L) { if (L.type === 'rail' && fuelOn()) L.veh.tank = Math.max(
 function fuelTick() {
   if (!fuelOn() || S.fuelNote) return;
   S.fuelNote = 1;
-  if (S.links.some(L => L.type === 'rail')) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations. Without coal, trains crawl along at less than half speed.', 'big');
+  if (S.links.some(L => L.type === 'rail') && !tipsOn()) HOOK.toast('🚂 <b>Trains now burn coal.</b> Each trip takes 1 coal; trains fill up at stations that have some. Trucks bring coal to your stations. Without coal, trains crawl along at less than half speed.', 'big');
 }

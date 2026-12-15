@@ -24,7 +24,7 @@ const fs = require('fs');
   const pos = await ev(() => {
     const { G, nearIn, T } = H; G.S.research.shipping = 1;
     const a = nearIn('harbour', 80, 108, 1, 20), b = nearIn('harbour', 76, 124, 4, 20);
-    G.cam.x = (a.x + b.x) / 2 * 32; G.cam.y = (a.y + b.y) / 2 * 32; G.cam.z = G.cam.tz = .55;
+    G.cam.x = (a.x + b.x) / 2 * 32; G.cam.y = (a.y + b.y) / 2 * 32 - 160; G.cam.z = G.cam.tz = .55; // a bit lower on screen, clear of the goals card
     return [a.id, b.id, a.x, a.y, b.x, b.y];
   });
   await pg.waitForTimeout(200);

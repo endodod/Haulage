@@ -8,20 +8,28 @@
 // c) fleet panel (key F): every depot with its trucks, how busy they were lately, and whether it is
 //    idle or overloaded (busy all the time while work is waiting).
 
-// ---- a) service areas
-function depOnlySet(dep) {
-  if (!dep || !dep.only || !dep.only.length) return null;
-  if (dep._onlyKey !== dep.only.join()) { dep._onlyKey = dep.only.join(); dep._only = new Set(dep.only); }
-  return dep._only;
+// ---- a) service areas (point 92: two lists, dep.from = pick up only here, dep.to = deliver only there; null = all)
+function depSideSet(dep, side) {
+  const l = dep && dep[side]; if (!l || !l.length) return null;
+  const k = '_' + side; if (!dep[k] || dep[k].key !== l.join()) { dep[k] = new Set(l); dep[k].key = l.join(); }
+  return dep[k];
 }
-function toggleServe(dep, b) {
+// null when the depot serves everything, else { from, to } (either may be null = any building)
+function depOnlySet(dep) {
+  const from = depSideSet(dep, 'from'), to = depSideSet(dep, 'to');
+  return from || to ? { from, to } : null;
+}
+const depAllows = (sa, src, dst) => !sa || ((!sa.from || sa.from.has(src)) && (!sa.to || sa.to.has(dst)));
+function toggleServe(dep, b, side) {
   if (!dep || !b || dep === b || dep.kind !== 'depot') return false;
-  dep.only = (dep.only || []).filter(id => BY.get(id));
-  const i = dep.only.indexOf(b.id);
-  if (i >= 0) dep.only.splice(i, 1); else dep.only.push(b.id);
-  if (!dep.only.length) dep.only = null;
+  side = side === 'to' ? 'to' : 'from';
+  const l = (dep[side] || []).filter(id => BY.get(id));
+  const i = l.indexOf(b.id);
+  if (i >= 0) l.splice(i, 1); else l.push(b.id);
+  dep[side] = l.length ? l : null;
   return true;
 }
+const svcCount = (dep, side) => (dep[side] || []).filter(id => BY.get(id)).length;
 
 // ---- b) transfer hubs
 const HUB_BONUS = 300;
@@ -52,7 +60,7 @@ function fleetRows() {
     const trucks = S.trucks.filter(t => t.depot === d.id), home = trucks.filter(t => t.state === 'home').length, u = d.util || 0;
     const work = d.net >= 0 && !!findJob(d.ent, d.net, d);
     const st = u > .9 && work && home === 0 ? 'over' : u < .15 && !work ? 'idle' : 'ok';
-    return { d, n: trucks.length, home, u, st, only: (d.only || []).filter(id => BY.get(id)).length };
+    return { d, n: trucks.length, home, u, st, from: svcCount(d, 'from'), to: svcCount(d, 'to') };
   }).sort((a, b) => (b.st === 'over') - (a.st === 'over') || b.u - a.u);
 }
 function openFleet() {
@@ -62,11 +70,16 @@ function renderFleet() {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'fleet') return;
   const R = fleetRows(), nT = R.reduce((a, r) => a + r.n, 0), avg = R.length ? R.reduce((a, r) => a + r.u * r.n, 0) / Math.max(1, nT) : 0;
   const lab = { over: '<span class="fst over">Overloaded</span>', idle: '<span class="fst idle">Idle</span>', ok: '<span class="fst ok">OK</span>' };
-  let h = `<div class="sheet panel"><div class="ih"><div><h2>Fleet</h2><div class="sub">${R.length} depots · ${nT} trucks · ${Math.round(avg * 100)}% busy on average. <b>Overloaded</b>: every truck is out and work is waiting (upgrade it or add a depot). <b>Idle</b>: nothing to haul.</div></div><button class="x" data-act="close">×</button></div>`;
+  let h = `<div class="ih"><div><h2>Fleet</h2><div class="sub">${R.length} depots · ${nT} trucks · ${Math.round(avg * 100)}% busy on average. <b>Overloaded</b>: every truck is out and work is waiting (upgrade it or add a depot). <b>Idle</b>: nothing to haul.</div></div><button class="x" data-act="close">×</button></div>`;
   if (!R.length) h += '<p class="muted">No truck depots yet.</p>';
-  else h += `<table class="fleet"><tr><th></th><th>Depot</th><th>Trucks</th><th>Busy</th><th>Serves</th><th></th><th></th></tr>` + R.map(r => `<tr><td><i class="fsw" style="background:${r.d.color || '#888'}"></i></td><td><b>Depot</b> near ${nearTown(r.d)}${r.d.express ? ' · ⚡' + GOODS[r.d.express].name : ''}</td><td>${r.n - r.home}/${r.n} out</td><td style="min-width:120px">${bar(r.u, r.st === 'over' ? 'b' : 'g')}<small>${Math.round(r.u * 100)}%</small></td><td>${r.only ? r.only + ' buildings' : 'all'}</td><td>${lab[r.st]}</td><td><button class="btn ghost" data-act="fgo" data-id="${r.d.id}">Show</button></td></tr>`).join('') + '</table>';
-  h += '</div>';
-  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+  else h += `<table class="fleet"><tr><th></th><th>Depot</th><th>Trucks</th><th>Busy</th><th>Serves</th><th></th><th></th></tr>` + R.map(r => `<tr><td><i class="fsw" style="background:${r.d.color || '#888'}"></i></td><td><b>Depot</b> near ${nearTown(r.d)}${r.d.express ? ' · ⚡' + GOODS[r.d.express].name : ''}</td><td>${r.n - r.home}/${r.n} out</td><td style="min-width:120px">${bar(r.u, r.st === 'over' ? 'b' : 'g')}<small>${Math.round(r.u * 100)}%</small></td><td>${r.from || r.to ? `${r.from || 'all'} → ${r.to || 'all'}` : 'all'}</td><td>${lab[r.st]}</td><td><button class="btn ghost" data-act="fgo" data-id="${r.d.id}">Show</button></td></tr>`).join('') + '</table>';
+  // Only the sheet's contents change on live refresh: the sheet element itself stays, so its pop-in
+  // animation plays once on open instead of restarting every UI tick (and the scroll position is kept).
+  if (m._h === h) return;
+  const sh = m.firstElementChild;
+  if (m._h && sh && sh.classList.contains('fleetSheet')) sh.innerHTML = h;
+  else m.innerHTML = `<div class="sheet panel fleetSheet">${h}</div>`;
+  m._h = h;
 }
 function initLogistics() {
   $('modal').addEventListener('click', e => {

@@ -22,7 +22,7 @@ function satTick(dt) {
 // ---------------- 22. happiness: variety of supplied wants ----------------
 // share of a town's wants that are in stock right now (0..1)
 function happiness(b) {
-  const w = townWants(b);
+  const w = townWantsOpen(b); // point 91: goods you can't make yet don't count
   if (!w.length) return 0;
   return w.filter(g => b.stock[g] > 0).length / w.length;
 }
@@ -274,8 +274,8 @@ function spawnVillageSite(key) {
     S.villages.push(T); TOWNS.push(T);
     const b = addBuilding('town', T.x, T.y, 0, true);
     b.town = TOWNS.length - 1; b.lvl = 1; b.pts = 0; b.stock = {}; b.lm = null; b.site = 1; b.found = {};
-    for (let x = T.x - 2; x <= T.x + 3; x++) S.road[idx(x, T.y + 3)] = 1;
-    roadsChanged();
+    const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { S.road[idx(x, T.y + 3)] = 1; st.push(idx(x, T.y + 3)); }
+    linkPath(st); linkPath([b.ent, idx(T.x, T.y + 3)]); roadsChanged();
     b.plots = villagePlots(b); b.houses = 0;
     HOOK.toast(`🏕 <b>A village site at ${T.name}.</b> Deliver ${Object.entries(VILLAGE_FOUND).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ')} and settlers will found a new town.`, 'big');
     HOOK.changed();
@@ -358,12 +358,12 @@ function econLoad(b, d) {
 // price cell in a town's wants list: today's price after saturation
 function priceCell(b, g) {
   const f = satFactor(b, g), p = Math.round((PRICE[g] || 0) * f);
-  return f < .97 ? `<span class="v" title="Flooded: ${Math.round(f * 100)}% of the usual price, recovers over a few days">${fmt(p)} <span style="color:var(--bad)">↓${Math.round((1 - f) * 100)}%</span></span>` : `<span class="v">${fmt(p)}</span>`;
+  return f < .97 ? `<span class="v" title="Flooded: ${Math.round(f * 100)}% of the usual price, recovers over a few days">${fmt(p)}</span>` : `<span class="v">${fmt(p)}</span>`;
 }
 function econTownHTML(b) {
   if (!townOpen(b)) return '';
   const h = happiness(b), pol = pollutersNear(b), T = TOWNS[b.town];
-  let s = `<div class="sec"><h4>Happiness ${happyFace(h)}</h4><div class="row">${bar(h, h >= .5 ? 'g' : '')}<span class="v">${Math.round(h * 100)}%</span></div><p class="muted">Share of its wants in stock. Growth ×${happyMult(b).toFixed(2)}: the more different goods, the faster it grows.</p></div>`;
+  let s = `<div class="sec"><h4>Happiness ${happyFace(h)}</h4><div class="row">${bar(h, h >= .5 ? 'g' : '')}<span class="v">${Math.round(h * 100)}%</span></div><p class="muted">Share of its wants in stock (goods you can't make yet don't count). Growth ×${happyMult(b).toFixed(2)}: the more different goods, the faster it grows.</p></div>`;
   if (pol.length) s += `<div class="sec"><h4>Pollution 🏭</h4><p class="muted">${pol.map(o => KINDS[o.kind].name).join(', ')} nearby: growth ×${pollMult(b).toFixed(2)}. A Tree Belt within ${PARK_R} tiles of a smoky building cancels its smoke.</p></div>`;
   s += `<p class="muted">Workers: ${b.employed || 0} of ${workersOf(b)} employed${T.village ? ' · a village founded by your company' : ''}.</p>`;
   return s;

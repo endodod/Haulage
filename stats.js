@@ -1,7 +1,7 @@
 'use strict';
 // ======================= statistics screen (T) =======================
 // Reads the daily entries in S.hist (see dayTick in sim.js) and the chapter summaries in S.chapSum.
-let statRange = 30;
+let statRange = 30, statTab = 'all', statGood = null;
 const STAT_RANGES = [[7, '7 days'], [30, '30 days'], [120, '120 days'], ['ch', 'This chapter'], ['all', 'All']];
 function statDays() {
   const H = S.hist;
@@ -51,7 +51,9 @@ function renderStats() {
   const D = statDays(), money = D.map(d => d.m != null ? d.m : 0), profit = D.map(d => d.inc - d.upk);
   const sumN = k => D.reduce((a, d) => a + (d[k] || 0), 0);
   let h = `<div class="sheet panel ledger stats"><div class="ih"><div><h2>Statistics</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · ${D.length} day${D.length === 1 ? '' : 's'} shown</div></div><button class="x" data-act="close">×</button></div>`;
+  h += `<div class="seg3 stab">${[['all', 'Overview'], ['res', 'Per resource']].map(([k, t]) => `<button data-stab="${k}" class="${statTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   h += `<div class="seg3 srange">${STAT_RANGES.map(([k, t]) => `<button data-srange="${k}" class="${statRange === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (statTab === 'res') { h += resStats(D) + `</div>`; if (m._h !== h) { m.innerHTML = h; m._h = h; } return; }
   h += `<div class="lg">`;
   h += `<div class="lcard wide"><h4>Money in the bank</h4>${svgChart(D, [{ v: money, c: '#5b8fd1', name: 'money', fmt }], null, { h: 90, fmt, label: 'Money per day' })}</div>`;
   h += `<div class="lcard wide"><h4>Daily profit <span class="key"><i style="background:#58a87a"></i>profit <i style="background:#e0765a"></i>loss</span></h4>${svgChart(D, [], [{ v: profit, c: '#58a87a', name: 'profit', fmt }], { h: 80, fmt, label: 'Profit per day' })}</div>`;
@@ -59,6 +61,7 @@ function renderStats() {
   h += `<div class="lcard"><h4>Reputation</h4>${svgChart(D, [{ v: D.map(d => d.rep), c: '#e9a23b', name: 'reputation' }], null, { w: 260, h: 90, max: 100, label: 'Reputation per day' })}</div>`;
   const f = fleetNow(), fv = Object.entries(f.v);
   h += `<div class="lcard"><h4>Fleet and network</h4><div class="kv"><span>Trucks</span><b>${f.tr}</b></div><div class="kv"><span>Parked right now</span><b>${f.idle}</b></div>${fv.map(([t, n]) => `<div class="kv"><span>${VEH_NAMES[t] || t}</span><b>${n}</b></div>`).join('')}<div class="kv"><span>Lines</span><b>${f.ln}</b></div><div class="kv"><span>Buildings</span><b>${f.bld}</b></div><div class="kv"><span>Depots</span><b>${S.bld.filter(b => b.kind === 'depot').length}</b></div></div>`;
+  h += roadScoreHTML(D); // point 73 (roads.js)
   const fl = D.filter(d => d.fl);
   h += `<div class="lcard"><h4>Trucks over time <span class="key"><i style="background:#5b8fd1"></i>all <i style="background:#e9a23b"></i>parked</span></h4>${svgChart(fl, [{ v: fl.map(d => d.fl.tr), c: '#5b8fd1', name: 'trucks' }, { v: fl.map(d => d.fl.idle), c: '#e9a23b', name: 'parked' }], null, { w: 260, h: 90, label: 'Trucks per day' })}</div>`;
   h += `<div class="lcard"><h4>Deliveries per good</h4>${hbars(sumKey(D, 'g'), g => `<span style="width:96px">${gdot(g)}${GOODS[g] ? GOODS[g].name : g}</span>`, 'g')}</div>`;
@@ -71,8 +74,61 @@ function renderStats() {
   h += `</div></div>`;
   if (m._h !== h) { m.innerHTML = h; m._h = h; }
 }
+// ---- per-resource tab (point 66): one good's flow over time, and the buildings that make and use it ----
+const goodName = g => GOODS[g] ? GOODS[g].name : g;
+const RES_KEYS = ['mk', 'us', 'g', 'sp', 'lo', 'rv'];
+function resGoods(D) {
+  const tot = {}, bump = (g, n) => { if (GOODS[g] && n > 0) tot[g] = (tot[g] || 0) + n; };
+  for (const d of D) for (const k of RES_KEYS) for (const g in d[k] || {}) bump(g, k === 'rv' ? d[k][g] / 10 : d[k][g]);
+  const st = stockNow(); for (const g in st) bump(g, .001);
+  for (const g in S.stats.made || {}) bump(g, .0001);
+  return Object.keys(tot).sort((a, b) => tot[b] - tot[a]);
+}
+function resMakers(g) {
+  const mk = [], us = [];
+  for (const k in KINDS) {
+    const K = KINDS[k];
+    if (K.out === g || (K.by && K.by[g])) mk.push(k);
+    if (K.inp && K.inp[g] != null) us.push(k);
+  }
+  if (g === 'finecloth' && KINDS.weaver && !mk.includes('weaver')) mk.push('weaver'); // a weaver with dye (chains.js)
+  if (g === 'dye' && KINDS.weaver && !us.includes('weaver')) us.push('weaver');
+  return { mk, us };
+}
+function kindRows(kinds, what) {
+  if (!kinds.length) return `<p class="muted">No building ${what} it.</p>`;
+  return kinds.map(k => {
+    const n = S.bld.filter(b => b.kind === k).length, K = KINDS[k];
+    const rec = K.inp && K.out ? ' <span class="muted">(' + Object.entries(K.inp).map(([x, c]) => c + ' ' + goodName(x)).join(' + ') + ' → ' + goodName(K.out) + ')</span>' : '';
+    return `<div class="kv"><span>${K.name}${rec}</span><b>${n ? n + ' built' : '<span class="muted">none</span>'}</b></div>`;
+  }).join('');
+}
+function resStats(D) {
+  const gs = resGoods(D);
+  if (!gs.length) return `<div class="lg"><div class="lcard wide"><p class="muted">No goods made yet. Build a farm, mine or other producer and its numbers show up here at the end of each day.</p></div></div>`;
+  if (!gs.includes(statGood)) statGood = gs[0];
+  const g = statGood, per = k => D.map(d => (d[k] && d[k][g]) || 0), tot = k => per(k).reduce((a, b) => a + b, 0);
+  const mk = per('mk'), us = per('us'), dl = per('g'), sp = per('sp'), lo = per('lo'), rv = per('rv');
+  const loss = sp.map((v, i) => v + lo[i]), stD = D.filter(d => d.st), stock = stockNow()[g] || 0;
+  const old = D.filter(d => !d.mk).length;
+  let h = `<div class="sgoods">${gs.map(x => `<button data-sgood="${x}" class="${x === g ? 'on' : ''}">${gdot(x)}${goodName(x)}</button>`).join('')}</div>`;
+  h += `<div class="lg">`;
+  h += `<div class="lcard wide"><h4><span>${gdot(g)}${goodName(g)} per day</span> <span class="key"><i style="background:#5b8fd1"></i>made <i style="background:#e9a23b"></i>used by workshops <i style="background:#58a87a"></i>delivered to towns <i style="background:#e0765a"></i>spoiled or lost</span></h4>${svgChart(D, [{ v: mk, c: '#5b8fd1', name: 'made' }, { v: us, c: '#e9a23b', name: 'used' }, { v: dl, c: '#58a87a', name: 'delivered' }, { v: loss, c: '#e0765a', name: 'spoiled or lost' }], null, { h: 100, label: goodName(g) + ' per day' })}${old ? `<p class="muted" style="margin:4px 0 0">${old} older day${old === 1 ? '' : 's'} from before this tab only have deliveries and spoilage.</p>` : ''}</div>`;
+  const avg = tot('g') ? tot('rv') / tot('g') : 0;
+  h += `<div class="lcard"><h4>In this range</h4><div class="kv"><span>Made</span><b>${tot('mk').toLocaleString('en-US')}</b></div><div class="kv"><span>Used by workshops</span><b>${tot('us').toLocaleString('en-US')}</b></div><div class="kv"><span>Delivered to towns</span><b>${tot('g').toLocaleString('en-US')}</b></div><div class="kv"><span>Spoiled</span><b>${tot('sp')}</b></div><div class="kv"><span>Lost in transit</span><b>${tot('lo')}</b></div><div class="kv"><span>Income</span><b>${fmt(tot('rv'))}</b></div>${avg ? `<div class="kv"><span>Average per load sold</span><b>${fmt(Math.round(avg))}</b></div>` : ''}<div class="kv"><span>Base price</span><b>${fmt(PRICE[g] || 0)}</b></div><div class="kv"><span>Stockpiled right now</span><b>${stock.toLocaleString('en-US')}</b></div></div>`;
+  h += `<div class="lcard"><h4>Income per day</h4>${svgChart(D, [], [{ v: rv, c: '#58a87a', name: 'income', fmt }], { w: 260, h: 90, fmt, label: 'Income from ' + goodName(g) })}</div>`;
+  h += `<div class="lcard"><h4>Stockpiled at day end</h4>${svgChart(stD, [{ v: stD.map(d => d.st[g] || 0), c: '#8a6fc4', name: 'in stock' }], null, { w: 260, h: 90, label: goodName(g) + ' in stock' })}</div>`;
+  const R = resMakers(g), towns = S.bld.filter(b => b.kind === 'town' && townOpen(b) && townWants(b).includes(g)).map(b => TOWNS[b.town].name);
+  h += `<div class="lcard"><h4>Made by</h4>${kindRows(R.mk, 'makes')}</div>`;
+  h += `<div class="lcard"><h4>Used by</h4>${kindRows(R.us, 'uses')}<div class="kv" style="margin-top:6px"><span>Towns that want it now</span><b>${towns.length ? towns.join(', ') : '<span class="muted">none</span>'}</b></div></div>`;
+  const tg = {}; for (const k in S.stats.tg || {}) { const [t, x] = k.split(':'); if (x === g) tg[t] = S.stats.tg[k]; }
+  h += `<div class="lcard"><h4>Delivered per town, all time</h4>${hbars(tg, t => `<span style="width:96px">${townName(t)}</span>`, 'b')}</div>`;
+  return h + `</div>`;
+}
 function initStats() {
   $('modal').addEventListener('click', e => {
+    const t = e.target.closest('[data-stab]'), gb = e.target.closest('[data-sgood]');
+    if (t || gb) { if (t) statTab = t.dataset.stab; if (gb) statGood = gb.dataset.sgood; HOOK.sound('click'); $('modal')._h = ''; renderStats(); return; }
     const b = e.target.closest('[data-srange]'); if (!b) return;
     const v = b.dataset.srange; statRange = isNaN(+v) ? v : +v; HOOK.sound('click'); $('modal')._h = ''; renderStats();
   });

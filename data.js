@@ -103,16 +103,16 @@ const DEP = {
 // ---------- buildings ----------
 const KINDS = {
   farm: { name: 'Farm', cat: 'gather', w: 2, h: 2, cost: 150, dep: 1, out: 'wheat', time: 4, roof: '#e06c55', up: 3, seasonal: 1, desc: 'Grows wheat. Half speed in winter.' },
-  claypit: { name: 'Clay Pit', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 160, dep: 2, out: 'clay', time: 4.5, roof: '#c77b52', up: 3, desc: 'Digs clay from the river banks.' },
-  lumber: { name: 'Lumber Camp', cat: 'gather', regrow: 1, w: 2, h: 2, cost: 170, dep: 3, out: 'logs', time: 4, roof: '#8b5e3c', up: 3, desc: 'Fells trees in a forest.' },
-  fishery: { name: 'Fishery', cat: 'gather', regrow: 1, w: 2, h: 2, cost: 220, dep: 5, coastal: 1, out: 'fish', time: 4.5, roof: '#4f8fbf', up: 3, req: 'cuisine', desc: 'Catches fish. Build on the shore next to a shoal. Fish spoils!' },
+  claypit: { name: 'Clay Pit', cat: 'gather', w: 2, h: 2, cost: 160, dep: 2, out: 'clay', time: 4.5, roof: '#c77b52', up: 3, desc: 'Digs clay from the river banks.' },
+  lumber: { name: 'Lumber Camp', cat: 'gather', w: 2, h: 2, cost: 170, dep: 3, out: 'logs', time: 4, roof: '#8b5e3c', up: 3, desc: 'Fells trees in a forest.' },
+  fishery: { name: 'Fishery', cat: 'gather', w: 2, h: 2, cost: 220, dep: 5, coastal: 1, out: 'fish', time: 4.5, roof: '#4f8fbf', up: 3, req: 'cuisine', desc: 'Catches fish. Build on the shore next to a shoal. Fish spoils!' },
   sheep: { name: 'Sheep Farm', cat: 'gather', w: 2, h: 2, cost: 260, dep: 4, out: 'wool', time: 5, roof: '#79a35a', up: 3, seasonal: 1, req: 'textiles', desc: 'Shears wool on a meadow. Half speed in winter.' },
-  mine: { name: 'Iron Mine', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 350, dep: 7, out: 'ore', time: 5, roof: '#7b7b86', up: 3, req: 'metallurgy', desc: 'Digs iron ore out of the hills.' },
-  colliery: { name: 'Coal Mine', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 330, dep: 8, out: 'coal', time: 4.5, roof: '#4b4746', up: 3, req: 'metallurgy', desc: 'Digs coal. Towns burn it, smelters and glassworks need it.' },
-  quarry: { name: 'Sand Quarry', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 300, dep: 9, out: 'sand', time: 4, roof: '#d8b36a', up: 3, req: 'glassmaking', desc: 'Scoops sand from the dunes.' },
+  mine: { name: 'Iron Mine', cat: 'gather', w: 2, h: 2, cost: 350, dep: 7, out: 'ore', time: 5, roof: '#7b7b86', up: 3, req: 'metallurgy', desc: 'Digs iron ore out of the hills.' },
+  colliery: { name: 'Coal Mine', cat: 'gather', w: 2, h: 2, cost: 330, dep: 8, out: 'coal', time: 4.5, roof: '#4b4746', up: 3, req: 'metallurgy', desc: 'Digs coal. Towns burn it, smelters and glassworks need it.' },
+  quarry: { name: 'Sand Quarry', cat: 'gather', w: 2, h: 2, cost: 300, dep: 9, out: 'sand', time: 4, roof: '#d8b36a', up: 3, req: 'glassmaking', desc: 'Scoops sand from the dunes.' },
   dairy: { name: 'Dairy', cat: 'gather', w: 2, h: 2, cost: 380, dep: 10, out: 'milk', by: { hides: .5 }, byReq: 'tanning', time: 4.5, roof: '#6aa0c8', up: 3, seasonal: 1, req: 'dairy', desc: 'Milks cows on alpine pasture. Milk spoils! Stops in winter.' },
   vineyard: { name: 'Vineyard', cat: 'gather', w: 2, h: 2, cost: 320, dep: 6, out: 'grapes', time: 5, roof: '#8a5aa8', up: 3, seasonal: 1, req: 'viticulture', desc: 'Picks grapes on vine slopes. Half speed in winter.' },
-  saltworks: { name: 'Salt Works', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 280, dep: 11, out: 'salt', time: 4.5, roof: '#8fb3c4', up: 3, req: 'curing', desc: 'Rakes salt from the coastal salt flats.' },
+  saltworks: { name: 'Salt Works', cat: 'gather', w: 2, h: 2, cost: 280, dep: 11, out: 'salt', time: 4.5, roof: '#8fb3c4', up: 3, req: 'curing', desc: 'Rakes salt from the coastal salt flats.' },
   bakery: { name: 'Bakery', cat: 'make', w: 2, h: 2, cost: 250, inp: { wheat: 2 }, out: 'bread', time: 5, roof: '#e9965a', desc: 'Bakes 2 wheat into bread.' },
   kiln: { name: 'Brick Kiln', cat: 'make', w: 2, h: 2, cost: 300, inp: { clay: 2 }, out: 'bricks', time: 5.5, roof: '#b6533f', desc: 'Fires 2 clay into bricks.' },
   sawmill: { name: 'Sawmill', cat: 'make', w: 2, h: 2, cost: 280, inp: { logs: 2 }, out: 'planks', time: 5, roof: '#a8794e', desc: 'Saws 2 logs into planks.' },
@@ -130,13 +130,13 @@ const KINDS = {
   lampworks: { name: 'Lampworks', cat: 'make', w: 2, h: 2, cost: 850, inp: { glass: 1, iron: 1 }, out: 'lanterns', time: 7, roof: '#d99a2b', req: 'lamps', desc: 'Builds lanterns from glass and iron.' },
   orchard: { name: 'Orchard', cat: 'gather', w: 2, h: 2, cost: 240, dep: 12, out: 'fruit', time: 4.5, roof: '#d9704a', up: 3, season: [1, 2], req: 'cider', desc: 'Picks apples in summer and autumn only. Rests in spring and winter.' },
   icehouse: { name: 'Ice House', cat: 'gather', w: 2, h: 2, cost: 300, dep: 13, out: 'ice', time: 5, roof: '#8fc4d9', up: 3, req: 'icehouse', desc: 'Cuts ice from frozen ponds. A warehouse with ice in stock keeps fish and milk from spoiling.' },
-  stonequarry: { name: 'Stone Quarry', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 320, dep: 14, out: 'stone', time: 5, roof: '#8f8a80', up: 3, req: 'masonry', desc: 'Cuts stone from rock outcrops.' },
+  stonequarry: { name: 'Stone Quarry', cat: 'gather', w: 2, h: 2, cost: 320, dep: 14, out: 'stone', time: 5, roof: '#8f8a80', up: 3, req: 'masonry', desc: 'Cuts stone from rock outcrops.' },
   beehive: { name: 'Beehives', cat: 'gather', w: 2, h: 2, cost: 260, dep: 15, out: 'honey', by: { wax: .5 }, time: 5, roof: '#e9b84a', up: 3, seasonal: 1, req: 'apiary', desc: 'Bees on the heath flowers make honey, and wax on the side. Half speed in winter.' },
-  silvermine: { name: 'Silver Mine', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 600, dep: 16, out: 'silver', time: 7, roof: '#9fa8b8', up: 3, req: 'silver', desc: 'Digs silver from rare veins in the peaks. Slow, but silver is precious.' },
+  silvermine: { name: 'Silver Mine', cat: 'gather', w: 2, h: 2, cost: 600, dep: 16, out: 'silver', time: 7, roof: '#9fa8b8', up: 3, req: 'silver', desc: 'Digs silver from rare veins in the peaks. Slow, but silver is precious.' },
   flaxfarm: { name: 'Flax Farm', cat: 'gather', w: 2, h: 2, cost: 230, dep: 17, out: 'flax', time: 4.5, roof: '#7f9fc9', up: 3, seasonal: 1, req: 'ropemaking', desc: 'Grows flax by the lakes. Half speed in winter.' },
   flowerfarm: { name: 'Flower Meadow', cat: 'gather', w: 2, h: 2, cost: 220, dep: 15, out: 'flowers', time: 4.5, roof: '#c678d6', up: 3, seasonal: 1, req: 'dyeing', desc: 'Picks heath flowers for dye. Half speed in winter.' },
   herbgarden: { name: 'Herb Garden', cat: 'gather', w: 2, h: 2, cost: 240, dep: 4, out: 'herbs', time: 5, roof: '#6fae5a', up: 3, seasonal: 1, req: 'remedies', desc: 'Grows healing herbs on a meadow. Half speed in winter.' },
-  peatcutter: { name: 'Peat Cutter', cat: 'gather', deplete: 1, w: 2, h: 2, cost: 200, dep: 18, out: 'peat', time: 4, roof: '#6a5444', up: 3, req: 'peat', desc: 'Cuts peat from a bog. Cold towns burn it instead of coal, but it gives less heat.' },
+  peatcutter: { name: 'Peat Cutter', cat: 'gather', w: 2, h: 2, cost: 200, dep: 18, out: 'peat', time: 4, roof: '#6a5444', up: 3, req: 'peat', desc: 'Cuts peat from a bog. Cold towns burn it instead of coal, but it gives less heat.' },
   charcoal: { name: 'Charcoal Burner', cat: 'make', w: 2, h: 2, cost: 380, inp: { logs: 2 }, out: 'coal', time: 10, roof: '#4b4746', req: 'charcoal', desc: 'Slowly smoulders 2 logs into coal. Heats cold towns that have no coal seam.' },
   linenmill: { name: 'Linen Mill', cat: 'make', w: 2, h: 2, cost: 420, inp: { flax: 2 }, out: 'linen', time: 6, roof: '#c9c0a8', req: 'ropemaking', desc: 'Spins 2 flax into linen.' },
   ropewalk: { name: 'Ropewalk', cat: 'make', w: 2, h: 2, cost: 450, inp: { linen: 2 }, out: 'rope', time: 6, roof: '#b89a6a', req: 'ropemaking', desc: 'Twists 2 linen into rope. Docks and harbours need rope to upgrade.' },
@@ -166,8 +166,13 @@ const KINDS = {
 };
 const isPort = k => !!(KINDS[k] && KINDS[k].link);
 const REEFER_COST = 400; // refitting a depot with refrigerated trucks
-const LV = { speed: [1, 1.5, 2], cap: [10, 15, 20], trucks: [3, 5, 7], wcap: [30, 60, 100], vcap: [1, 1.5, 2] };
-const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
+const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7, 11, 15], wcap: [30, 60, 100, 150], vcap: [1, 1.5, 2] };
+// point 97: depots go to level 5 and warehouses to level 4; everything else stops at 3.
+// Depot levels 4 and 5 also give their trucks bigger loads, quicker loading and a little more speed.
+const MAX_LVL = { depot: 5, warehouse: 4 };
+const maxLvl = k => MAX_LVL[k] || 3;
+const DEP_LV = { capAdd: [0, 0, 0, 2, 4], load: [1, 1, 1, .7, .5], speed: [1, 1, 1, 1.15, 1.3] };
+const upCost = (k, lvl) => r10(KINDS[k].cost * [1.2, 2.5, 4, 6][lvl - 1]);
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
 const UPKEEP = { pipe: 12, pump: 6, belt: 3, survey: 2, gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };
@@ -193,6 +198,7 @@ const RESEARCH = [
   { id: 'express', ch: 4, name: 'Express Trains', cost: 2400, needs: 'rail', desc: 'Trains run 50% faster and carry 50% more.' },
   { id: 'curing', ch: 4, name: 'Salt Curing', cost: 1600, desc: 'Unlocks the Salt Works and the Curing House. Salted fish never spoils.' },
   { id: 'tunnels', ch: 4, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
+  { id: 'traffic', ch: 3, name: 'Traffic Control', cost: 1200, desc: 'Click a junction to build a roundabout (no queues, takes the corner tiles) traffic lights (directions take turns; favour the main road) or a cheap priority sign (main road first).' },
   { id: 'stonebridge', ch: 4, name: 'Stone Bridges', cost: 1800, desc: 'Trucks with heavy loads (ore, coal, stone, iron, bricks) cross long bridges at full speed instead of crawling.' },
   { id: 'cable', ch: 5, name: 'Cable Cars', cost: 2500, desc: 'Unlocks Cable Car stations to climb the cliffs.' },
   { id: 'dairy', ch: 5, name: 'Dairy Farming', cost: 2200, desc: 'Unlocks the Dairy and the Creamery.' },
@@ -201,7 +207,8 @@ const RESEARCH = [
   { id: 'lamps', ch: 5, name: 'Lamp Making', cost: 2400, desc: 'Unlocks the Lampworks. Long upland nights need lanterns.' },
   { id: 'greenhouse', ch: 5, name: 'Greenhouses', cost: 3200, desc: 'Farms, vineyards and sheep work at full speed in winter.' },
   { id: 'pipelines', ch: 10, name: 'Pipelines', cost: 3000, desc: 'Unlocks Pipeline Pumps. Pipes carry liquids like milk, wine and water non-stop, laid like rails.' },
-  { id: 'highways', ch: 6, name: 'Highways', cost: 2400, desc: 'Upgrade busy roads to two-lane highways (Shift-drag in road mode). Trucks never jam on them.' },
+  { id: 'highways', ch: 6, name: 'Highways', cost: 2400, desc: 'Upgrade busy roads to two-lane highways (Shift-drag in road mode). Oncoming trucks no longer slow each other down, only heavy traffic going the same way does. Ctrl+Shift-drag marks a fast lane: trucks with their depot\'s express good or perishables drive 30% faster there and skip the queues.' },
+  { id: 'lanes4', ch: 6, name: 'Four-lane Roads', cost: 3000, needs: 'highways', desc: 'Upgrade roads to four-lane roads (Ctrl-drag in road mode, +$60/tile): they take twice as many trucks going the same way before they slow down.' },
   { id: 'conveyors', ch: 6, name: 'Conveyor Belts', cost: 1800, desc: 'Join a producer to a workshop, warehouse, town or station up to 6 tiles away. Belts move goods with no trucks at all.' },
   { id: 'reefer', ch: 7, name: 'Refrigerated Trucks', cost: 2600, desc: 'Depots can be refitted with cold trucks. Fish and milk never spoil on their way.' },
   { id: 'airships', ch: 8, name: 'Airships', cost: 3400, desc: 'Unlocks Airship Masts. Airships cross gorges, cliffs and sea, up to 40 tiles.' },

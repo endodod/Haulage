@@ -81,13 +81,14 @@ function buildDock() {
   d.onclick = e => {
     const b = e.target.closest('.tool'); if (!b) return;
     const c = b.dataset.cat; HOOK.sound('click');
-    if (c === 'road') return setMode(UIS.mode === 'road' ? 'select' : 'road');
+    if (c === 'road') return roadCatToggle();
     if (c === 'doze') return setMode(UIS.mode === 'doze' ? 'select' : 'doze');
     toggleCat(c);
   };
   $('fly').onclick = e => {
     const ar = e.target.closest('.flyArr'); if (ar) { const f = $('fly'); f.scrollBy({ left: (ar.classList.contains('l') ? -1 : 1) * f.clientWidth * .8, behavior: 'smooth' }); return; }
     const c = e.target.closest('.card'); if (!c) return;
+    if (c.dataset.r) return pickRoadTool(c.dataset.r); // point 95
     const k = c.dataset.k;
     if (!isUnlocked(k)) { err(`${KINDS[k].name} needs research: <b>${RBYID[KINDS[k].req].name}</b>`); return; }
     HOOK.sound('click');
@@ -95,6 +96,7 @@ function buildDock() {
   };
   $('fly').addEventListener('pointermove', e => {
     const c = e.target.closest('.card'); if (!c) return hideTip();
+    if (c.dataset.r) { const T = ROAD_TOOLS.find(t => t.k === c.dataset.r); return showTip(`<b>${T.n}</b> · ${roadToolCost(T)}<br>${T.d}`, e.clientX, e.clientY - 120); }
     const K = KINDS[c.dataset.k];
     let extra = '';
     if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gdot(g) + GOODS[g].name).join(' + ')} → ${gdot(K.out)}${GOODS[K.out].name}</div>`;
@@ -116,20 +118,87 @@ function flyArrows() {
 }
 function toggleCat(c) {
   if (openCat === c) { openCat = null; if (UIS.mode === 'build') setMode('select'); }
-  else { openCat = c; if (UIS.mode === 'road' || UIS.mode === 'doze') setMode('select', null, true); }
+  else { openCat = c; if (UIS.mode === 'road' || UIS.mode === 'doze' || UIS.mode === 'jctl') setMode('select', null, true); }
   refreshDock();
+}
+// ---------- point 95: the Road category ----------
+// road kinds are dragged in road mode; junction controls are placed by clicking a junction ('jctl' mode)
+const ROAD_TOOLS = [
+  { k: 'road', n: 'Road', d: 'Drag to build. Roads only join where you drag into another road.', sub: 'drag' },
+  { k: 'hw', n: 'Highway', req: 'highways', d: 'Drag over roads to upgrade them to two lanes. Oncoming trucks no longer slow each other down. Shortcut: Shift-drag.', sub: 'two lanes' },
+  { k: 'lane4', n: '4-lane road', req: 'lanes4', d: 'Twice as many trucks going the same way before they slow down. Shortcut: Ctrl-drag.', sub: 'four lanes' },
+  { k: 'fast', n: 'Fast lane', req: 'highways', d: 'Express goods and perishables drive 30% faster and skip the queues. Drag again to remove. Shortcut: Ctrl+Shift-drag.', sub: 'express' },
+  { k: 'oneway', n: 'One-way', d: 'Drag along a road in the direction trucks should drive. Drag again to make it two-way. Shortcut: Alt-drag.', sub: 'drag direction' },
+  { k: 'ra', n: 'Roundabout', req: 'traffic', j: 1, d: 'Click a junction. Trucks never queue and cross at 90% speed. Needs the 4 corner tiles free.', sub: 'click a junction' },
+  { k: 'tl', n: 'Traffic lights', req: 'traffic', j: 1, d: 'Click a junction. Directions take turns; a green light doesn\'t slow down with traffic.', sub: 'click a junction' },
+  { k: 'pr', n: 'Priority sign', req: 'traffic', j: 1, d: 'Click a junction. The main road drives through at full speed, side roads give way.', sub: 'click a junction' },
+];
+const roadToolCost = T => T.k === 'road' || T.k === 'oneway' ? fmt(10) + '/tile' : T.k === 'hw' ? '+' + fmt(HW_TILE) + '/tile' : T.k === 'lane4' ? '+' + fmt(LANE4_TILE) + '/tile' : T.k === 'fast' ? '+' + fmt(FAST_TILE) + '/tile' : fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST);
+const roadToolOn = T => !T.req || !!S.research[T.req];
+function roadCatToggle() {
+  if (UIS.mode === 'road' || UIS.mode === 'jctl') { setMode('select'); return; }
+  setMode('road'); // opens the Road item bar too
+}
+function pickRoadTool(k) {
+  const T = ROAD_TOOLS.find(t => t.k === k); if (!T) return;
+  if (!roadToolOn(T)) { err(`${T.n} needs research: <b>${RBYID[T.req].name}</b>`); return; }
+  HOOK.sound('click');
+  if (T.j) { UIS.jctl = k; setMode('jctl'); }
+  else { UIS.roadKind = k; setMode('road'); }
+}
+// small pictures for the road items, drawn once
+const RTHUMB = {};
+function roadThumb(k) {
+  if (RTHUMB[k]) return RTHUMB[k];
+  const c = document.createElement('canvas'); c.width = 200; c.height = 152; const g = c.getContext('2d'); g.scale(2, 2);
+  g.fillStyle = '#cfe3a6'; rr(g, 2, 2, 96, 72, 12); g.fill();
+  g.lineCap = 'butt';
+  const road = (w, edge, top, y = 38, x0 = 2, x1 = 98) => { g.strokeStyle = edge; g.lineWidth = w + 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.strokeStyle = top; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); };
+  const vroad = () => { g.strokeStyle = '#cdb38a'; g.lineWidth = 24; g.beginPath(); g.moveTo(50, 2); g.lineTo(50, 74); g.stroke(); g.strokeStyle = '#ecdcb6'; g.lineWidth = 20; g.beginPath(); g.moveTo(50, 2); g.lineTo(50, 74); g.stroke(); };
+  if (k === 'road' || k === 'oneway') {
+    road(20, '#cdb38a', '#ecdcb6');
+    if (k === 'oneway') { g.fillStyle = '#fff'; for (const x of [28, 50, 72]) { g.beginPath(); g.moveTo(x - 4, 31); g.lineTo(x + 4, 38); g.lineTo(x - 4, 45); g.lineTo(x - 1, 38); g.closePath(); g.fill(); } }
+  } else if (k === 'hw' || k === 'fast') {
+    road(26, '#8f8a82', '#a9a49b'); g.strokeStyle = '#f2d16b'; g.lineWidth = 3; g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke();
+    if (k === 'fast') { g.strokeStyle = 'rgba(70,170,190,.55)'; g.lineWidth = 22; g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([3, 8]); g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke(); g.setLineDash([]); }
+  } else if (k === 'lane4') {
+    road(32, '#7f7a72', '#9d988f'); g.strokeStyle = '#f4f1ea'; g.lineWidth = 1.5; g.setLineDash([6, 6]); for (const y of [30, 46]) { g.beginPath(); g.moveTo(2, y); g.lineTo(98, y); g.stroke(); } g.setLineDash([]);
+    g.strokeStyle = '#f2d16b'; g.lineWidth = 3; g.beginPath(); g.moveTo(2, 38); g.lineTo(98, 38); g.stroke();
+  } else {
+    vroad(); road(20, '#cdb38a', '#ecdcb6');
+    if (k === 'ra') { g.fillStyle = '#cdb38a'; g.beginPath(); g.arc(50, 38, 24, 0, 7); g.fill(); g.fillStyle = '#ecdcb6'; g.beginPath(); g.arc(50, 38, 21, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 38, 7, 0, 7); g.fill(); g.fillStyle = '#7cbf6a'; g.beginPath(); g.arc(50, 38, 5.5, 0, 7); g.fill(); }
+    else if (k === 'tl') for (const [dx, dy, on] of [[-1, -1, 1], [1, 1, 1], [1, -1, 0], [-1, 1, 0]]) { g.fillStyle = '#4a4440'; rr(g, 50 + dx * 17 - 5, 38 + dy * 17 - 5, 10, 10, 3); g.fill(); g.fillStyle = on ? '#5fd16a' : '#e5574a'; g.beginPath(); g.arc(50 + dx * 17, 38 + dy * 17, 3.4, 0, 7); g.fill(); }
+    else { g.save(); g.translate(30, 26); g.rotate(Math.PI / 4); g.fillStyle = '#fff'; g.fillRect(-6, -6, 12, 12); g.fillStyle = '#f2c230'; g.fillRect(-4, -4, 8, 8); g.restore(); g.fillStyle = '#d9483b'; g.beginPath(); g.moveTo(56, 12); g.lineTo(68, 12); g.lineTo(62, 22); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(59, 14); g.lineTo(65, 14); g.lineTo(62, 19); g.closePath(); g.fill(); }
+  }
+  return (RTHUMB[k] = c.toDataURL());
+}
+function roadCards() {
+  return ROAD_TOOLS.map(T => {
+    const un = roadToolOn(T), on = T.j ? UIS.mode === 'jctl' && UIS.jctl === T.k : UIS.mode === 'road' && (UIS.roadKind || 'road') === T.k;
+    return `<button class="card ${un ? '' : 'lock'} ${on ? 'on' : ''}" data-r="${T.k}"><img src="${roadThumb(T.k)}" alt=""><div class="n">${T.n}</div><div class="c">${roadToolCost(T)}</div><div class="s">${un ? T.sub : '🔒 ' + RBYID[T.req].name}</div></button>`;
+  }).join('');
+}
+// jctl mode: a click on a junction builds the picked control there
+function jctlClick(tx, ty) {
+  if (!inb(tx, ty)) return;
+  const i = idx(tx, ty), T = ROAD_TOOLS.find(t => t.k === UIS.jctl);
+  if (!isJunc(i)) { err(`Click a junction (a road tile where 3 or 4 roads meet) to place the ${T.n.toLowerCase()}`); return; }
+  const c = S.junc && S.junc[i];
+  if (c && c.t === UIS.jctl) { openJunc(i); return; }
+  const why = buildJuncCtl(i, UIS.jctl);
+  if (why) err(why); else HOOK.toast(`${T.n} built${c ? ' (replaces the old one)' : ''}`);
 }
 function refreshDock() {
   document.querySelectorAll('#dock .tool').forEach(t => {
     const c = t.dataset.cat;
-    t.classList.toggle('on', c === openCat || (c === 'road' && UIS.mode === 'road') || (c === 'doze' && UIS.mode === 'doze'));
+    t.classList.toggle('on', c === openCat || (c === 'doze' && UIS.mode === 'doze'));
   });
   const f = $('fly');
   if (!openCat) { f.classList.add('hidden'); return; }
   f.classList.remove('hidden');
   // unlocked buildings first, so what you can build is in view without scrolling
-  const kinds = Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
-  const html = kinds.map(k => {
+  const kinds = openCat === 'road' ? [] : Object.keys(KINDS).filter(k => KINDS[k].cat === openCat).sort((a, b) => isUnlocked(b) - isUnlocked(a));
+  const html = openCat === 'road' ? roadCards() : kinds.map(k => {
     const K = KINDS[k], un = isUnlocked(k), poor = S.money < K.cost;
     const sub = !un ? '🔒 ' + RBYID[K.req].name : K.inp ? Object.keys(K.inp).map(gdot).join('') + '→ ' + gdot(K.out) : K.out ? (K.dep ? 'on ' + DEP[K.dep].name.toLowerCase() : 'anywhere') : K.cat === 'logi' ? ({ depot: 'trucks', warehouse: 'storage', station: 'rail', mast: 'airships', pump: 'liquids', dock: 'barges', harbour: 'ferries', cablecar: 'cliffs', airport: 'flights', survey: 'deposits', park: 'stops smoke', roadcrew: 'repairs roads', watch: 'guards roads', lighthouse: 'faster ferries' })[k] || '' : '';
     return `<button class="card ${un ? '' : 'lock'} ${poor && un ? 'poor' : ''} ${UIS.mode === 'build' && UIS.kind === k ? 'on' : ''}" data-k="${k}"><img src="${THUMB[k]}" alt=""><div class="n">${K.name}</div><div class="c">${fmt(K.cost)}</div><div class="s">${sub}</div></button>`;
@@ -150,18 +219,34 @@ function setMode(m, kind, keepCat) {
   if (m !== 'belt') { UIS.beltFrom = null; UIS.beltPlan = null; }
   if (m !== 'build' && !keepCat) openCat = null;
   if (m === 'build') openCat = KINDS[kind].cat;
+  if (m === 'road' || m === 'jctl') openCat = 'road'; // point 95
   if (m !== 'assign') UIS.assignDep = null;
   if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
+// point 71: what a road drag builds. Buttons in the hint bar pick it; Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
+const ROAD_KINDS = [['road', 'Road'], ['hw', 'Highway', 'Shift'], ['lane4', '4-lane', 'Ctrl'], ['fast', 'Fast lane', 'Ctrl+Shift'], ['oneway', 'One-way', 'Alt']];
+function roadKindFor(e) {
+  if (e.altKey) return 'oneway'; // point 72
+  if (e.shiftKey && (e.ctrlKey || e.metaKey)) return S.research.highways ? 'fast' : 'road';
+  if (e.ctrlKey || e.metaKey) return S.research.lanes4 ? 'lane4' : 'road';
+  if (e.shiftKey) return S.research.highways ? 'hw' : 'road';
+  return UIS.roadKind || 'road';
+}
+const roadPlan = (k, s, g) => k === 'oneway' ? planRoad(s, g) : k === 'hw' ? planHighway(s, g) : k === 'lane4' || k === 'fast' ? planLanes(s, g, k) : planRoad(s, g);
+function roadKindBar() {
+  const cost = { road: '', hw: '+' + fmt(HW_TILE), lane4: '+' + fmt(LANE4_TILE), fast: '+' + fmt(FAST_TILE), oneway: '' };
+  return `<span class="rkind">${ROAD_KINDS.filter(([k]) => (k !== 'lane4' || S.research.lanes4) && (k === 'road' || k === 'oneway' || S.research.highways)).map(([k, n, key]) => `<button data-rk="${k}" class="${(UIS.roadKind || 'road') === k ? 'on' : ''}" title="${key ? key + '-drag' : 'Plain road'}${cost[k] ? ' · ' + cost[k] + '/tile' : ''}">${n}</button>`).join('')}</span>`;
+}
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${S.research.highways ? `<span><kbd>Shift</kbd>-drag: highway · +${fmt(HW_TILE)}/tile</span>` : ''}<span>Right-click to finish</span>`;
-  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><span>Right-click to finish</span>`; }
+  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
+  else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><button class="hbtn${UIS.mir ? ' on' : ''}" data-mir="1" title="Mirror: puts the entrance on the other half of its side">⇋ Mirror <kbd>V</kbd></button><span>Right-click to finish</span>`; }
+  else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
-  else if (m === 'assign') s = `<b>Service area</b><span>Click buildings to add or take them off this depot's list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
+  else if (m === 'assign') s = `<b>${UIS.assignSide === 'to' ? 'Deliver to' : 'Pick up from'}</b><span>Click buildings to add or take them off this depot's ${UIS.assignSide === 'to' ? 'delivery' : 'pick-up'} list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -176,8 +261,26 @@ function select(id) {
   UIS.sel = id; UIS.veh = null; armDemolish = 0;
   const el = $('insp');
   if (!id) { el.classList.add('hidden'); el._h = ''; return; }
+  closeSidePanels(); // point 89: one panel at a time
   el.classList.remove('hidden'); el._h = '';
   renderInspector(true);
+}
+// point 89: opening a panel or screen closes the problems list and the menu so nothing overlaps
+function closeSidePanels() {
+  $('menu').classList.add('hidden');
+  if (typeof probOpen !== 'undefined' && probOpen) { probOpen = false; renderProblems(true); }
+}
+// Point 67: per-second (and per-day) rates in the building panel, so production lines can be planned
+const fmtRate = r => r >= 10 ? r.toFixed(0) : r >= 1 ? r.toFixed(1) : r >= .1 ? r.toFixed(2) : r > 0 ? r.toFixed(3) : '0';
+function ratesHTML(b) {
+  const R = bldRates(b); if (!R) return '';
+  const line = (g, r, sign, extra) => `<div class="rate">${gdot(g)}<span>${sign}${fmtRate(r)}/s</span><span class="muted">${sign}${fmtRate(r * DAY)}/day${extra || ''}</span></div>`;
+  let h = `<div class="rates"><div class="muted rh">Rates now, while working</div>${line(R.g, R.out, '+')}`;
+  if (R.inp) for (const g in R.inp) {
+    const base = baseGatherRate(g), n = base && base.r > 0 ? R.inp[g] / base.r : 0;
+    h += line(g, R.inp[g], '−', n ? ` · ≈ ${n < 10 ? n.toFixed(1) : Math.round(n)} lvl-1 ${KINDS[base.kind].name.toLowerCase()}${n > 1.05 ? 's' : ''}` : '');
+  }
+  return h + '</div>';
 }
 const bar = (v, cls) => `<div class="bar ${cls || ''}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 function renderInspector(force) {
@@ -195,17 +298,18 @@ function renderInspector(force) {
     const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
+    h += ratesHTML(b);
     h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${K.season ? ' · summer and autumn only' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
     const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
     h += `<div class="sec"><h4>Recipe · ${(K.time / sp).toFixed(1)}s</h4><div class="recipe">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gchip(g)).join('<span class="ar">+</span>')}<span class="ar">→</span>${gchip(K.out)}</div>`;
-    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div></div>`;
+    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div>${ratesHTML(b)}</div>`;
     h += `<div class="sec"><h4>Inputs</h4>` + Object.keys(K.inp).map(g => `<div class="row">${gdot(g)}${bar((b.inp[g] || 0) / inCap(b), 'b')}<span class="v">${Math.floor(b.inp[g] || 0)} / ${inCap(b)}</span></div>`).join('') + `</div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (b.kind === 'depot') {
     const trs = S.trucks.filter(t => t.depot === b.id);
-    h += `<div class="sec"><h4>Trucks · ${trs.length} · carry ${truckCap()} each</h4><div class="tlist">` + trs.map((t, k) => {
+    h += `<div class="sec"><h4>Trucks · ${trs.length} · carry ${truckCap(b)} each</h4><div class="tlist">` + trs.map((t, k) => {
       let s = 'Parked';
       if (t.state !== 'home') {
         const j = t.job, src = j && BY.get(j.src), dst = j && BY.get(j.dst);
@@ -231,7 +335,12 @@ function renderInspector(force) {
       const gl = Object.keys(GOODS).filter(g => seen.has(g) || (b.skip && b.skip[g]));
       if (S.research.reefer || b.reefer) h += `<div class="sec"><h4>Refrigerated trucks</h4>${b.reefer ? '<p class="muted">❄ Fitted. Fish and milk never spoil on these trucks.</p>' : `<p class="muted" style="margin:0 0 6px">Ordinary trucks can lose fish and milk on the road.</p><button class="btn" data-act="reefer" ${S.money < REEFER_COST ? 'disabled' : ''}>Refit with cold trucks · ${fmt(REEFER_COST)}</button>`}</div>`;
       if (gl.length) h += `<div class="sec"><h4>Goods this depot hauls</h4><p class="muted" style="margin:0 0 6px">Click to switch a good off, so these trucks leave it to other depots.</p><div class="gfilter">${gl.map(g => `<button data-act="skip" data-g="${g}" class="${b.skip && b.skip[g] ? 'off' : 'on'}">${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
-      { const on = (b.only || []).filter(id => BY.get(id)); h += `<div class="sec"><h4>Service area</h4><p class="muted" style="margin:0 0 6px">${on.length ? `These trucks only take jobs to or from <b>${on.length}</b> chosen building${on.length > 1 ? 's' : ''} (outlined in the depot colour).` : 'These trucks serve every building on their roads. Pick buildings to make them work for those only.'}</p><div class="row" style="gap:6px"><button class="btn" data-act="assign">${UIS.mode === 'assign' ? 'Done choosing' : on.length ? 'Change buildings' : 'Choose buildings'}</button>${on.length ? '<button class="btn ghost" data-act="unassign">Serve all</button>' : ''}</div></div>`; }
+      { // point 92: two service lists, pick up from / deliver to
+        const side = (sd, title, none, some) => { const n = svcCount(b, sd), on = UIS.mode === 'assign' && UIS.assignSide === sd;
+          return `<div class="svc ${sd}"><b>${title}</b> <span class="muted">${n ? some(n) : none}</span><div class="row" style="gap:6px;margin-top:4px"><button class="btn${on ? '' : ' ghost'}" data-act="assign" data-side="${sd}">${on ? 'Done choosing' : n ? 'Change' : 'Choose buildings'}</button>${n ? `<button class="btn ghost" data-act="unassign" data-side="${sd}">All</button>` : ''}</div></div>`; };
+        h += `<div class="sec"><h4>Service area</h4>`
+          + side('from', '⬆ Pick up from', 'every building', n => `only ${n} chosen (solid outline)`)
+          + side('to', '⬇ Deliver to', 'every building', n => `only ${n} chosen (dashed outline)`) + `</div>`; }
       if (gl.length) h += `<div class="sec"><h4>Express good</h4><p class="muted" style="margin:0 0 6px">${b.express ? `⚡ These trucks take ${GOODS[b.express].name.toLowerCase()} jobs before anything else.` : 'Pick one good these trucks always haul first.'}</p><div class="gfilter xp">${gl.filter(g => !(b.skip && b.skip[g])).map(g => `<button data-act="express" data-g="${g}" class="${b.express === g ? 'sel' : ''}">${b.express === g ? '⚡' : ''}${gdot(g)}${GOODS[g].name}</button>`).join('')}</div></div>`;
     }
   } else if (b.kind === 'warehouse') {
@@ -249,7 +358,7 @@ function renderInspector(force) {
     if (b.link) {
       const L = S.links.find(l => l.id === b.link), P = linkStops(L), o = P.find(x => x && x !== b) || b, multi = P.length > 2, lowest = Math.min(...P.map(x => x.lvl));
       const req = Object.keys(b.req), sq = Object.keys(b.sendQ).filter(g => b.sendQ[g] >= 1), rv = Object.keys(b.recv).filter(g => b.recv[g] >= 1);
-      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${lt === 'pipe' ? `Liquids flow ${Math.round(DAY / PIPE_TIME * LV.vcap[lowest - 1])} a day each way` : `${LINK_VEH[lt]} carries ${linkCap(L)}`}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
+      h += `<div class="sec"><h4>${LINK_NAMES[lt]}</h4><div class="muted">${multi ? `${P.length} stops` : `Linked to the ${LINK_END[lt]} near ${nearTown(o)}`}. ${lt === 'pipe' ? `Liquids flow ${Math.round(DAY / PIPE_TIME * LV.vcap[lowest - 1])} a day ${multi ? 'from each pump' : 'each way'}` : `${LINK_VEH[lt]} carries ${linkCap(L)}`}${P.some(x => x.lvl !== lowest) ? ' (limited by the lowest-level stop — upgrade them all)' : ''}. Upkeep ${fmt(UPKEEP[lt] * (P.length - 1))}/day.</div>`;
       if (multi || (S.research.multistop && MULTI_TYPES.includes(lt))) {
         h += `<div class="route">${P.map((x, k) => `<div class="row"><span class="rs ${x === b ? 'me' : ''}">${k + 1}</span><span style="flex:1">${x === b ? '<b>This ' + LINK_END[lt] + '</b>' : nearTown(x)}${linkAt(L) === x && L.veh.state === 'wait' ? ' · ' + LINK_VEH[lt].toLowerCase() + ' here' : ''}</span>${multi ? `<button class="btn ghost" style="flex:none;width:auto;padding:2px 8px;font-size:11px" data-act="unstop" data-id="${x.id}">Remove stop</button>` : ''}</div>`).join('')}</div>`;
         if (isLineEnd(L, b) && MULTI_TYPES.includes(lt)) h += S.research.multistop ? `<button class="btn" data-act="extend">Add a stop after this one</button>` : '';
@@ -258,7 +367,7 @@ function renderInspector(force) {
       h += `</div>`;
       const v = L.veh, at = linkAt(L), to = linkNext(L), cg = Object.keys(v.cargo).filter(g => v.cargo[g] >= 1);
       const where = v.state === 'go' ? `on the way to ${to === b ? 'this ' + LINK_END[lt] : nearTown(to)}` : `loading at ${at === b ? 'this ' + LINK_END[lt] : nearTown(at)}`;
-      if (lt === 'pipe') { const fl = [0, 1].map(k => v.flow && v.flow[k] && S.t - v.flow[k].t < 3 ? v.flow[k] : null).filter(Boolean); h += `<div class="sec"><h4>Flowing</h4>${fl.length ? fl.map(f => `<div class="row">${gdot(f.g)}<span style="flex:1">${GOODS[f.g].name}</span></div>`).join('') : '<p class="muted">Nothing right now. Only liquids go through pipes: ' + liquids().map(g => GOODS[g].name.toLowerCase()).join(', ') + '.</p>'}</div>`; }
+      if (lt === 'pipe') { const fl = P.map((x, k) => v.flow && v.flow[k] && S.t - v.flow[k].t < 3 ? Object.assign({ from: x }, v.flow[k]) : null).filter(Boolean); h += `<div class="sec"><h4>Flowing</h4>${fl.length ? fl.map(f => `<div class="row">${gdot(f.g)}<span style="flex:1">${GOODS[f.g].name}</span>${multi ? `<span class="muted">${f.from === b ? 'from here' : nearTown(f.from)} → ${P[f.to] === b ? 'here' : P[f.to] ? nearTown(P[f.to]) : ''}</span>` : ''}</div>`).join('') : '<p class="muted">Nothing right now. Only liquids go through pipes: ' + liquids().map(g => GOODS[g].name.toLowerCase()).join(', ') + '.</p>'}</div>`; }
       else h += `<div class="sec"><h4>${LINK_VEH[lt]} · ${where}${eventOn('storm') && lt === 'sea' ? ' · held by the storm' : ''}</h4>${cg.length ? cg.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(v.cargo[g])}</span></div>`).join('') : '<p class="muted">Empty.</p>'}</div>`;
       if (lt === 'rail' && fuelOn()) h += `<div class="sec"><h4>Coal for the train</h4><div class="row">${gdot('coal')}<span style="flex:1">At this station</span><span class="v">${Math.floor(b.fuel || 0)} / ${FUEL_CAP}</span></div><div class="row">${gdot('coal')}<span style="flex:1">In the train’s tender</span><span class="v">${trainTank(v)} / ${TANK}</span></div><p class="muted">Each trip burns 1 coal. Trucks bring coal here; the train fills up at any stop that has some.</p></div>`;
       if (RENEW_LINK[L.type]) { const age = vehAge(v); h += `<div class="sec"><h4>${LINK_VEH[lt]} age · ${Math.floor(age)} days${v.broke > S.t ? ' · 🔧 broken down' : ''}</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'It breaks down now and then, more often as it ages.' : `Breakdowns start after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renewveh" ${S.money < RENEW_LINK[L.type] ? 'disabled' : ''}>Renew ${LINK_VEH[lt].toLowerCase()} · ${fmt(RENEW_LINK[L.type])}</button></div>`; }
@@ -277,7 +386,7 @@ function renderInspector(force) {
     if (b.lvl < maxL) h += `<div class="sec"><h4>Growth to level ${b.lvl + 1}${b.lvl >= T.wants.length ? ' · endless' : ''}</h4><div class="row">${bar(b.pts / lvlPts(b.lvl), 'g')}<span class="v">${Math.floor(b.pts)} / ${lvlPts(b.lvl)}</span></div></div>`;
     else h += `<div class="sec"><h4>Growth</h4><p class="muted">${T.name} is fully grown. ✨</p></div>`;
     { const ng = typeof neglectNote === 'function' ? neglectNote(b) : ''; if (ng) h += `<div class="sec"><p class="muted" style="color:var(--bad);font-weight:800">🏚 ${ng}</p></div>`; }
-    h += `<div class="sec"><h4>Wants</h4>` + townWants(b).map(g => `<div class="row" ${typeof fashionOf === 'function' && fashionOf(b) === g ? 'title="In fashion this season: pays more and grows the town faster"' : ''}>${gdot(g)}<span style="width:74px">${GOODS[g].name}${typeof fashionOf === 'function' && fashionOf(b) === g ? ' 👒' : ''}${typeof isSpec === 'function' && isSpec(b, g) ? ' <span title="' + specLabel(g) + ': pays more here">⭐</span>' : ''}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}${priceCell(b, g)}</div>`).join('') + `</div>`;
+    h += `<div class="sec"><h4>Wants · shelf ${townCap(b)} each</h4>` + townWants(b).map(g => !wantOpen(b, g) ? `<div class="row locked" title="You can't make ${GOODS[g].name} yet, so it doesn't count against happiness">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span><span class="v" style="flex:1;text-align:left">🔒 ${goodLockReq(g) ? 'needs ' + goodLockReq(g) : 'not available yet'}</span></div>` : `<div class="row" ${typeof fashionOf === 'function' && fashionOf(b) === g ? 'title="In fashion this season: pays more and grows the town faster"' : ''}>${gdot(g)}<span style="width:74px">${GOODS[g].name}${typeof fashionOf === 'function' && fashionOf(b) === g ? ' 👒' : ''}${typeof isSpec === 'function' && isSpec(b, g) ? ' <span title="' + specLabel(g) + ': pays more here">⭐</span>' : ''}</span>${bar((b.stock[g] || 0) / townCap(b), 'b')}<span class="v shelf" title="On the shelf / shelf size. Eats about ${fmtEat(townEatDay(b, g))} a day.">${Math.floor(b.stock[g] || 0)}/${townCap(b)}</span><span class="v eat" title="Eaten per day">−${fmtEat(townEatDay(b, g))}/d</span>${priceCell(b, g)}</div>`).join('') + `<p class="muted">Trucks only bring more when there is room on the shelf. Higher levels hold and eat more.</p></div>`;
     h += econTownHTML(b); if (typeof lateTownHTML === 'function') h += lateTownHTML(b);
     if (b.lvl < maxL) { const nw = townWantsAt(T, b.lvl + 1).filter(g => !townWants(b).includes(g)); if (nw.length) h += `<p class="muted">At level ${b.lvl + 1} it will also want ${nw.map(g => GOODS[g].name).join(', ')}.</p>`; }
     if (T.cold && townOpen(b)) { const r = frostReserve(b); if (r) h += `<div class="sec"><h4>Coal reserve for winter</h4><div class="row">${gdot('coal')}${bar(r.have / r.need, r.have < r.need * .6 ? '' : 'g')}<span class="v">${r.have} / ~${r.need}</span></div><p class="muted">Counts coal in town, in warehouses and at stations on Frostholm’s roads.</p></div>`; }
@@ -327,10 +436,10 @@ function renderInspector(force) {
   // upgrade
   if (b.kind !== 'town') {
     if (isDeco(b.kind)) { /* tree belts don't level up */ }
-    else if (b.lvl < 3) {
+    else if (b.lvl < maxLvl(b.kind)) {
       const c = upCost(b.kind, b.lvl);
       let eff = '';
-      if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks`;
+      if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks` + (DEP_LV.capAdd[b.lvl] > DEP_LV.capAdd[b.lvl - 1] ? ` · +${DEP_LV.capAdd[b.lvl] - DEP_LV.capAdd[b.lvl - 1]} load per truck · loads ${Math.round((1 - DEP_LV.load[b.lvl] / DEP_LV.load[b.lvl - 1]) * 100)}% faster · ${Math.round((DEP_LV.speed[b.lvl] / DEP_LV.speed[b.lvl - 1] - 1) * 100)}% faster trucks` : '');
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
       else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;
@@ -366,8 +475,8 @@ function initInspector() {
     else if (act === 'prio') { b.prio = +a.dataset.p; HOOK.sound('click'); }
     else if (act === 'reefer') { if (refitReefer(b)) { HOOK.toast('Depot refitted with refrigerated trucks', 'big'); HOOK.sound('build'); } }
     else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
-    else if (act === 'assign') { if (UIS.mode === 'assign') { setMode('select'); select(b.id); } else { setMode('assign'); UIS.assignDep = b.id; select(b.id); } HOOK.sound('click'); }
-    else if (act === 'unassign') { b.only = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
+    else if (act === 'assign') { const sd = a.dataset.side === 'to' ? 'to' : 'from'; if (UIS.mode === 'assign' && UIS.assignSide === sd) { setMode('select'); select(b.id); } else { UIS.assignSide = sd; setMode('assign'); UIS.assignDep = b.id; select(b.id); updateHint(); } HOOK.sound('click'); }
+    else if (act === 'unassign') { b[a.dataset.side === 'to' ? 'to' : 'from'] = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
     else if (act === 'hub') { b.hub = b.hub ? 0 : 1; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
@@ -383,8 +492,11 @@ function initInspector() {
   });
 }
 
+const fmtEat = x => x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10);
 // ---------- chapter card ----------
-let goalCollapsed = false;
+// starts folded to the next goal; a click on the card shows every goal (choice kept in localStorage)
+let goalCollapsed = (() => { try { return localStorage.getItem('lh_goalOpen') !== '1'; } catch (e) { return true; } })();
+const goalMoreHTML = n => n > 1 ? `<div class="gmore">${goalCollapsed ? `Show all ${n} goals ▾` : 'Show less ▴'}</div>` : '';
 function renderGoal() {
   const el = $('goal');
   let h;
@@ -398,7 +510,7 @@ function renderGoal() {
       const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
       if (goalCollapsed && i !== firstOpen) return '';
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
-    }).join('') + '</div>';
+    }).join('') + '</div>' + goalMoreHTML(FREE_GOALS.length);
   } else {
     const C = chapDef(), left = chapterDaysLeft(), urgent = left < 5;
     const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
@@ -410,11 +522,23 @@ function renderGoal() {
       const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
       if (goalCollapsed && i !== firstOpen) return '';
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done && G.n > 1 ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
-    }).join('') + '</div>';
+    }).join('') + '</div>' + roadGoalHTML() + goalMoreHTML(C.goals.length); // bonus road goal (point 73)
   }
   if (S.events.length) h += `<div class="evs">${S.events.map(eventChip).join('')}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
   el.classList.toggle('collapsed', goalCollapsed);
+  placeGoal(el);
+}
+// point 82: the chapter card sits in the top bar, in the gap between the reputation box and the time controls.
+// When that gap is too narrow, the stylesheet's own placement (centred, or below the bar) applies.
+function placeGoal(el) {
+  const L = $('topL'), R = $('topR');
+  if (!L || !R || document.body.classList.contains('photo')) return;
+  const a = L.getBoundingClientRect().right + 12, b = R.getBoundingClientRect().left - 12, room = b - a;
+  if (room >= 300) {
+    const w = Math.min(460, room), x = Math.round(a + (room - w) / 2);
+    if (el._px !== x + ':' + w) { el._px = x + ':' + w; Object.assign(el.style, { top: '14px', left: x + 'px', width: w + 'px', transform: 'none', minWidth: '0' }); }
+  } else if (el._px) { el._px = ''; Object.assign(el.style, { top: '', left: '', width: '', transform: '', minWidth: '' }); }
 }
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
 const totalStars = () => S.stars.reduce((a, st) => a + (st ? st.reduce((x, y) => x + y, 0) : 0), 0);
@@ -457,7 +581,7 @@ function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
   const done = RESEARCH.filter(r => S.research[r.id]).length;
   let h = `<div class="sheet panel rsheet"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b> · ${done} of ${RESEARCH.length} done. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div>`;
-  h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div><div class="rtree"><svg class="rlines"></svg>`;
+  h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div>${researchNav()}<div class="rtree"><svg class="rlines"></svg>`;
   CHAPTERS.forEach((C, ci) => {
     if (!RESEARCH.some(r => r.ch === ci + 1)) return;
     const lock = ci + 1 > S.chapter && !isFree(), cur = ci + 1 === S.chapter && !isFree();
@@ -474,13 +598,69 @@ function renderResearch(force) {
   });
   h += `</div></div>`;
   if (m._h !== h) {
-    const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null;
+    const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null, sy = tree ? tree.scrollTop : 0;
     m.innerHTML = h; m._h = h;
     const t2 = m.querySelector('.rtree');
-    if (sx != null) t2.scrollLeft = sx;
+    if (sx != null) { t2.scrollLeft = sx; t2.scrollTop = sy; }
     else { const c = t2.querySelector('.era.cur'); if (c) t2.scrollLeft = Math.max(0, c.offsetLeft - 20); }
     drawResearchLines(); setTimeout(drawResearchLines, 320); // again once the sheet's pop-in animation is over
   }
+}
+// point 76: ways to move around the tree: arrow pad, chapter jumps, "ready now", arrow keys / WASD, drag, wheel
+function researchNav() {
+  const chs = CHAPTERS.map((C, i) => i + 1).filter(c => RESEARCH.some(r => r.ch === c));
+  const ready = RESEARCH.filter(r => researchState(r).st === 'ready').length;
+  return `<div class="rnav"><div class="pad"><button data-rpan="l" title="Left (← or A)">◀</button><button data-rpan="u" title="Up (↑ or W)">▲</button><button data-rpan="d" title="Down (↓ or S)">▼</button><button data-rpan="r" title="Right (→ or D)">▶</button></div>`
+    + `<button class="go" data-rjump="ready" ${ready ? '' : 'disabled'}>${ready ? `Ready now (${ready})` : 'Nothing ready'}</button><span class="hint">Arrow keys, WASD, drag or wheel to move</span>`
+    + `<div class="chs">${chs.map(c => `<button data-rjump="${c}" class="${c === S.chapter && !isFree() ? 'cur' : ''}" title="Chapter ${c}: ${CHAPTERS[c - 1].name}">${c}</button>`).join('')}</div></div>`;
+}
+function researchPan(dir) {
+  const t = document.querySelector('#modal .rtree'); if (!t) return;
+  const col = (t.querySelector('.era') || { offsetWidth: 230 }).offsetWidth + 26, row = Math.max(120, t.clientHeight * .6);
+  const d = { l: [-col, 0], r: [col, 0], u: [0, -row], d: [0, row] }[dir]; if (!d) return;
+  t.scrollBy({ left: d[0], top: d[1], behavior: 'smooth' });
+}
+function researchJump(what) {
+  const t = document.querySelector('#modal .rtree'); if (!t) return;
+  let el = null;
+  if (what === 'ready') { const rs = [...t.querySelectorAll('.rc.ready')]; if (!rs.length) return; researchJump.k = researchJump.k == null ? 0 : (researchJump.k + 1) % rs.length; el = rs[researchJump.k] || rs[0]; } // each press goes to the next one
+  else { const c = CHAPTERS[+what - 1]; el = [...t.querySelectorAll('.era')].find(e => (e.querySelector('h3 b') || {}).textContent === String(+what)); if (!c || !el) return; }
+  const a = el.getBoundingClientRect(), b = t.getBoundingClientRect();
+  t.scrollTo({ left: Math.max(0, t.scrollLeft + a.left - b.left - 20), top: what === 'ready' ? Math.max(0, t.scrollTop + a.top - b.top - 60) : 0, behavior: 'smooth' });
+  if (what === 'ready') { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+function initResearchNav() {
+  const m = $('modal');
+  m.addEventListener('click', e => {
+    if (m.dataset.kind !== 'research') return;
+    const p = e.target.closest('[data-rpan]'); if (p) { researchPan(p.dataset.rpan); return; }
+    const j = e.target.closest('[data-rjump]'); if (j) { HOOK.sound('click'); researchJump(j.dataset.rjump); }
+  });
+  // arrow keys / WASD move the tree instead of the map while it is open
+  window.addEventListener('keydown', e => {
+    if (m.dataset.kind !== 'research' || m.classList.contains('hidden') || e.target.tagName === 'INPUT') return;
+    const d = { arrowleft: 'l', a: 'l', arrowright: 'r', d: 'r', arrowup: 'u', w: 'u', arrowdown: 'd', s: 'd' }[e.key.toLowerCase()];
+    if (!d) return;
+    e.preventDefault(); e.stopImmediatePropagation(); researchPan(d);
+  }, true);
+  // drag the empty parts of the tree to pan
+  let drag = null;
+  m.addEventListener('mousedown', e => {
+    const t = e.target.closest('.rtree'); if (!t || m.dataset.kind !== 'research' || e.button !== 0 || e.target.closest('button')) return;
+    drag = { t, x: e.clientX, y: e.clientY, sl: t.scrollLeft, st: t.scrollTop, moved: 0 };
+  });
+  window.addEventListener('mousemove', e => {
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = 1; drag.t.classList.add('drag'); drag.t.scrollLeft = drag.sl - dx; drag.t.scrollTop = drag.st - dy;
+  });
+  window.addEventListener('mouseup', () => { if (drag) { drag.t.classList.remove('drag'); drag = null; } });
+  // a plain wheel scrolls down the column and, once there is nothing more below, on to the next chapters
+  m.addEventListener('wheel', e => {
+    const t = e.target.closest('.rtree'); if (!t || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const canY = e.deltaY > 0 ? t.scrollTop + t.clientHeight < t.scrollHeight - 1 : t.scrollTop > 0;
+    if (!canY) { t.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
 }
 // curved lines from each research to the ones that need it, in the tree's own coordinates
 function drawResearchLines() {
@@ -537,6 +717,20 @@ function renderLedger() {
   h += `</div></div>`;
   if (m._h !== h) { m.innerHTML = h; m._h = h; }
 }
+// Esc and right-click: close the topmost open thing, one layer per press (point 86)
+function closeTopUI() {
+  if (photoOn) togglePhoto();
+  else if (!$('modal').classList.contains('hidden') && $('modal').dataset.kind !== 'over') closeModal();
+  else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
+  else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
+  else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
+  else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
+  else if (probOpen) { probOpen = false; renderProblems(true); }
+  else if (UIS.mode === 'build') { setMode('select'); openCat = null; refreshDock(); } // the whole build selection closes at once
+  else if (UIS.mode !== 'select') setMode('select');
+  else if (openCat) { openCat = null; refreshDock(); }
+  else select(null);
+}
 function closeModal() {
   const m = $('modal');
   if (m.dataset.kind === 'over') return;
@@ -546,19 +740,6 @@ function closeModal() {
 }
 function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
-// point 13: a short guide to every system, folded away on the welcome / help screen (H)
-const GUIDE = [
-  ['Transport', 'Trucks serve everything on their depot’s roads. Lines (rail, barge, ferry, airship, plane) join regions; add more stops from a station’s panel. Ferry, plane and airship lines with 3+ stops can loop.'],
-  ['Belts and pipes', 'Conveyor belts (ch. 6) feed a neighbour up to 6 tiles away with no vehicles. Pipelines (ch. 10) carry milk, wine, water and cider between two pumps.'],
-  ['Roads', 'More than 3 trucks on a tile slow each other down. <kbd>Shift</kbd>-drag in road mode builds highways (ch. 6). Long bridges and tunnels charge a toll.'],
-  ['Vehicles', 'From chapter 5 trains burn coal; without it they crawl. Vehicles over 30 days old break down now and then: renew them from the depot or station.'],
-  ['Depots', 'Switch goods off, mark one as express, refit to cold trucks (ch. 7), or choose the buildings its trucks serve. Warehouses can become transfer hubs. <kbd>F</kbd> shows the whole fleet.'],
-  ['Production', 'Deposits run dry; forests and shoals regrow when rested. Build a Survey Office to reveal new land. At level 3 a building picks a specialisation; neighbours of their supplier get a short-haul bonus.'],
-  ['Towns', 'Flooding a town with one good lowers its price. Variety makes towns happy; smoke from industry slows them (tree belts help). Workshops need workers from nearby towns. Lanterns keep night traffic moving.'],
-  ['Money', 'Upkeep grows faster once you own more than 60 assets. Loans get dearer the more you borrow. Every season the ledger (<kbd>L</kbd>) shows profit per chain.'],
-  ['World', 'Each region has its own hazard (floods, rockfalls, wildfire, avalanches, blizzards, tides). A rival may build depots near your towns: out-deliver them for a week to push them out.'],
-];
-const guideHTML = () => `<details class="guide"><summary>Systems guide</summary>${GUIDE.map(([h, t]) => `<div class="step"><div><b>${h}.</b> ${t}</div></div>`).join('')}</details>`;
 function openWelcome(oldSave) {
   const C = CHAPTERS[0];
   showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
@@ -568,9 +749,9 @@ function openWelcome(oldSave) {
    <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts, debt and missed chapter deadlines cost reputation. At zero you lose the company.</div></div>
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
-  ${guideHTML()}
+  <button class="btn ghost wikibtn" data-wiki="start">📖 Open the wiki: every mechanic, good and building <kbd>H</kbd></button>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> help</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>E</kbd> event log</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> wiki</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -601,7 +782,7 @@ function openFreeMenu() {
 }
 function initModal() {
   $('modal').addEventListener('click', e => {
-    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats'].includes($('modal').dataset.kind)) closeModal(); return; }
+    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats', 'wiki'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     { const c = e.target.closest('[data-cond]'); if (c && typeof condPick === 'function' && condPick(c.dataset.cond)) { document.querySelectorAll('#modal [data-cond]').forEach(x => x.classList.toggle('on', x === c)); HOOK.sound('click'); return; } }
@@ -678,7 +859,7 @@ function renderTop() {
   const ie = $('income'); ie.textContent = `+${fmt(inc)} / min`; ie.classList.toggle('pos', inc > 0);
   const part = (S.t % DAY) / DAY;
   $('day').textContent = 'Day ' + dayNum();
-  $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening');
+  $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening') + (typeof rushNow === 'function' && rushNow() ? ' · rush hour' : '');
   $('clock').classList.toggle('winter', isWinter());
   const r = Math.round(S.rep), re = $('rep');
   re.textContent = r; re.style.color = r < 25 ? 'var(--bad)' : r < 45 ? 'var(--warn)' : 'var(--good)';
@@ -741,6 +922,14 @@ function snapRoad(x, y) {
 }
 function initInput() {
   cv.addEventListener('contextmenu', e => e.preventDefault());
+  $('hint').addEventListener('click', e => { if (e.target.closest('[data-mir]')) toggleMirror(); }); // point 95
+  // point 89: any screen that opens (stats, research, ledger, fleet, log...) closes the problems list and the menu
+  new MutationObserver(() => { if (!$('modal').classList.contains('hidden')) closeSidePanels(); }).observe($('modal'), { attributes: true, attributeFilter: ['class'] });
+  // point 86: right-click anywhere on the UI closes the topmost menu, like Esc (text fields keep the browser menu)
+  window.addEventListener('contextmenu', e => {
+    if (e.target === cv || e.target.closest('input,textarea,select')) return;
+    e.preventDefault(); closeTopUI();
+  });
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId);
     PTR.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -755,7 +944,7 @@ function initInput() {
     if (e.button === 0) {
       if (UIS.mode === 'road') {
         const s = snapRoad(tx, ty);
-        if (s >= 0) { drag.road = s; drag.hw = e.shiftKey && !!S.research.highways; drag.pan = false; UIS.plan = drag.hw ? planHighway(s, s) : planRoad(s, s); }
+        if (s >= 0) { drag.road = s; drag.kind = roadKindFor(e); drag.pan = false; UIS.plan = roadPlan(drag.kind, s, s); }
       } else if (UIS.mode === 'doze') {
         if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
       }
@@ -777,7 +966,7 @@ function initInput() {
       if (d > 6) drag.moved = true;
       if (drag.road != null) {
         const g = snapRoad(tx, ty);
-        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = drag.hw ? planHighway(drag.road, g) : planRoad(drag.road, g); UIS.plan._g = g; }
+        if (g >= 0 && (!UIS.plan || UIS.plan._g !== g)) { UIS.plan = roadPlan(drag.kind, drag.road, g); UIS.plan._g = g; }
         return;
       }
       if (drag.doze) {
@@ -798,19 +987,22 @@ function initInput() {
     if (!drag) return;
     const dg = drag; drag = null;
     cv.style.cursor = UIS.mode === 'select' ? 'default' : 'crosshair';
-    if (dg.btn === 2 && !dg.moved) { // right click: cancel
-      if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
-      else if (UIS.mode !== 'select') setMode('select'); else select(null);
-      return;
-    }
+    if (dg.btn === 2 && !dg.moved) { closeTopUI(); return; } // right click: close the topmost menu or cancel the tool (point 86)
     if (dg.btn !== 0) return;
     const [tx, ty] = tileAt(e.clientX, e.clientY);
     if (dg.road != null) {
       const p = UIS.plan; UIS.plan = null;
-      if (p && p.hw) { if (p.tiles.some(i => S.road[i] !== 2 && !entOf[i])) { if (p.ok) buildHighway(p); else err(p.reason); } }
-      else if (p && p.tiles.some(i => !S.road[i])) {
+      if (p && dg.kind === 'oneway') { // one-way road (point 72); builds any missing tiles first
+        if (p.tiles.some(i => !S.road[i]) || newLinks(p.tiles)) { if (!p.ok) { err(p.reason); return; } buildRoad(p); }
+        const why = setOneWay(p.tiles); if (why) err(why);
+      }
+      else if (p && p.kind) { if (p.up || newLinks(p.tiles)) { if (p.ok) buildLanes(p); else err(p.reason); } }
+      else if (p && p.hw) { if (p.tiles.some(i => S.road[i] < 2 && !entOf[i]) || newLinks(p.tiles)) { if (p.ok) buildHighway(p); else err(p.reason); } }
+      else if (p && (p.tiles.some(i => !S.road[i]) || newLinks(p.tiles))) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
+      else if (p && p.tiles.length > 1 && entOf[p.tiles[0]] && !p.kind && !p.hw && entOnly(p.tiles[0], p.tiles[1])) HOOK.toast('The entrance now only uses this road'); // point 93
+      else if (!dg.moved && inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70
       return;
     }
     if (dg.doze) {
@@ -820,6 +1012,7 @@ function initInput() {
     }
     if (dg.moved) return;
     if (UIS.mode === 'select' && !photoOn) { const [wx, wy] = s2w(e.clientX, e.clientY), v = pickVehicle(wx, wy); if (v) { selectVehicle(v); return; } }
+    if (UIS.mode === 'jctl') { jctlClick(tx, ty); return; } // point 95
     clickTile(tx, ty);
   };
   cv.addEventListener('pointerup', up);
@@ -834,25 +1027,17 @@ function initInput() {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
-    if (k === 'escape') {
-      if (photoOn) togglePhoto();
-      else if (!$('modal').classList.contains('hidden')) closeModal();
-      else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
-      else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
-      else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
-      else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
-      else if (UIS.mode !== 'select') setMode('select');
-      else if (openCat) { openCat = null; refreshDock(); }
-      else select(null);
-    }
+    if (k === 'escape') closeTopUI();
+    else if (k === 'h' && $('modal').dataset.kind === 'wiki' && !$('modal').classList.contains('hidden')) closeModal();
     else if (!$('modal').classList.contains('hidden')) return;
-    else if (k === 'q') setMode(UIS.mode === 'road' ? 'select' : 'road');
+    else if (k === 'q') roadCatToggle();
     else if (k === 'x') setMode(UIS.mode === 'doze' ? 'select' : 'doze');
     else if (k === '1') toggleCat('gather');
     else if (k === '2') toggleCat('make');
     else if (k === '3') toggleCat('logi');
     else if (k === 'c' && !e.altKey && !e.metaKey) { copyBuilding(); e.preventDefault(); }
     else if (k === 'r') { if (UIS.mode === 'build') { UIS.dir = (UIS.dir + (e.shiftKey ? 3 : 1)) % 4; HOOK.sound('click'); } }
+    else if (k === 'v') { if (UIS.mode === 'build') { toggleMirror(); } } // point 95
     else if (k === 'u') openResearch();
     else if (k === 'l') openLedger();
     else if (k === 't') openStats();
@@ -860,7 +1045,7 @@ function initInput() {
     else if (k === 'm') toggleMapView();
     else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
-    else if (k === 'h') openWelcome();
+    else if (k === 'h') openWiki();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
     else if (k === '-') zoomAt(VW / 2, VH / 2, .8);
@@ -869,13 +1054,14 @@ function initInput() {
   window.addEventListener('blur', () => KEYS.clear());
 }
 // pipette: C (or Ctrl+C) over a building starts placing a copy with the same direction and settings
+function toggleMirror() { UIS.mir = UIS.mir ? 0 : 1; HOOK.sound('click'); updateHint(); }
 function copyBuilding() {
   const h = UIS.hover, b = h && bAt(h[0], h[1]);
   if (!b || b.kind === 'town') { HOOK.toast('Point at one of your buildings and press <kbd>C</kbd> to copy it'); return false; }
   const K = KINDS[b.kind];
   if (!isUnlocked(b.kind)) { err(`${K.name} needs research: <b>${RBYID[K.req].name}</b>`); return false; }
   if (S.money < K.cost) { err(`Not enough money for a ${K.name} (${fmt(K.cost)})`); return false; }
-  setMode('build', b.kind); UIS.dir = b.dir;
+  setMode('build', b.kind); UIS.dir = b.dir; UIS.mir = b.mir || 0;
   const c = { kind: b.kind, prio: b.prio || 0 };
   if (b.skip) c.skip = Object.assign({}, b.skip);
   if (b.kind === 'warehouse' && b.mode) c.mode = Object.assign({}, b.mode);
@@ -894,9 +1080,9 @@ function clickTile(tx, ty) {
   if (m === 'build') {
     const K = KINDS[UIS.kind];
     const x = tx - ((K.w - 1) >> 1), y = ty - ((K.h - 1) >> 1);
-    const c = canPlace(UIS.kind, x, y, UIS.dir);
+    const c = canPlace(UIS.kind, x, y, UIS.dir, UIS.mir);
     if (!c.ok) { err(c.reason); return; }
-    const b = placeBuilding(UIS.kind, x, y, UIS.dir);
+    const b = placeBuilding(UIS.kind, x, y, UIS.dir, UIS.mir);
     if (b && UIS.copy) applyCopy(b, UIS.copy);
     if (b && isPort(b.kind)) { setMode('select'); select(b.id); }
     refreshDock();
@@ -906,7 +1092,7 @@ function clickTile(tx, ty) {
   if (m === 'assign') {
     const d = BY.get(UIS.assignDep), b = bAt(tx, ty) || (inb(tx, ty) && S.occ[idx(tx, ty)] === -1 ? S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town) : null);
     if (!d) return setMode('select');
-    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b); HOOK.sound('click'); select(d.id); renderInspector(true); }
+    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b, UIS.assignSide); HOOK.sound('click'); select(d.id); renderInspector(true); }
     return;
   }
   if (m === 'belt') {
@@ -943,6 +1129,7 @@ function clickTile(tx, ty) {
   const b = bAt(tx, ty);
   if (b) { HOOK.sound('click'); select(b.id); }
   else if (inb(tx, ty) && S.occ[idx(tx, ty)] === -1) { const t = S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town); if (t) select(t.id); }
+  else if (inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70
   else select(null);
 }
 function hoverTip(e, tx, ty) {
@@ -996,10 +1183,10 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initQoL(); initPolish(); initLogistics();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
-  $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
+  $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; try { localStorage.setItem('lh_goalOpen', goalCollapsed ? '0' : '1'); } catch (er) { /* private mode */ } renderGoal(); };
   $('topL').addEventListener('pointermove', e => showTip(topTip(), e.clientX, e.clientY + 10));
   $('topL').addEventListener('pointerleave', hideTip);
   $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');
@@ -1008,7 +1195,7 @@ function initUI() {
   $('btnMenu').addEventListener('click', () => { $('mRetry').classList.toggle('hidden', isFree()); $('mToFree').classList.toggle('hidden', isFree() || !S.won); });
   $('menu').onclick = e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
-    if (id === 'mHelp') { $('menu').classList.add('hidden'); openWelcome(); }
+    if (id === 'mHelp') { $('menu').classList.add('hidden'); openWiki(); }
     else if (id === 'mSound') { if (typeof AUDIO !== 'undefined') AUDIO.toggle(); else { soundOn = !soundOn; $('mSound').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); } }
     else if (id === 'mSave') { HOOK.toast(saveGame() ? 'Game saved' : 'Saving isn’t available here'); $('menu').classList.add('hidden'); }
     else if (id === 'mNew') {
@@ -1027,7 +1214,7 @@ function initUI() {
     else if (id === 'mFleet') { $('menu').classList.add('hidden'); openFleet(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
-  window.addEventListener('resize', () => { resize(); clampCam(); });
+  window.addEventListener('resize', () => { resize(); clampCam(); placeGoal($('goal')); });
 }
 function startNew(mode, rival) {
   clearSaves(); newGame(mode, rival); select(null); setMode('select'); FX.length = 0;
@@ -1036,3 +1223,5 @@ function startNew(mode, rival) {
   if (mode === 'free') HOOK.toast(`<b>Free play${rival ? ' with ' + RIVAL : ''}.</b> Everything is open — start wherever you like.`, 'big');
   else openWelcome();
 }
+// point 71: road kind buttons in the hint bar
+$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); refreshDock(); });

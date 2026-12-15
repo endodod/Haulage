@@ -242,31 +242,18 @@ const fs = require('fs');
   r = await pg.evaluate(() => { let n = 0; for (let i = 0; i < MW * MH; i++) if ((W.dep[i] === 17 || W.dep[i] === 18) && W.reg[i] === 3) n++; return n; });
   check('25b/25i: flax fields and peat bogs in the Lakelands', r >= 24, r);
 
-  // ---- 17. a mine runs dry, a forest grows back
+  // ---- 17 removed (user, 2026-12-15): deposits never run dry; an old save's dug-out tiles are dropped
   await fresh();
   r = await pg.evaluate(() => {
     const { G, gat, nearT, road, run, T } = H, S = G.S;
-    const mb = T('woolhaven'), m = gat('mine', 'woolhaven'), d = nearT('depot', 'woolhaven', 3, 4), sm = nearT('smelter', 'woolhaven', 4, -4);
+    const mb = T('millbrook'), m = gat('claypit', 'millbrook'), d = nearT('depot', 'millbrook', 3, 4), sm = nearT('kiln', 'millbrook', 4, -4);
     [m, d, sm].forEach(b => road(b, mb));
-    const tot = reserveOf(m)[1];
-    // use up all but 3 loads, then let it work
-    S.dug = S.dug || {}; for (const i of depTiles(m)) S.dug[i] = tileRes(i); S.dug[depTiles(m)[0]] -= 3; m.depl = undefined;
-    run(60);
-    const st = G.buildingStatus(m);
-    G.saveGame(); G.loadGame();
-    const m2 = G.S.bld.find(b => b.kind === 'mine');
-    return { tot, left: reserveOf(m)[0], state: m.state, msg: st.msg, afterLoad: m2 && depleted(m2) };
+    const data = serialize(); data.dug = { [m.ent]: 9999 }; data.bld.find(b => b.kind === 'claypit').state = 'depleted'; deserialize(data);
+    const m2 = G.S.bld.find(b => b.kind === 'claypit'); const made0 = m2.made;
+    run(240);
+    return { made: m2.made - made0, state: m2.state, dug: G.S.dug === undefined || !Object.keys(G.S.dug || {}).length, panel: (() => { select(m2.id); renderInspector(true); return /deposit/i.test(document.getElementById('insp').textContent); })() };
   });
-  check('17: a mine stops when its deposit runs dry, also after save/load', r.tot >= 300 && r.left === 0 && r.state === 'depleted' && r.afterLoad, r);
-  r = await pg.evaluate(() => {
-    const { G, gat } = H, S = G.S;
-    const l = gat('lumber', 'millbrook');
-    S.dug = {}; for (const i of depTiles(l)) S.dug[i] = tileRes(i); l.depl = undefined;
-    const dry = depleted(l), before = reserveOf(l)[0];
-    for (let k = 0; k < 3; k++) G.dayTick();
-    return { dry, before, after: reserveOf(l)[0], working: !depleted(l) };
-  });
-  check('17: a cut-bare forest grows back while its camp rests', r.dry && r.before === 0 && r.after > 0 && r.working, r);
+  check('17 removed: a clay pit keeps working forever, old dug-out state is dropped, no deposit bar', r.made >= 20 && r.state !== 'depleted' && r.dug && !r.panel, r);
 
   // ---- 26. specialisation at level 3
   await fresh();

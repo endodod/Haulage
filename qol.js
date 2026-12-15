@@ -15,7 +15,7 @@ function toggleSupply() {
 function toggleMapView() {
   UIS.overlay = UIS.overlay === 'traffic' ? 'regions' : UIS.overlay === 'regions' ? null : 'traffic';
   HOOK.sound('click');
-  HOOK.toast(UIS.overlay === 'traffic' ? '<b>Traffic view</b> · busy roads glow red. <kbd>M</kbd> for region borders.' : UIS.overlay === 'regions' ? '<b>Region view</b> · borders and names of all regions. <kbd>M</kbd> to hide.' : 'Map view off');
+  HOOK.toast(UIS.overlay === 'traffic' ? '<b>Traffic view</b> · busy roads glow red, ◆ marks junctions (red: trucks queue there), orange squares are town streets (slow from chapter 3). <kbd>M</kbd> for region borders.' : UIS.overlay === 'regions' ? '<b>Region view</b> · borders and names of all regions. <kbd>M</kbd> to hide.' : 'Map view off');
 }
 function drawTrafficWorld(g) {
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
@@ -28,6 +28,8 @@ function drawTrafficWorld(g) {
     g.fillStyle = `rgba(${Math.round(120 + 135 * u)},${Math.round(200 - 150 * u)},70,${.35 + .5 * u})`;
     g.fillRect(x + 3, y + 3, TS - 6, TS - 6);
   }
+  if (typeof drawStreets === 'function') { drawStreets(g); drawRush(g); } // points 78, 80
+  drawJunctions(g); // point 69
 }
 function drawRegionsWorld(g) {
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
@@ -77,11 +79,12 @@ function pickVehicle(wx, wy) {
   for (const L of S.links) { if (!L.poly || L.type === 'pipe' || (onB && L.veh.state === 'wait')) continue; const [x, y] = polyAt(L.poly, L.veh.s), d = Math.hypot(x - wx, y - wy); if (d < bd * 1.4) { bd = d / 1.4; best = { k: 'link', id: L.id }; } }
   return best;
 }
-function selectVehicle(v) { select(null); UIS.veh = v; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
+function selectVehicle(v) { select(null); closeSidePanels(); UIS.veh = v; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
 const vehTruck = () => UIS.veh && UIS.veh.k === 'truck' && S.trucks.find(t => t.id === UIS.veh.id);
 const vehLink = () => UIS.veh && UIS.veh.k === 'link' && S.links.find(l => l.id === UIS.veh.id);
 const bName = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name + ' near ' + nearTown(x)) : '?';
 function renderVehInsp() {
+  if (UIS.veh && UIS.veh.k === 'junc') return renderJuncInsp($('insp')); // point 70 (signals.js)
   const el = $('insp');
   let h = '';
   const tr = vehTruck(), L = vehLink();
@@ -159,24 +162,30 @@ function collectProblems() {
     if (b.kind === 'town') {
       if (!townOpen(b) || !b.served) continue;
       const fa = typeof fashionOf === 'function' && fashionOf(b);
-      const miss = townWants(b).filter(g => !(b.stock[g] > 0) && (g !== fa || b.got[g])); // an in-fashion good isn't a problem until you start supplying it
+      const miss = townWants(b).filter(g => !(b.stock[g] > 0) && (g !== fa || b.got[g]) && wantOpen(b, g)); // point 91: locked goods aren't a problem // an in-fashion good isn't a problem until you start supplying it
       const ng = typeof neglectNote === 'function' ? neglectNote(b) : '';
-      if (ng) out.push({ id: b.id, sev: 2, ico: '🏚', t: TOWNS[b.town].name, m: ng });
-      else if (miss.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + miss.map(g => GOODS[g].name).join(', ') });
+      // point 93: a town that has run out of a good it was getting is an emergency (that shortage costs reputation)
+      const out0 = miss.filter(g => b.got[g]), short = miss.filter(g => !b.got[g]);
+      if (ng) out.push({ id: b.id, sev: 3, ico: '🏚', t: TOWNS[b.town].name, m: ng });
+      else if (out0.length) out.push({ id: b.id, sev: 3, ico: '🚨', t: TOWNS[b.town].name, m: 'Ran out of ' + out0.map(g => GOODS[g].name).join(', ') + (short.length ? ' · also short of ' + short.map(g => GOODS[g].name).join(', ') : '') });
+      else if (short.length) out.push({ id: b.id, sev: 1, ico: '🏘', t: TOWNS[b.town].name, m: 'Short of ' + short.map(g => GOODS[g].name).join(', ') });
       continue;
     }
     const st = buildingStatus(b);
-    if (b.kind === 'warehouse' && sum(b.store) >= whCap(b) * .95) { out.push({ id: b.id, sev: 1, ico: '📦', t: bName(b), m: 'Warehouse full' }); continue; }
+    if (b.kind === 'warehouse' && sum(b.store) >= whCap(b) * .95) { out.push({ id: b.id, sev: 0, ico: '📦', t: bName(b), m: 'Warehouse full' }); continue; }
     if (b.kind === 'depot' && b.net >= 0) {
       const mine = S.trucks.filter(t => t.depot === b.id);
       if (mine.length && mine.every(t => t.state === 'home') && S.t - (b.born || 0) > DAY / 2) { out.push({ id: b.id, sev: 0, ico: '🚚', t: bName(b), m: `All ${mine.length} trucks idle: nothing to haul here` }); continue; }
     }
     if (st.t === 'bad' || st.t === 'warn') {
       const ico = { link: '🔗', truck: '🚚', busy: '⏳', spoil: '🦠', want: '⏸', full: '📦', cave: '⛏', snow: '❄' }[st.icon] || '⚠';
-      out.push({ id: b.id, sev: st.t === 'bad' ? 2 : 1, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
+      // point 87: unconnected buildings and missing depots are urgent; full storage and seasonal rests are minor
+      const sev = st.t === 'bad' || st.icon === 'link' || st.icon === 'truck' ? 2 : st.icon === 'full' || st.icon === 'snow' || (b.kind === 'depot' && st.msg.startsWith('All trucks busy')) ? 0 : 1; // a full depot is minor (user, 2026-12-15)
+      out.push({ id: b.id, sev, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
     }
   }
   if (typeof harderProblems === 'function') out.push(...harderProblems()); // point 58: worn roads
+  if (typeof roadProblems === 'function') out.push(...roadProblems()); // point 69: busy junctions
   return out.sort((a, b) => b.sev - a.sev);
 }
 let probOpen = false, probT = 0, probList = [];
@@ -191,10 +200,15 @@ function renderProblems(force) {
   el.classList.remove('hidden');
   let h = `<h4>Problems · ${probList.length}</h4>`;
   if (!probList.length) h += '<p class="muted">Everything is running smoothly.</p>';
-  h += probList.slice(0, 40).map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
+  const PRG = [[3, 'Emergency'], [2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
+  let shown = 0;
+  for (const [sv, name] of PRG) {
+    const l = probList.filter(p => p.sev === sv).slice(0, Math.max(0, 40 - shown)); if (!l.length) continue; shown += l.length;
+    h += `<div class="prg s${sv}">${name} · ${probList.filter(p => p.sev === sv).length}</div>` + l.map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
+  }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
-function toggleProblems() { probOpen = !probOpen; HOOK.sound('click'); renderProblems(true); }
+function toggleProblems() { probOpen = !probOpen; if (probOpen) { select(null); UIS.veh = null; $('menu').classList.add('hidden'); } HOOK.sound('click'); renderProblems(true); }
 
 // ---------- 44. photo mode (P) ----------
 let photoOn = false;

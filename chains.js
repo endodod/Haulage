@@ -11,7 +11,7 @@ function chainsMade(b) {
   for (const g in K.by) {
     if ((b.by[g] || 0) >= prodCap(b)) continue;
     b.byF[g] = (b.byF[g] || 0) + K.by[g];
-    while (b.byF[g] >= 1) { b.byF[g] -= 1; add(b.by, g, 1); add(S.stats.made, g, 1); }
+    while (b.byF[g] >= 1) { b.byF[g] -= 1; add(b.by, g, 1); madeAdd(g, 1); }
   }
 }
 
@@ -118,7 +118,7 @@ function chainsCraft(b) {
   if (b.kind !== 'weaver' || !((b.inp.dye || 0) >= 1) || !S.research.dyeing) return false;
   if (!b.by) b.by = {};
   if ((b.by.finecloth || 0) >= prodCap(b)) return false;
-  add(b.inp, 'dye', -1); add(b.by, 'finecloth', 1); add(S.stats.made, 'finecloth', 1);
+  add(b.inp, 'dye', -1); add(b.by, 'finecloth', 1); madeAdd('finecloth', 1);
   return true;
 }
 
@@ -145,7 +145,6 @@ function chainsDay() {
   if (buried.length) repChange(-1, buried.map(b => TOWNS[b.town].name).join(', ') + (buried.length > 1 ? ' are' : ' is') + ' buried in waste');
   importTick();
   sickTick();
-  regrowDay();
 }
 // 25j: every few days a ship unloads spices or tea at the Kingsport market harbour
 function importTick() {
@@ -157,48 +156,7 @@ function importTick() {
   HOOK.toast(`⛵ <b>A ship from the far south</b> unloaded ${n} ${GOODS[g].name.toLowerCase()} at the Kingsport harbour. Towns pay a lot for it.`, 'big');
 }
 
-// ---------------- 17: deposits run dry; forests and shoals grow back ----------------
-// S.dug[tile] counts the loads taken from a deposit tile. Mines, pits and quarries (`deplete`)
-// stop when all their tiles are used up; forests and shoals (`regrow`) refill while their
-// building rests (works under a third of the day) or is gone.
-const RES_TILE = 150, RES_GROW_TILE = 60, REGROW_DAY = 12;
-const digs = b => { const K = KINDS[b.kind]; return !!(K && K.dep && (K.deplete || K.regrow)); };
-const tileRes = i => W.dep[i] === 3 || W.dep[i] === 5 ? RES_GROW_TILE : RES_TILE;
-function depTiles(b) {
-  const K = KINDS[b.kind], out = [];
-  if (K.coastal) { for (let y = b.y - 1; y <= b.y + K.h; y++) for (let x = b.x - 1; x <= b.x + K.w; x++) if (inb(x, y) && W.dep[idx(x, y)] === K.dep) out.push(idx(x, y)); }
-  else for (let y = b.y; y < b.y + K.h; y++) for (let x = b.x; x < b.x + K.w; x++) if (inb(x, y) && W.dep[idx(x, y)] === K.dep) out.push(idx(x, y));
-  return out;
-}
-// loads left in this building's deposit: [left, total]
-function reserveOf(b) {
-  if (!digs(b)) return null;
-  const dug = S.dug || {}; let left = 0, tot = 0;
-  for (const i of depTiles(b)) { tot += tileRes(i); left += Math.max(0, tileRes(i) - (dug[i] || 0)); }
-  return [Math.floor(left), tot];
-}
-const depCheck = b => { const r = reserveOf(b); b.depl = !!r && r[0] < 1; return b.depl; };
-const depleted = b => b.depl === undefined ? depCheck(b) : b.depl;
-// one load taken: from the fullest tile
-function depDig(b) {
-  if (!digs(b)) return;
-  if (!S.dug) S.dug = {};
-  let best = -1, bl = 0;
-  for (const i of depTiles(b)) { const l = tileRes(i) - (S.dug[i] || 0); if (l > bl) { bl = l; best = i; } }
-  if (best >= 0) S.dug[best] = (S.dug[best] || 0) + 1;
-  if (depCheck(b)) HOOK.toast(`<b>${KINDS[b.kind].name}</b>: ${KINDS[b.kind].regrow ? 'the ' + DEP[KINDS[b.kind].dep].name.toLowerCase() + ' is worked bare. Let it rest to grow back.' : 'the ' + DEP[KINDS[b.kind].dep].name.toLowerCase() + ' is used up. Build on a fresh deposit.'}`, 'bad');
-}
-function regrowDay() {
-  if (!S.dug) return;
-  const busy = new Set();
-  for (const b of S.bld) if (KINDS[b.kind] && KINDS[b.kind].regrow) { if ((b.wk || 0) >= DAY * .3) for (const i of depTiles(b)) busy.add(i); b.wk = 0; }
-  for (const k in S.dug) {
-    const i = +k; if (W.dep[i] !== 3 && W.dep[i] !== 5) continue;
-    if (busy.has(i)) continue;
-    S.dug[k] -= REGROW_DAY; if (S.dug[k] <= 0) delete S.dug[k];
-  }
-  for (const b of S.bld) if (KINDS[b.kind] && KINDS[b.kind].regrow && b.depl) depCheck(b);
-}
+// (17, deposits running dry and regrowing, was removed on 2026-12-15 at the user's request: gatherers produce forever)
 
 // ---------------- 26: specialisation at level 3 ----------------
 // gatherers: big (+50% output) or fine (their goods sell for +30%, also what workshops make from them);
@@ -241,7 +199,7 @@ function chainsConsume(b) {
   let save = null;
   if (b.spec === 'eff') { b.effN = (b.effN || 0) + 1; if (b.effN % 3 === 0) save = Object.keys(K.inp).sort((x, y) => K.inp[y] - K.inp[x])[0]; }
   let used = 0;
-  for (const g in K.inp) { const n = K.inp[g] - (g === save ? 1 : 0); add(b.inp, g, -n); used += n; }
+  for (const g in K.inp) { const n = K.inp[g] - (g === save ? 1 : 0); add(b.inp, g, -n); used += n; if (n > 0) add(S.today.us, g, n); }
   if ((b.fineIn || 0) >= 1) { b.fineIn = Math.max(0, b.fineIn - used); b.fineUse = 1; }
 }
 // a truck loading the main product of a fine gatherer, or fine goods a workshop made
@@ -282,8 +240,6 @@ function chainsHTML(b) {
     if (adjBonus(b)) bits.push('<b>Short haul</b>: a supplier right next door, works 15% faster');
     h += `<div class="sec"><h4>Bonuses</h4><p class="muted" style="margin:0">${bits.join('<br>')}</p></div>`;
   }
-  const rv = reserveOf(b);
-  if (rv) h += `<div class="sec"><h4>${KINDS[b.kind].regrow ? 'Regrowing deposit' : 'Deposit reserve'}</h4><div class="row">${bar(rv[0] / rv[1], rv[0] < rv[1] * .2 ? '' : 'g')}<span class="v">${rv[0]} / ${rv[1]} loads</span></div><p class="muted" style="margin:2px 0 0">${KINDS[b.kind].regrow ? 'Grows back while the building rests (or after it is removed).' : 'When it runs out the building stops: build a new one on a fresh deposit.'}</p></div>`;
   if (b.by) {
     const gs = Object.keys(KINDS[b.kind].by || {});
     if (gs.length) h += `<div class="sec"><h4>Also makes</h4>${gs.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.by[g] || 0)} / ${prodCap(b)}</span></div>`).join('')}</div>`;

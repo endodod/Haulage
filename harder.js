@@ -106,7 +106,7 @@ function weakBridges() {
     const run = [i]; seen[i] = 1; q.length = 0; q.push(i);
     while (q.length) {
       const j = q.pop(), x = j % MW, y = (j / MW) | 0;
-      for (const [dx, dy] of DIRS) { const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue; const k = idx(xx, yy); if (!S.road[k] || seen[k] || W.ter[k] !== WATER) continue; seen[k] = 1; q.push(k); run.push(k); }
+      for (const [dx, dy] of DIRS) { const xx = x + dx, yy = y + dy; if (!inb(xx, yy)) continue; const k = idx(xx, yy); if (!S.road[k] || seen[k] || W.ter[k] !== WATER || !roadLink(j, dirOf(j, k))) continue; seen[k] = 1; q.push(k); run.push(k); }
     }
     if (run.length >= WEAK_LEN) for (const k of run) t[k] = 1;
   }
@@ -118,7 +118,7 @@ function heavyMult(tr) {
   if (S.research.stonebridge || !tr.cargo || !HEAVY.has(tr.cargo.g)) return 1;
   const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y)) return 1;
   if (!weakBridges()[idx(x, y)]) return 1;
-  if (!S.heavyNote) { S.heavyNote = 1; HOOK.toast(`🌉 <b>Heavy loads crawl over wooden bridges.</b> Trucks with ore, coal, stone, iron or bricks slow right down on bridges of ${WEAK_LEN}+ tiles. Research <b>Stone Bridges</b> to fix it, or go round.`, 'big'); }
+  if (!S.heavyNote) { S.heavyNote = 1; if (!tipsOn()) HOOK.toast(`🌉 <b>Heavy loads crawl over wooden bridges.</b> Trucks with ore, coal, stone, iron or bricks slow right down on bridges of ${WEAK_LEN}+ tiles. Research <b>Stone Bridges</b> to fix it, or go round.`, 'big'); }
   return HEAVY_SLOW;
 }
 
@@ -151,7 +151,7 @@ function wearMult(tr) {
   if (!S.wear) return 1;
   const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y)) return 1;
   const w = S.wear[idx(x, y)] || 0; if (w < WEAR_SLOW) return 1;
-  if (!S.wearNote) { S.wearNote = 1; HOOK.toast('🛠 <b>Your busiest roads are wearing out.</b> Worn roads slow trucks down. Build a <b>Road Crew</b> (Logistics) to keep roads around it repaired.', 'big'); }
+  if (!S.wearNote) { S.wearNote = 1; if (!tipsOn()) HOOK.toast('🛠 <b>Your busiest roads are wearing out.</b> Worn roads slow trucks down. Build a <b>Road Crew</b> (Logistics) to keep roads around it repaired.', 'big'); }
   return 1 - (1 - WEAR_MIN_MULT) * (w - WEAR_SLOW) / (WEAR_MAX - WEAR_SLOW);
 }
 function crewStatus(b) {
@@ -211,11 +211,11 @@ function banditTick(dt) {
     const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y) || !remoteRoad(idx(x, y))) continue;
     if (Math.random() >= BAND_RATE * step / DAY) continue;
     const n = Math.ceil(tr.cargo.n / 2); tr.cargo.n -= n;
-    S.stats.robbed = (S.stats.robbed || 0) + n; S.stats.lost = (S.stats.lost || 0) + n;
+    S.stats.robbed = (S.stats.robbed || 0) + n; lostAdd(tr.cargo.g, n);
     HOOK.float(tr.x, tr.y - 12, `Robbed! −${n}`, '#c0392b', 'money');
     if (S.t - (S.banditToastT || -1e9) < DAY) continue; // at most one toast a day; the float still shows
     S.banditToastT = S.t; HOOK.sound('hazard');
-    HOOK.toast(`🗡 <b>Bandits</b> stopped a truck far from any town and took ${n} ${GOODS[tr.cargo.g].name.toLowerCase()}.${S.banditNote ? '' : ' Build a <b>Watch Post</b> (Logistics) to guard roads around it.'}`, 'bad');
+    HOOK.toast(`🗡 <b>Bandits</b> stopped a truck far from any town and took ${n} ${GOODS[tr.cargo.g].name.toLowerCase()}.${S.banditNote || tipsOn() ? '' : ' Build a <b>Watch Post</b> (Logistics) to guard roads around it.'}`, 'bad');
     S.banditNote = 1;
   }
 }
