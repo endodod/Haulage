@@ -467,9 +467,11 @@ const fs = require('fs');
   });
   await pg.keyboard.press('f'); await pg.waitForTimeout(300);
   const fl = await pg.evaluate(() => ({ kind: document.getElementById('modal').dataset.kind, trs: document.querySelectorAll('#modal table.fleet tr').length }));
+  // live refresh must not re-create the sheet (that replayed its pop-in animation several times a second)
+  fl.keep = await pg.evaluate(async () => { const m = document.getElementById('modal'), sh = m.firstElementChild; m._h = 'stale'; await new Promise(r => setTimeout(r, 700)); return m.firstElementChild === sh && m._h !== 'stale'; });
   await pg.screenshot({ path: 'v_fleet.png' });
   await pg.keyboard.press('Escape');
-  check('depot service area, transfer hub stocks what lines ask for, fleet panel', r.onlyOk && r.seen >= 2 && (r.req.length === 0 || r.hubN.length > 0) && r.savedOnly === 2 && r.savedHub === 1 && r.rows.length >= 2 && fl.kind === 'fleet' && fl.trs >= 3 && !errs.length, { ...r, fl });
+  check('depot service area, transfer hub stocks what lines ask for, fleet panel', r.onlyOk && r.seen >= 2 && (r.req.length === 0 || r.hubN.length > 0) && r.savedOnly === 2 && r.savedHub === 1 && r.rows.length >= 2 && fl.kind === 'fleet' && fl.trs >= 3 && fl.keep && !errs.length, { ...r, fl });
 
   console.log(errs.length ? errs.join('\n') : 'no errors');
   console.log(fails ? fails + ' FAILED' : 'all passed');

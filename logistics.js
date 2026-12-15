@@ -62,11 +62,16 @@ function renderFleet() {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'fleet') return;
   const R = fleetRows(), nT = R.reduce((a, r) => a + r.n, 0), avg = R.length ? R.reduce((a, r) => a + r.u * r.n, 0) / Math.max(1, nT) : 0;
   const lab = { over: '<span class="fst over">Overloaded</span>', idle: '<span class="fst idle">Idle</span>', ok: '<span class="fst ok">OK</span>' };
-  let h = `<div class="sheet panel"><div class="ih"><div><h2>Fleet</h2><div class="sub">${R.length} depots · ${nT} trucks · ${Math.round(avg * 100)}% busy on average. <b>Overloaded</b>: every truck is out and work is waiting (upgrade it or add a depot). <b>Idle</b>: nothing to haul.</div></div><button class="x" data-act="close">×</button></div>`;
+  let h = `<div class="ih"><div><h2>Fleet</h2><div class="sub">${R.length} depots · ${nT} trucks · ${Math.round(avg * 100)}% busy on average. <b>Overloaded</b>: every truck is out and work is waiting (upgrade it or add a depot). <b>Idle</b>: nothing to haul.</div></div><button class="x" data-act="close">×</button></div>`;
   if (!R.length) h += '<p class="muted">No truck depots yet.</p>';
   else h += `<table class="fleet"><tr><th></th><th>Depot</th><th>Trucks</th><th>Busy</th><th>Serves</th><th></th><th></th></tr>` + R.map(r => `<tr><td><i class="fsw" style="background:${r.d.color || '#888'}"></i></td><td><b>Depot</b> near ${nearTown(r.d)}${r.d.express ? ' · ⚡' + GOODS[r.d.express].name : ''}</td><td>${r.n - r.home}/${r.n} out</td><td style="min-width:120px">${bar(r.u, r.st === 'over' ? 'b' : 'g')}<small>${Math.round(r.u * 100)}%</small></td><td>${r.only ? r.only + ' buildings' : 'all'}</td><td>${lab[r.st]}</td><td><button class="btn ghost" data-act="fgo" data-id="${r.d.id}">Show</button></td></tr>`).join('') + '</table>';
-  h += '</div>';
-  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+  // Only the sheet's contents change on live refresh: the sheet element itself stays, so its pop-in
+  // animation plays once on open instead of restarting every UI tick (and the scroll position is kept).
+  if (m._h === h) return;
+  const sh = m.firstElementChild;
+  if (m._h && sh && sh.classList.contains('fleetSheet')) sh.innerHTML = h;
+  else m.innerHTML = `<div class="sheet panel fleetSheet">${h}</div>`;
+  m._h = h;
 }
 function initLogistics() {
   $('modal').addEventListener('click', e => {

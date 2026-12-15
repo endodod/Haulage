@@ -581,6 +581,7 @@ Found while building; fix or tune these as their own points.
 - Balance (for 12): second landmarks cost $9k–25k plus goods from late chains; check towns reach level 4 early enough to build them in the campaign.
 - Balance (for 12, from point 49): first guesses to tune with the bot: NET_FREE 60 assets, NET_K 0.4, NET_POW 1.5 (a 160-asset network pays ×1.4 upkeep); loan tiers 1% / 1.5% / 2.5% at $5,000 / $10,000; creditor warning at $12,000 debt with a negative bank (−1 reputation a day). Check a late chapter-10 network isn't crushed by the surcharge. **Transport thread estimate:** a chapter-10 network of ~170 assets (70 trucks, 80 buildings, ~10 legs) pays ~$1,000 a day base upkeep, plus ~$460 surcharge. Not crushing; since the production thread finds late money too high, NET_K 0.4 → 0.6 is the suggested lever, left to the production thread's bot runs because it shifts chapter pacing. Loan tiers kept: $50 a day on $5,000 bites early and is small late.
 - ~~Idea: pipelines could get more pumps on one line, like multi-stop lines (they stay two-ended for now).~~ `[x]` Done as point 77.
+- ~~Bug (user, 2026-12-15): the fleet panel (key F) replayed its pop-up animation several times a second.~~ `[x]` Cause: the panel refreshes every 0.2 s and swapped in a new `.sheet` element whenever a number changed, restarting its pop-in animation. `renderFleet` in `logistics.js` now keeps the sheet and only replaces its contents (scroll position is kept too).
 
 ## Not planned
 
