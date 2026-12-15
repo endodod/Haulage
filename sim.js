@@ -1518,7 +1518,7 @@ function buildingStatus(b) {
   if (b.state === 'frozen') return { t: 'warn', msg: 'Frozen for the winter', icon: 'snow' };
   if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Spoiling! Get it to a buyer faster', icon: 'spoil' };
   if (b.state === 'full') return { t: 'warn', msg: 'Storage full — nobody needs this yet', icon: 'full' };
-  if (isMake(b.kind) && b.state === 'idle') {
+  if (isMake(b.kind) && (b.state === 'idle' || !b.state)) { // a workshop built while paused has no state yet: it is waiting, not working
     const K = KINDS[b.kind], miss = Object.keys(K.inp).filter(g => (b.inp[g] || 0) < K.inp[g]);
     if (!miss.length) return { t: 'ok', msg: 'Inputs arrived: starting the next batch' }; // delivered since its last update
     return { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(' & '), icon: 'want', g: miss };

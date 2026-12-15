@@ -76,7 +76,7 @@ function buildLanes(plan) {
     else if (plan.unmark) { if (S.fast[i]) { delete S.fast[i]; n++; } }
     else { if (!isHw(i)) S.road[i] = 2; if (!S.fast[i]) { S.fast[i] = 1; n++; } }
   }
-  const nl = linkPath(plan.tiles);
+  const nl = linkPath(plan.tiles) + entJoinRoad(plan.tiles); // unjoined entrances beside the new road join it (as buildRoad)
   if (!n && !nl) return false;
   spend(plan.cost);
   roadsChanged(); HOOK.sound('road');

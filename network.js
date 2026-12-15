@@ -164,7 +164,7 @@ function buildHighway(plan) {
   if (!plan || !plan.ok) return false;
   let n = 0;
   for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] < 2) { S.road[i] = 2; n++; } }
-  const nl = linkPath(plan.tiles);
+  const nl = linkPath(plan.tiles) + entJoinRoad(plan.tiles); // unjoined entrances beside the new road join it (as buildRoad)
   if (!n && !nl) return false;
   spend(plan.cost);
   roadsChanged(); HOOK.sound('road');
