@@ -253,11 +253,11 @@ One agent per chain is fine; they share `data.js`, so merge one at a time. See `
 
 Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing goals (about 20 × 1.35^(chapter − 1)), higher town consumption and upkeep, harsher events, longer winters, scaled star margins. Details in `docs/HANDOFF.md`, section 4. Depends on: 3–10.
 
-## 12. Balance pass with the 10-chapter bot `[~]` big balance check done 2026-12-15 (goal from the user: **smooth, cozy gameplay**); bot gaps and a few open choices below
+## 12. Balance pass with the 10-chapter bot `[~]` big balance check and bot chains done 2026-12-15 (only ch. 9-10 link goals left in the bot script) (goal from the user: **smooth, cozy gameplay**); bot gaps and a few open choices below
 
 Bot: `tools/playtest/bot.js` (builds whatever a town's network is short of, pays from its own money, researches, upgrades, builds depots when trucks are all busy, stockpiles for warehouse goals). `campaign.js` writes `campaign-table.json`: per chapter days, goals, money, reputation, income and upkeep per day, assets, idle trucks, traffic (average truck speed, worst jam) and compute time per game day. A full run takes about 10 minutes.
 
-**Before → after (same bot):** ch. 1 18 → 10 days; ch. 2 35 days, missed → 16-17 days (one run in three still misses the tools goal); ch. 3 rep 17 and in debt → rep 98-99, +$6k; first debt ch. 3 → ch. 4; ch. 10 money −$201k → about −$105k; average truck speed in ch. 3-4 58% / 48% → 78% / 61%; late game ~70%.
+**Before → after (same bot):** ch. 1 18 → 11-13 days; ch. 2 35 days, missed → 13-14 days; ch. 3 rep 17 and in debt → rep 100, +$5k; ch. 4 (warehouses) missed → 16-22 days; ch. 5 (Frostholm winter) missed → 13-21 days; ch. 6-8 missed → done (34 / 24 / 34 days, ch. 6 two days over); ch. 10 money −$201k → about −$11k; average truck speed in ch. 3-4 58% / 48% → 81% / 67%; late game ~68%.
 
 ### Changes made (on main)
 - ~~**Buff: workshops hold two truckloads from level 1** (`inCap` 6 → 12; levels 2-3 18 / 30). With one load a bakery or sawmill sat idle while the next truck drove; ch. 1 workshops made about a third of their rated output.~~ `[x]`
@@ -265,6 +265,8 @@ Bot: `tools/playtest/bot.js` (builds whatever a town's network is short of, pays
 - ~~**Nerf (penalties, cozy):** being in debt −4 → −1 reputation a day; missed chapter deadline −20 → −10. Reputation now changes prices ×0.9-1.1 instead of ×0.8-1.2, so a dip doesn't also crash income (the old debt spiral: short towns → lower rep → lower prices → debt → lower rep).~~ `[x]`
 - ~~**Nerf: upkeep.** Network-size surcharge (point 49) linear and capped: free up to 150 assets, +25% per 100 more, at most ×1.75 (was 60 free, ^1.5, uncapped: ×3-5 on a 300-500 asset network). Upkeep per chapter +5% → +3%. Truck upkeep $3 → $2, workshop $4 → $3.~~ `[x]`
 - ~~**Nerf: traffic** (points 28, 69, 78, 80). Busy roads: more than 4 trucks around (was 3), −6% each (was −10%), floor 60% (was 50%). Junctions 85% (was 70%), −15% per other truck (was −25%), floor 50% (was 35%). Town streets 90% (was 80%). Rush hour adds at most 2 phantom trucks (was 5). Before this, ch. 3-5 trucks drove at about half speed, the biggest single brake on income. Junction queues still show and road goals still need work.~~ `[x]`
+- ~~**Change: a workshop about to run dry is as urgent as a short town** (input prio 2 → 3 while it holds less than about 3 crafts' worth, `needs` in sim.js). Before, towns short of tools or planks kept every truck busy and the toolsmith or sawmill that would fix it never got its inputs (Stonebridge in ch. 6: mines and forests full, workshops empty).~~ `[x]`
+- ~~**Nerf: network surcharge cap ×1.75 → ×1.4** (+20% per 100 assets past 150). Late upkeep was ~30% above income even for a network that kept towns supplied.~~ `[x]`
 - Tests updated to the new numbers: `economy.js`, `roads.js`, `traffic.js`.
 
 ### Checked, kept
@@ -273,7 +275,8 @@ Bot: `tools/playtest/bot.js` (builds whatever a town's network is short of, pays
 - **Performance:** compute per game day (60 s) grows from 0.2 s (ch. 1) to about 4.7 s (ch. 10, 390 trucks, 750 assets), so ~8% of one core at speed 1 and ~30% at speed 4. Fine; watch it if speed 8 is added.
 
 ### Open (for later, not done)
-- **Bot gaps, not game problems:** the bot never finishes "Hold 45 goods in warehouses" (ch. 4), Frostholm's winter coal (ch. 5), tools and lanterns (ch. 6), furniture (it doesn't build the wool → cloth chain), Vinerest (ch. 9) and Kingsport level 4 (ch. 10). Each miss adds 8+ days of upkeep, so its late money is still negative. The next step for 12 is teaching it those chains, then re-tuning late goals and timers with real numbers.
+- ~~**Bot gaps:** warehouses (ch. 4), Frostholm's winter coal (ch. 5), tools and lanterns (ch. 6), furniture (ch. 7), books (ch. 8).~~ `[x]` The bot now does goal work first each day: it researches and builds a producer for any open goal good, stockpiles for warehouse goals with a depot that only fills the warehouses, gives cold towns a coal warehouse and a coal-only depot, upgrades depots before building more when its trucks are all busy, and the ch. 6 set-up gets a level-3 depot.
+- **Still open (bot script, not game balance):** ch. 9 "Reach Vinerest by two kinds of transport" and "Make 10 clocks", and ch. 10 "Link the Crown Coast to 3 regions" need links the scripted chapter set-up doesn't build yet. Vinerest stays level 1 because only a plane reaches it. Late money hovers around break-even, so a missed goal still slides the bot into a small debt.
 - ~~**Choice for the user:** at reputation 0 the company folds (game over).~~ `[x]` **Decided (user, 2026-12-15): keep.** Reputation 0 still ends the game in normal play.
 - ~~**Choice for the user:** gatherers outpace workshops by about 2 to 1 in the bot's networks.~~ `[x]` **Decided (user, 2026-12-15): keep** gatherers at their current speed.
 - Endless levels, second landmarks, loops and late goal counts from the notes below still want a check once the bot gets that far.

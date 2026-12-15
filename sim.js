@@ -557,7 +557,9 @@ function offers(b) {
 function needs(b) {
   const o = [];
   if (isMake(b.kind)) {
-    for (const g in KINDS[b.kind].inp) { const n = inCap(b) - (b.inp[g] || 0) - (b.resIn[g] || 0); if (n >= 1) o.push({ b, g, n: Math.floor(n), prio: 2, fill: 1 - n / inCap(b) }); }
+    // a workshop about to run dry is as urgent as a short town (point 12): otherwise towns that are short of its product
+    // keep every truck busy and the workshop that would fix the shortage never gets its inputs
+    for (const g in KINDS[b.kind].inp) { const n = inCap(b) - (b.inp[g] || 0) - (b.resIn[g] || 0); if (n >= 1) o.push({ b, g, n: Math.floor(n), prio: (b.inp[g] || 0) + (b.resIn[g] || 0) < Math.max(2, KINDS[b.kind].inp[g] * 3) ? 3 : 2, fill: 1 - n / inCap(b) }); }
   } else if (b.kind === 'town') {
     if (!townOpen(b)) return o;
     for (const t of townNeedList(b)) { const n = t.n - (b.resIn[t.g] || 0); if (n >= 1) o.push({ b, g: t.g, n: Math.floor(n), prio: t.prio, fill: (b.stock[t.g] || 0) / townCap(b) }); }

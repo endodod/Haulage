@@ -124,6 +124,7 @@ const fs = require('fs');
     const s1 = nearIn('station', 176, 80, 2, 15), s2 = nearIn('station', 194, 80, 6, 15), ds = nearT('depot', 'stonebridge', 4, 4);
     L.push('stations ' + (s1 && [s1.x, s1.y]) + ' ' + road(s1, wh) + ' ' + (s2 && [s2.x, s2.y]) + ' ' + road(s2, sb) + ' ds ' + road(ds, sb));
     const rp = G.planLink('rail', s1, s2); L.push('rail ' + (rp.reason || 'ok') + ' ' + !!G.buildLink('rail', s1, s2, rp));
+    if (ds) { BOT.fund(3000, 'depot'); G.upgradeBuilding(ds); G.upgradeBuilding(ds); } // enough trucks for the new valley's chains
     for (const [k, f] of [['mine', () => gat('mine', 'stonebridge')], ['mine', () => gat('mine', 'stonebridge')], ['colliery', () => gat('colliery', 'stonebridge')], ['smelter', () => nearT('smelter', 'stonebridge', -6, 4)], ['smelter', () => nearT('smelter', 'stonebridge', -6, -4)], ['toolsmith', () => nearT('toolsmith', 'stonebridge', 6, -4)], ['lumber', () => gat('lumber', 'stonebridge')], ['sawmill', () => nearT('sawmill', 'stonebridge', 6, 5)], ['claypit', () => gat('claypit', 'stonebridge')], ['kiln', () => nearT('kiln', 'stonebridge', 0, 8)], ['farm', () => gat('farm', 'stonebridge')], ['bakery', () => nearT('bakery', 'stonebridge', -3, -7)]]) { const b = f(); L.push(k + ' ' + (b ? road(b, sb) : 'NOPLACE')); }
     const row = BOT.chapter(6, CHAPTERS[5].days + 8); ROWS.push(row); L.push(row);
     L.push(st());

@@ -6,7 +6,7 @@
 // All numbers here are first guesses for the balance pass (point 12).
 
 // ---- a) network size surcharge on upkeep
-const NET_FREE = 150, NET_STEP = 100, NET_K = .25, NET_POW = 1, NET_MAX = 1.75; // tuned in point 12: linear and capped, so a big late network pays more but isn't crushed
+const NET_FREE = 150, NET_STEP = 100, NET_K = .2, NET_POW = 1, NET_MAX = 1.4; // tuned in point 12: linear and capped, so a big late network pays more but isn't crushed
 function netAssets() {
   let n = 0;
   for (const b of S.bld) if (b.kind !== 'town' && !isDeco(b.kind)) n++;
@@ -14,7 +14,7 @@ function netAssets() {
   for (const L of S.links) n += Math.max(1, L.stops.length - 1);
   return n;
 }
-// 1 up to NET_FREE assets, then +25% per 100 more, at most ×1.75: 250 assets → ×1.25, 350 → ×1.5, 450+ → ×1.75
+// 1 up to NET_FREE assets, then +20% per 100 more, at most ×1.4: 250 assets → ×1.2, 350+ → ×1.4
 const netUpkeepMult = () => Math.min(NET_MAX, 1 + NET_K * Math.pow(Math.max(0, netAssets() - NET_FREE) / NET_STEP, NET_POW));
 
 // ---- b) loan interest in steps
