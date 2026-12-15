@@ -916,6 +916,7 @@ function initInput() {
       else if (p && (p.tiles.some(i => !S.road[i]) || newLinks(p.tiles))) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
+      else if (p && p.tiles.length > 1 && entOf[p.tiles[0]] && !p.kind && !p.hw && entOnly(p.tiles[0], p.tiles[1])) HOOK.toast('The entrance now only uses this road'); // point 93
       else if (!dg.moved && inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70
       return;
     }

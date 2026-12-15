@@ -83,7 +83,7 @@ function newGame(mode, rival) {
     const b = addBuilding('town', T.x, T.y, 0, true);
     b.town = ti; b.lvl = 1; b.pts = 0; b.stock = {}; b.lm = null;
     const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { S.road[idx(x, T.y + 3)] = 1; st.push(idx(x, T.y + 3)); }
-    linkPath(st);
+    linkPath(st); linkPath([b.ent, idx(T.x, T.y + 3)]);
     // house plots, nearest first
     const cand = [];
     for (let y = T.y - 5; y <= T.y + 7; y++) for (let x = T.x - 5; x <= T.x + 6; x++) {
@@ -196,6 +196,7 @@ function placeBuilding(kind, x, y, dir) {
   if (!c.ok) return null;
   spend(KINDS[kind].cost);
   const b = addBuilding(kind, x, y, dir);
+  if (entAutoLink(b) > 1) HOOK.toast('Several roads touch the entrance: drag from the entrance to the road it should use', 'big');
   b.bornR = nowR(); // scaffolding for a moment (45.B7, draw only)
   HOOK.sound('place');
   return b;
@@ -242,7 +243,23 @@ function upgradeBuilding(b, spec) {
 function nbTile(i, d) { const x = i % MW + DIRS[d][0], y = ((i / MW) | 0) + DIRS[d][1]; return inb(x, y) ? idx(x, y) : -1; }
 function roadLink(a, d) {
   const b = nbTile(a, d);
-  return b >= 0 && !!S.road[a] && !!S.road[b] && (((S.rc[a] >> d) & 1) === 1 || entOf[a] > 0 || entOf[b] > 0);
+  return b >= 0 && !!S.road[a] && !!S.road[b] && ((S.rc[a] >> d) & 1) === 1;
+}
+// point 93: building entrances follow the same rule. A new building joins the road next to its
+// entrance only when there is exactly one; with several, the player drags from the entrance.
+function entAutoLink(b) {
+  const i = b.ent; if (!entOf[i] || S.rc[i]) return 0;
+  const near = []; for (let d = 0; d < 4; d++) { const k = nbTile(i, d); if (k >= 0 && S.road[k] && !S.occ[k]) near.push(k); }
+  if (near.length === 1) { linkPath([i, near[0]]); roadsChanged(); }
+  return near.length;
+}
+// a drag from an entrance onto a road it already joins: that road becomes its only connection
+function entOnly(i, k) {
+  const keep = adjDir(i, k); if (!entOf[i] || keep < 0 || !roadLink(i, keep)) return 0;
+  let n = 0;
+  for (let d = 0; d < 4; d++) { if (d === keep || !((S.rc[i] >> d) & 1)) continue; S.rc[i] &= ~(1 << d); const o = nbTile(i, d); if (o >= 0) S.rc[o] &= ~(1 << ((d + 2) % 4)); n++; }
+  if (n) { roadsChanged(); checkTrucksAfterRoadChange(); HOOK.sound('road'); }
+  return n;
 }
 function adjDir(a, b) { const d = dirOf(a, b); return nbTile(a, d) === b ? d : -1; }
 // links each pair of consecutive tiles of a dragged path; returns how many links are new
@@ -1971,7 +1988,7 @@ function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
-  const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), hw, hw4,
+  const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, only: b.only || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
@@ -2042,6 +2059,7 @@ function deserialize(data) {
     // offers/contracts keep their saved ids; make sure new ones can't collide with them
     for (const o of [...(S.offers || []), ...(S.contracts || [])]) S.nextId = Math.max(S.nextId, o.id + 1);
     worldLoad(data);
+    if (data.rc && !data.rcv) for (const b of S.bld) if (entOf[b.ent]) for (let d = 0; d < 4; d++) { const k = nbTile(b.ent, d); if (k >= 0 && S.road[k]) linkPath([b.ent, k]); } // point 93: saves from point 84 joined entrances to every road next to them
     roadsChanged();
     return true;
   } catch (e) { console.warn('load failed', e); newGame(); return false; }

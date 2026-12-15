@@ -14,13 +14,13 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
   await pg.evaluate(() => localStorage.clear());
   await pg.click('[data-act="close"]');
   const r = await pg.evaluate(() => {
-    const { G } = H; G.setSpeed(0); G.S.money = 50000; G.S.events = []; G.S.nextEvent = 1e12; H.surveyed();
+    const { G } = H; G.setSpeed(0); G.S.money = 50000; G.S.events = []; G.S.nextEvent = 1e12; H.surveyed(); H.openAll();
     const T = H.T('millbrook');
     // find an open 8 x 6 patch of land
     let x0 = -1, y0 = -1;
-    outer: for (let y = T.y + 6; y < T.y + 30; y++) for (let x = T.x - 20; x < T.x + 20; x++) {
+    outer: for (let y = 2; y < MH - 16; y++) for (let x = 2; x < MW - 22; x++) {
       let good = true;
-      for (let yy = y; yy < y + 6 && good; yy++) for (let xx = x; xx < x + 8 && good; xx++) { const i = idx(xx, yy); if (!inb(xx, yy) || W.ter[i] !== LAND || S.road[i] || S.occ[i] || W.town[i] >= 0 || !tileOpen(i)) good = false; }
+      for (let yy = y; yy < y + 14 && good; yy++) for (let xx = x; xx < x + 20 && good; xx++) { const i = idx(xx, yy); if (!inb(xx, yy) || W.ter[i] !== LAND || S.road[i] || S.occ[i] || W.town[i] >= 0 || !tileOpen(i)) good = false; }
       if (good) { x0 = x; y0 = y; break outer; }
     }
     if (x0 < 0) return { none: true };
@@ -47,19 +47,40 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     // bulldozing drops the links, a road rebuilt there doesn't rejoin by itself
     removeRoad(idx(x0 + 5, y0 + 3));
     o.unlinked = !((S.rc[idx(x0 + 5, y0 + 2)] >> 0) & 1) && !((S.rc[idx(x0 + 5, y0 + 4)] >> 2) & 1);
+    // point 92: a building whose entrance touches two roads joins neither; a drag from the entrance picks one
+    {
+      const K = KINDS.depot, bx = x0 + 1, by = y0 + 6, ex = bx + ((K.w - 1) >> 1), ey = by + K.h, E = idx(ex, ey);
+      drag([ex - 2, ey], [ex - 1, ey]); drag([ex + 1, ey], [ex + 2, ey]);
+      const b = G.placeBuilding('depot', bx, by, 0);
+      o.entPlaced = !!b && b.ent === E;
+      o.entNone = !!b && !roadLink(E, 1) && !roadLink(E, 3);
+      drag([ex, ey], [ex + 1, ey]); drag([ex, ey], [ex - 1, ey]);
+      o.entBoth = roadLink(E, 1) && roadLink(E, 3);
+      o.entOnly = entOnly(E, idx(ex + 1, ey)) === 1 && roadLink(E, 3) && !roadLink(E, 1) && !roadLink(idx(ex - 1, ey), 3);
+      // one road next to the entrance: joined straight away
+      const b2x = bx + K.w + 4, e2x = b2x + ((K.w - 1) >> 1);
+      drag([e2x, ey + 1], [e2x, ey + 3]);
+      const b2 = G.placeBuilding('depot', b2x, by, 0);
+      o.entAuto = !!b2 && roadLink(b2.ent, 0);
+    }
     // save and load keep the links; old saves without links connect neighbours as before
     const d = serialize();
     deserialize(JSON.parse(JSON.stringify(d))); ensureNets();
     o.saveKeeps = !canGo(idx(x0 + 3, y0 + 1), idx(x0 + 3, y0 + 2), 0) && canGo(idx(x0 + 5, y0 + 1), idx(x0 + 5, y0 + 2), 0);
+    // a save from point 84 (links, no rcv): entrances join every road next to them, as they did then
+    const d84 = JSON.parse(JSON.stringify(d)); delete d84.rcv; deserialize(d84);
+    { const K = KINDS.depot, E = idx(x0 + 1 + ((K.w - 1) >> 1), y0 + 6 + K.h); o.save84 = roadLink(E, 1) && roadLink(E, 3); }
+    deserialize(JSON.parse(JSON.stringify(d)));
+    { const K = KINDS.depot, E = idx(x0 + 1 + ((K.w - 1) >> 1), y0 + 6 + K.h); o.saveEnt = !roadLink(E, 1) && roadLink(E, 3); }
     delete d.rc; deserialize(JSON.parse(JSON.stringify(d))); ensureNets();
     o.oldSave = canGo(idx(x0 + 3, y0 + 1), idx(x0 + 3, y0 + 2), 0);
     // town streets are connected from the start
     const tb = S.bld.find(b => b.kind === 'town');
-    o.town = tb.net >= 0 && canGo(idx(TOWNS[tb.town].x - 2, TOWNS[tb.town].y + 3), idx(TOWNS[tb.town].x - 1, TOWNS[tb.town].y + 3), 3);
+    o.town = tb.net >= 0 && roadLink(tb.ent, 0) && canGo(idx(TOWNS[tb.town].x - 2, TOWNS[tb.town].y + 3), idx(TOWNS[tb.town].x - 1, TOWNS[tb.town].y + 3), 3);
     return o;
   });
   ok(!r.none, 'found open land', r);
-  for (const k of ['apart', 'noJunc', 'noRoute', 'joined', 'juncAt', 'stillApart', 'stubApart', 'freeLink', 'unlinked', 'saveKeeps', 'oldSave', 'town']) ok(r[k], k);
+  for (const k of ['apart', 'noJunc', 'noRoute', 'joined', 'juncAt', 'stillApart', 'stubApart', 'freeLink', 'unlinked', 'saveKeeps', 'oldSave', 'town', 'entPlaced', 'entNone', 'entBoth', 'entOnly', 'entAuto', 'save84', 'saveEnt']) ok(r[k], k);
   ok(!errs.length, 'no page errors', errs.slice(0, 3));
   await br.close();
   console.log(fails ? `${fails} FAILED` : 'ALL PASS');
