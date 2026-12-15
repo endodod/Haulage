@@ -515,6 +515,10 @@ A small goal per chapter from chapter 3 on, like "no junction with a queue of 4+
 ## 75. Full event log `[ ]` (user request 2026-12-14)
 A complete, expandable log of everything that happened, opened from the top bar or a key: every toast (events, hazards, contracts, goals, town level-ups and declines, bandits, breakdowns, rival moves, research, money warnings) kept with day and time, grouped by day, newest first. Each entry expands to its details and has a "Show" button that jumps the camera to the place. Filters by type and region, a search box, kept in the save (capped, e.g. the last 500 entries). Builds on `S.log`, which already exists.
 
+## 76. UI overhaul `[ ]` (user request 2026-12-15)
+- **Building bar too wide:** the building menu (`#fly`, `refreshDock` in `ui.js`) stretches across the whole screen width (screenshot: `docs/ui-building-bar-too-wide.png`). Make it a compact panel sized to its content (centred over the dock, with a sensible max width and the existing ‹ › scroll arrows when it doesn't fit), so it no longer covers the map edge to edge.
+- **Research screen navigation:** add more intuitive controls to move around the tech tree: visible up/down/left/right buttons (or a small pad), arrow keys / WASD to pan, drag to pan, mouse-wheel scrolling in both directions, and a "jump to what I can research now" button.
+
 ## 74. Mobile playability `[ ]` DO LAST: only start when everything else in this file is done (user request 2026-12-14)
 Make the game playable on phones and tablets: touch controls for every action (tap to select and place, drag to pan and build roads, pinch to zoom, long-press instead of right-click to cancel, a rotate button instead of `R`), no hover-only information (tooltips on tap), a layout for small and portrait screens (dock, goals card, panels and modals that fit and scroll), bigger touch targets, and acceptable speed on mobile GPUs. Test with Playwright's phone and tablet emulation.
 
