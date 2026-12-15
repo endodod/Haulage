@@ -309,7 +309,7 @@ function renderInspector(force) {
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (b.kind === 'depot') {
     const trs = S.trucks.filter(t => t.depot === b.id);
-    h += `<div class="sec"><h4>Trucks · ${trs.length} · carry ${truckCap()} each</h4><div class="tlist">` + trs.map((t, k) => {
+    h += `<div class="sec"><h4>Trucks · ${trs.length} · carry ${truckCap(b)} each</h4><div class="tlist">` + trs.map((t, k) => {
       let s = 'Parked';
       if (t.state !== 'home') {
         const j = t.job, src = j && BY.get(j.src), dst = j && BY.get(j.dst);
@@ -436,10 +436,10 @@ function renderInspector(force) {
   // upgrade
   if (b.kind !== 'town') {
     if (isDeco(b.kind)) { /* tree belts don't level up */ }
-    else if (b.lvl < 3) {
+    else if (b.lvl < maxLvl(b.kind)) {
       const c = upCost(b.kind, b.lvl);
       let eff = '';
-      if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks`;
+      if (b.kind === 'depot') eff = `+${LV.trucks[b.lvl] - LV.trucks[b.lvl - 1]} trucks` + (DEP_LV.capAdd[b.lvl] > DEP_LV.capAdd[b.lvl - 1] ? ` · +${DEP_LV.capAdd[b.lvl] - DEP_LV.capAdd[b.lvl - 1]} load per truck · loads ${Math.round((1 - DEP_LV.load[b.lvl] / DEP_LV.load[b.lvl - 1]) * 100)}% faster · ${Math.round((DEP_LV.speed[b.lvl] / DEP_LV.speed[b.lvl - 1] - 1) * 100)}% faster trucks` : '');
       else if (b.kind === 'warehouse') eff = `Storage ${whCap(b)} → ${LV.wcap[b.lvl]}`;
       else if (isPort(b.kind)) eff = `${LINK_PLURAL[KINDS[b.kind].link]} carry ${Math.round(LV.vcap[b.lvl] * 100)}% once both ends are level ${b.lvl + 1}`;
       else eff = `Works ${LV.speed[b.lvl] / LV.speed[b.lvl - 1] === 1.5 ? '50%' : '33%'} faster · stores ${LV.cap[b.lvl]}`;

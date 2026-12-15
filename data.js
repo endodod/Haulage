@@ -166,8 +166,13 @@ const KINDS = {
 };
 const isPort = k => !!(KINDS[k] && KINDS[k].link);
 const REEFER_COST = 400; // refitting a depot with refrigerated trucks
-const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7], wcap: [30, 60, 100], vcap: [1, 1.5, 2] };
-const upCost = (k, lvl) => r10(KINDS[k].cost * (lvl === 1 ? 1.2 : 2.5));
+const LV = { speed: [1, 1.5, 2], cap: [6, 9, 12], trucks: [3, 5, 7, 11, 15], wcap: [30, 60, 100, 150], vcap: [1, 1.5, 2] };
+// point 97: depots go to level 5 and warehouses to level 4; everything else stops at 3.
+// Depot levels 4 and 5 also give their trucks bigger loads, quicker loading and a little more speed.
+const MAX_LVL = { depot: 5, warehouse: 4 };
+const maxLvl = k => MAX_LVL[k] || 3;
+const DEP_LV = { capAdd: [0, 0, 0, 2, 4], load: [1, 1, 1, .7, .5], speed: [1, 1, 1, 1.15, 1.3] };
+const upCost = (k, lvl) => r10(KINDS[k].cost * [1.2, 2.5, 4, 6][lvl - 1]);
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
 const UPKEEP = { pipe: 12, pump: 6, belt: 3, survey: 2, gather: 2, make: 4, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 3, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };

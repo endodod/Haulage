@@ -21,9 +21,9 @@ const isWinter = () => seasonIdx() === 3;
 const priceMult = () => (.8 + S.rep / 250) * (typeof condOn === 'function' && condOn('lean') ? .85 : 1);
 const townOpen = b => regionOpen(TOWNS[b.town].reg);
 const prodCap = b => LV.cap[b.lvl - 1];
-const inCap = b => 6 + 3 * (b.lvl - 1);
+const inCap = b => [6, 14, 30][b.lvl - 1] || 30; // point 97: level 2–3 workshops hold more input so trucks can keep them busy over longer routes
 const whCap = b => LV.wcap[b.lvl - 1];
-const truckCap = () => S.research.trucks3 ? 8 : S.research.trucks2 ? 6 : 4;
+const truckCap = d => (S.research.trucks3 ? 8 : S.research.trucks2 ? 6 : 4) + (d && d.kind === 'depot' ? DEP_LV.capAdd[d.lvl - 1] || 0 : 0); // point 97: depot level 4–5 adds load
 const truckSpeed = () => TS * 1.8 * (S.research.paving ? 1.4 : 1) * (isWinter() && !S.research.plough ? .7 : 1);
 const sum = o => { let s = 0; for (const k in o) s += o[k]; return s; };
 const add = (o, k, n) => { o[k] = (o[k] || 0) + n; if (Math.abs(o[k]) < 1e-6) delete o[k]; };
@@ -236,7 +236,7 @@ function removeBuilding(b) {
   return refund;
 }
 function upgradeBuilding(b, spec) {
-  if (b.kind === 'town' || b.lvl >= 3 || isDeco(b.kind)) return false;
+  if (b.kind === 'town' || b.lvl >= maxLvl(b.kind) || isDeco(b.kind)) return false;
   const c = upCost(b.kind, b.lvl);
   if (S.money < c || chainsUpBlock(b)) return false;
   spend(c); b.spent += c; b.lvl++; b.upR = nowR(); chainsUpgraded(b, b.lvl - 1, spec);
@@ -593,7 +593,7 @@ function netBuildings(net) {
 const EXPRESS_BONUS = 6000;
 function findJob(fromTile, net, dep) {
   if (net < 0) return null;
-  const cap = truckCap(), srcs = [], byG = new Map(), wild = [], skip = dep && dep.skip, exp = dep && dep.express, only = depOnlySet(dep);
+  const cap = truckCap(dep), srcs = [], byG = new Map(), wild = [], skip = dep && dep.skip, exp = dep && dep.express, only = depOnlySet(dep);
   const list = netBuildings(net);
   for (const b of list) { for (const o of offers(b)) if (!skip || !skip[o.g]) srcs.push(o); }
   if (!srcs.length) return null;
@@ -747,7 +747,7 @@ function updateTruck(tr, dt) {
   }
   const N = p.X.length;
   if (N < 2) return arrive(tr);
-  let vmax = truckSpeed();
+  let vmax = truckSpeed() * (() => { const d = BY.get(tr.depot); return d ? DEP_LV.speed[d.lvl - 1] || 1 : 1; })();
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
   const tm = congestMult(tr) * junctionMult(tr); // traffic: busy roads and junctions (points 28, 69)
   vmax *= sl * truckEnvMult(tr) * tm * (typeof laneMult === 'function' ? laneMult(tr) : 1) * (typeof streetMult === 'function' ? streetMult(tr) : 1) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
@@ -801,7 +801,7 @@ function arrive(tr) {
   if (tr.goal === 'abort' || !tr.job) { cancelJob(tr); if (tr.cargo && redirectCargo(tr)) return; loseCargo(tr); goHome(tr); return; }
   const b = BY.get(tr.goal === 'src' ? tr.job.src : tr.job.dst);
   if (!b) { abortJob(tr); return; }
-  tr.state = tr.goal === 'src' ? 'load' : 'unload'; tr.timer = .7;
+  tr.state = tr.goal === 'src' ? 'load' : 'unload'; { const d = BY.get(tr.depot); tr.timer = .7 * (d ? DEP_LV.load[d.lvl - 1] || 1 : 1); }
 }
 function doLoad(tr) {
   const j = tr.job, s = BY.get(j.src), d = BY.get(j.dst);
