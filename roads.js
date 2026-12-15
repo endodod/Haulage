@@ -194,3 +194,57 @@ function drawOneWay(g) {
   }
   g.restore();
 }
+
+// ---------------- 73. traffic goals and a road score ----------------
+// From chapter 3 each chapter has a bonus road goal (not needed to finish the chapter): keep traffic
+// flowing for 3 days in a row. It cycles through three kinds and gets a little stricter.
+const RG_DAYS = 3, RG_MIN_MOVE = 120; // a day only counts with at least 2 truck-minutes on the road
+function roadGoalDef(ch) {
+  const k = (ch - 3) % 3, thr = Math.min(90, 75 + Math.floor((ch - 3) / 3) * 5);
+  const r = chapterRegions(ch)[0], rn = REGIONS[r] ? REGIONS[r].name : 'the new region';
+  if (k === 0) return { type: 'flow', thr, t: `Trucks drive at ${thr}%+ of full speed for ${RG_DAYS} days`, h: 'Average over all your trucks while they drive (statistics screen, Road score). Junctions, busy roads and trucks bunching up slow them down.' };
+  if (k === 1) return { type: 'nojam', t: `No junction jams for ${RG_DAYS} days`, h: `No junction may have a queue of ${JUNC_BUSY}+ trucks for more than 10 seconds a day. The traffic view (M) shows junctions; a second road, a one-way loop or a highway around a busy one helps.` };
+  return { type: 'town', thr, r, t: `Trucks in ${rn} at ${thr}%+ speed for ${RG_DAYS} days`, h: `Only counts trucks driving in ${rn}.` };
+}
+function roadGoal() {
+  if (isFree() || S.chal || S.won || S.chapter < 3) return null;
+  if (!S.roadGoal || S.roadGoal.ch !== S.chapter) S.roadGoal = { ch: S.chapter, streak: 0, done: 0 };
+  return Object.assign({}, roadGoalDef(S.chapter), S.roadGoal);
+}
+function roadDayOk(G, h) {
+  if (!h || !(h.tmv >= RG_MIN_MOVE)) return false;
+  if (G.type === 'flow') return h.tsp != null && h.tsp >= G.thr;
+  if (G.type === 'nojam') return Object.values(h.jb || {}).every(v => v <= 10);
+  return (h.tvr || {})[G.r] >= G.thr;
+}
+function roadGoalDay() {
+  const G = roadGoal(); if (!G || G.done) return;
+  const h = S.hist[S.hist.length - 1];
+  S.roadGoal.streak = roadDayOk(G, h) ? S.roadGoal.streak + 1 : 0;
+  if (S.roadGoal.streak >= RG_DAYS) {
+    S.roadGoal.done = 1;
+    const r = 400 * S.chapter; earn(r, 1); repChange(3, 'smooth traffic');
+    HOOK.toast(`Road goal done: <b>${G.t}</b> <span class="rw">+${fmt(r)}</span>`, 'goal'); HOOK.sound('goal');
+  }
+}
+function roadGoalHTML() {
+  const G = roadGoal(); if (!G || goalCollapsed) return '';
+  return `<div class="gl rgoal"><div class="gi ${G.done ? 'done' : ''}" title="${G.h}"><i></i><span class="gt">🛣 Bonus: ${G.t}</span>${G.done ? '' : `<span class="gp">${G.streak}/${RG_DAYS}</span>`}</div></div>`;
+}
+// road score card for the statistics screen (Overview)
+function roadScoreHTML(D) {
+  const mv = D.filter(d => d.tmv > 5), tot = mv.reduce((a, d) => a + d.tmv, 0);
+  const avg = tot ? Math.round(mv.reduce((a, d) => a + (d.tsp || 0) * d.tmv, 0) / tot) : null;
+  const lost = mv.length ? mv.reduce((a, d) => a + d.tlost, 0) / mv.length : 0;
+  const jb = {}; for (const d of D) for (const k in d.jb || {}) jb[k] = (jb[k] || 0) + d.jb[k];
+  const worst = Object.keys(jb).filter(k => jb[k] >= 1).sort((a, b) => jb[b] - jb[a]).slice(0, 4);
+  const sp = D.filter(d => d.tsp != null);
+  let h = `<div class="lcard"><h4>Road score</h4>`;
+  h += `<div class="kv"><span>Average truck speed</span><b>${avg == null ? '—' : avg + '%'}</b></div>`;
+  h += `<div class="kv"><span>Time lost to traffic per day</span><b>${Math.round(lost / 60)} truck-min</b></div>`;
+  const G = roadGoal(); if (G) h += `<div class="kv"><span>Road goal</span><b>${G.done ? 'done' : G.streak + '/' + RG_DAYS + ' days'}</b></div>`;
+  h += sp.length > 1 ? svgChart(sp, [{ v: sp.map(d => d.tsp), c: '#4fb0b8', name: 'truck speed %' }], null, { w: 260, h: 70, max: 100, label: 'Average truck speed per day' }) : '';
+  h += `<div style="margin-top:6px;font-size:12px;font-weight:800;color:var(--muted)">Worst junctions</div>`;
+  h += worst.length ? worst.map(k => `<div class="kv"><span>${regName(+k)} · ${(+k % MW)},${((+k / MW) | 0)}</span><b>${Math.round(jb[k])} s queued</b></div>`).join('') : '<p class="muted" style="margin:2px 0">No queues at junctions.</p>';
+  return h + `</div>`;
+}

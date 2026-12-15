@@ -1533,6 +1533,7 @@ function dayTick() {
   const T0 = S.today;
   S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, mk: T0.mk || {}, us: T0.us || {}, rv: T0.rv || {}, lo: T0.lo || {}, st: stockNow(), fl: fleetNow(), ...roadDay(T0) });
   if (S.hist.length > HIST_MAX) S.hist.shift();
+  roadGoalDay(); // point 73 (roads.js)
   econDay(); // loan interest, market prices (econ.js)
   finDay(u, (S.hist[S.hist.length - 1] || {}).int || 0); creditorsDay(); // quarter report, creditors (finance.js)
   chainsDay(); // ice, waste, imports (chains.js)
@@ -1916,7 +1917,7 @@ function oldSaveFound() {
     return had;
   } catch (e) { return false; }
 }
-const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow',
+const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow', 'roadGoal',
   'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);

@@ -437,7 +437,7 @@ function renderGoal() {
       const done = S.cdone[i], p = done ? G.n : Math.min(G.p(), G.n);
       if (goalCollapsed && i !== firstOpen) return '';
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done && G.n > 1 ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
-    }).join('') + '</div>';
+    }).join('') + '</div>' + roadGoalHTML(); // bonus road goal (point 73)
   }
   if (S.events.length) h += `<div class="evs">${S.events.map(eventChip).join('')}</div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }

@@ -61,6 +61,7 @@ function renderStats() {
   h += `<div class="lcard"><h4>Reputation</h4>${svgChart(D, [{ v: D.map(d => d.rep), c: '#e9a23b', name: 'reputation' }], null, { w: 260, h: 90, max: 100, label: 'Reputation per day' })}</div>`;
   const f = fleetNow(), fv = Object.entries(f.v);
   h += `<div class="lcard"><h4>Fleet and network</h4><div class="kv"><span>Trucks</span><b>${f.tr}</b></div><div class="kv"><span>Parked right now</span><b>${f.idle}</b></div>${fv.map(([t, n]) => `<div class="kv"><span>${VEH_NAMES[t] || t}</span><b>${n}</b></div>`).join('')}<div class="kv"><span>Lines</span><b>${f.ln}</b></div><div class="kv"><span>Buildings</span><b>${f.bld}</b></div><div class="kv"><span>Depots</span><b>${S.bld.filter(b => b.kind === 'depot').length}</b></div></div>`;
+  h += roadScoreHTML(D); // point 73 (roads.js)
   const fl = D.filter(d => d.fl);
   h += `<div class="lcard"><h4>Trucks over time <span class="key"><i style="background:#5b8fd1"></i>all <i style="background:#e9a23b"></i>parked</span></h4>${svgChart(fl, [{ v: fl.map(d => d.fl.tr), c: '#5b8fd1', name: 'trucks' }, { v: fl.map(d => d.fl.idle), c: '#e9a23b', name: 'parked' }], null, { w: 260, h: 90, label: 'Trucks per day' })}</div>`;
   h += `<div class="lcard"><h4>Deliveries per good</h4>${hbars(sumKey(D, 'g'), g => `<span style="width:96px">${gdot(g)}${GOODS[g] ? GOODS[g].name : g}</span>`, 'g')}</div>`;

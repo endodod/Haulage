@@ -125,6 +125,30 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
   ok(n1 === n0 + 3, 'the One-way button in the road bar marks a dragged road', [n0, n1]);
   await pg.keyboard.press('Escape');
 
+  // ---- 73. road goal and road score ----
+  const rg = await ev(() => {
+    const { G } = H; G.completeChapter(); G.completeChapter();
+    document.querySelectorAll('[data-act="close"]').forEach(b => b.click());
+    const r = { ch: G.S.chapter, g1: roadGoal() };
+    renderGoal(); r.card = document.getElementById('goal').textContent;
+    // three good days in a row finish it (fake days: 85% speed, 5 truck-minutes on the road, no jams)
+    const m0 = G.S.money, rep0 = G.S.rep;
+    const day = ok => ({ d: 99, tsp: ok ? 85 : 50, tmv: 300, tlost: 40, jb: {}, tvr: { 3: ok ? 85 : 50 } });
+    G.S.hist.push(day(1)); roadGoalDay(); G.S.hist.push(day(0)); roadGoalDay(); r.reset = G.S.roadGoal.streak;
+    for (let k = 0; k < 3; k++) { G.S.hist.push(day(1)); roadGoalDay(); }
+    r.done = G.S.roadGoal.done; r.paid = G.S.money - m0; r.rep = G.S.rep - rep0;
+    // the next chapters cycle the goal kinds
+    r.kinds = [3, 4, 5, 6].map(c => roadGoalDef(c).type);
+    G.openStats(); r.stats = document.getElementById('modal').textContent;
+    return r;
+  });
+  ok(rg.ch === 3 && rg.g1 && /Bonus/.test(rg.card), 'chapter 3 shows a bonus road goal in the goals card', { ch: rg.ch, t: rg.g1 && rg.g1.t });
+  ok(rg.reset === 0 && rg.done === 1 && rg.paid === 1200 && rg.rep > 0, 'a bad day resets the streak; 3 good days pay $400 × chapter and +3 reputation', rg);
+  ok(rg.kinds.join() === 'flow,nojam,town,flow', 'the goal cycles through speed, junction jams and a regional speed goal', rg.kinds);
+  ok(/Road score/.test(rg.stats) && /Average truck speed/.test(rg.stats) && /Worst junctions/.test(rg.stats), 'statistics screen has a road score card');
+  await pg.waitForTimeout(400); await pg.locator('.lcard', { hasText: 'Road score' }).screenshot({ path: 'v_roadscore.png' });
+  await pg.keyboard.press('Escape');
+
   ok(!errs.length, 'no page errors', errs);
   await br.close();
   if (fails) { console.log(fails + ' failed'); process.exit(1); }
