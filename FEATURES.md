@@ -508,7 +508,7 @@ A road tile with 3 or 4 road neighbours is a junction. Trucks slow down crossing
 ## 70. Roundabouts and traffic lights `[ ]`
 Two junction upgrades, placed by clicking a junction in road mode (research *Traffic Control*, chapter 3). **Roundabout** (3 × 3 tiles, $120): no stop, trucks flow through at 90% speed, but it takes the space. **Traffic lights** ($80, 1 tile): turns alternate in phases, so a busy junction stops jamming but each truck may wait a short time; a light can favour one direction from its panel (the main road gets the longer green). Both drawn on the map; trucks visibly queue at red.
 
-## 71. Multi-lane roads and fast lanes `[ ]`
+## 71. Multi-lane roads and fast lanes `[~]` (claude/project-thread-1xybu2)
 Turn the highway into a range: **2-lane road** (the current highway: no congestion from oncoming trucks), **4-lane road** ($60/tile extra, research in chapter 6; one tile wide, drawn with more lanes and a higher congestion limit) that carries twice the trucks before slowing, and a **fast lane**: a highway marked "express" lets only trucks carrying the depot's express good (32) or perishables use its fast side at +30% speed. Lanes are drawn on the road; the road ghost shows the lane count while dragging.
 
 ## 72. One-way roads `[ ]`
