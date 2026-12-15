@@ -75,7 +75,7 @@ const GOODS = {
   books: { name: 'Books', c: '#6a3f8a' },
   peat: { name: 'Peat', c: '#5a4636' },
 };
-const PRICE = { bread: 14, bricks: 16, planks: 15, fish: 13, coal: 12, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 8, cider: 40, stonework: 34, honey: 26, candles: 44, jewellery: 120, mail: 10, spices: 70, tea: 60, rope: 30, linen: 26, shoes: 46, finecloth: 62, remedies: 50, clocks: 110, books: 80, peat: 8 };
+const PRICE = { bread: 16, bricks: 18, planks: 17, fish: 10, coal: 9, cloth: 24, iron: 22, glass: 26, cheese: 30, pie: 36, furniture: 50, tools: 48, wine: 45, pottery: 22, paper: 28, saltfish: 30, lanterns: 55, water: 6, cider: 40, stonework: 34, honey: 18, candles: 44, jewellery: 120, mail: 10, spices: 70, tea: 60, rope: 30, linen: 26, shoes: 46, finecloth: 62, remedies: 50, clocks: 110, books: 80, peat: 6 };
 const PTS = { bread: 1, bricks: 1, planks: 1, fish: 1, coal: 1, cloth: 2, iron: 2, glass: 2, cheese: 2, pie: 2, furniture: 3, tools: 3, wine: 3, pottery: 2, paper: 2, saltfish: 2, lanterns: 3, water: 1, cider: 3, stonework: 2, honey: 2, candles: 3, jewellery: 4, mail: 1, spices: 3, tea: 3, rope: 2, linen: 2, shoes: 3, finecloth: 3, remedies: 2, clocks: 4, books: 3, peat: 1 };
 
 // deposits (tile resources)
@@ -102,42 +102,42 @@ const DEP = {
 
 // ---------- buildings ----------
 const KINDS = {
-  farm: { name: 'Farm', cat: 'gather', w: 2, h: 2, cost: 150, dep: 1, out: 'wheat', time: 4, roof: '#e06c55', up: 3, seasonal: 1, desc: 'Grows wheat. Half speed in winter.' },
-  claypit: { name: 'Clay Pit', cat: 'gather', w: 2, h: 2, cost: 160, dep: 2, out: 'clay', time: 4.5, roof: '#c77b52', up: 3, desc: 'Digs clay from the river banks.' },
-  lumber: { name: 'Lumber Camp', cat: 'gather', w: 2, h: 2, cost: 170, dep: 3, out: 'logs', time: 4, roof: '#8b5e3c', up: 3, desc: 'Fells trees in a forest.' },
-  fishery: { name: 'Fishery', cat: 'gather', w: 2, h: 2, cost: 220, dep: 5, coastal: 1, out: 'fish', time: 4.5, roof: '#4f8fbf', up: 3, req: 'cuisine', desc: 'Catches fish. Build on the shore next to a shoal. Fish spoils!' },
-  sheep: { name: 'Sheep Farm', cat: 'gather', w: 2, h: 2, cost: 260, dep: 4, out: 'wool', time: 5, roof: '#79a35a', up: 3, seasonal: 1, req: 'textiles', desc: 'Shears wool on a meadow. Half speed in winter.' },
-  mine: { name: 'Iron Mine', cat: 'gather', w: 2, h: 2, cost: 350, dep: 7, out: 'ore', time: 5, roof: '#7b7b86', up: 3, req: 'metallurgy', desc: 'Digs iron ore out of the hills.' },
-  colliery: { name: 'Coal Mine', cat: 'gather', w: 2, h: 2, cost: 330, dep: 8, out: 'coal', time: 4.5, roof: '#4b4746', up: 3, req: 'metallurgy', desc: 'Digs coal. Towns burn it, smelters and glassworks need it.' },
-  quarry: { name: 'Sand Quarry', cat: 'gather', w: 2, h: 2, cost: 300, dep: 9, out: 'sand', time: 4, roof: '#d8b36a', up: 3, req: 'glassmaking', desc: 'Scoops sand from the dunes.' },
-  dairy: { name: 'Dairy', cat: 'gather', w: 2, h: 2, cost: 380, dep: 10, out: 'milk', by: { hides: .5 }, byReq: 'tanning', time: 4.5, roof: '#6aa0c8', up: 3, seasonal: 1, req: 'dairy', desc: 'Milks cows on alpine pasture. Milk spoils! Stops in winter.' },
-  vineyard: { name: 'Vineyard', cat: 'gather', w: 2, h: 2, cost: 320, dep: 6, out: 'grapes', time: 5, roof: '#8a5aa8', up: 3, seasonal: 1, req: 'viticulture', desc: 'Picks grapes on vine slopes. Half speed in winter.' },
-  saltworks: { name: 'Salt Works', cat: 'gather', w: 2, h: 2, cost: 280, dep: 11, out: 'salt', time: 4.5, roof: '#8fb3c4', up: 3, req: 'curing', desc: 'Rakes salt from the coastal salt flats.' },
-  bakery: { name: 'Bakery', cat: 'make', w: 2, h: 2, cost: 250, inp: { wheat: 2 }, out: 'bread', time: 5, roof: '#e9965a', desc: 'Bakes 2 wheat into bread.' },
-  kiln: { name: 'Brick Kiln', cat: 'make', w: 2, h: 2, cost: 300, inp: { clay: 2 }, out: 'bricks', time: 5.5, roof: '#b6533f', desc: 'Fires 2 clay into bricks.' },
-  sawmill: { name: 'Sawmill', cat: 'make', w: 2, h: 2, cost: 280, inp: { logs: 2 }, out: 'planks', time: 5, roof: '#a8794e', desc: 'Saws 2 logs into planks.' },
+  farm: { name: 'Farm', cat: 'gather', w: 2, h: 2, cost: 150, dep: 1, out: 'wheat', time: 3, roof: '#e06c55', up: 3, seasonal: 1, desc: 'Grows wheat. Half speed in winter.' },
+  claypit: { name: 'Clay Pit', cat: 'gather', w: 2, h: 2, cost: 160, dep: 2, out: 'clay', time: 3, roof: '#c77b52', up: 3, desc: 'Digs clay from the river banks.' },
+  lumber: { name: 'Lumber Camp', cat: 'gather', w: 2, h: 2, cost: 170, dep: 3, out: 'logs', time: 3, roof: '#8b5e3c', up: 3, desc: 'Fells trees in a forest.' },
+  fishery: { name: 'Fishery', cat: 'gather', w: 2, h: 2, cost: 220, dep: 5, coastal: 1, out: 'fish', time: 3, roof: '#4f8fbf', up: 3, req: 'cuisine', desc: 'Catches fish. Build on the shore next to a shoal. Fish spoils!' },
+  sheep: { name: 'Sheep Farm', cat: 'gather', w: 2, h: 2, cost: 260, dep: 4, out: 'wool', time: 3, roof: '#79a35a', up: 3, seasonal: 1, req: 'textiles', desc: 'Shears wool on a meadow. Half speed in winter.' },
+  mine: { name: 'Iron Mine', cat: 'gather', w: 2, h: 2, cost: 350, dep: 7, out: 'ore', time: 3, roof: '#7b7b86', up: 3, req: 'metallurgy', desc: 'Digs iron ore out of the hills.' },
+  colliery: { name: 'Coal Mine', cat: 'gather', w: 2, h: 2, cost: 330, dep: 8, out: 'coal', time: 3, roof: '#4b4746', up: 3, req: 'metallurgy', desc: 'Digs coal. Towns burn it, smelters and glassworks need it.' },
+  quarry: { name: 'Sand Quarry', cat: 'gather', w: 2, h: 2, cost: 300, dep: 9, out: 'sand', time: 3, roof: '#d8b36a', up: 3, req: 'glassmaking', desc: 'Scoops sand from the dunes.' },
+  dairy: { name: 'Dairy', cat: 'gather', w: 2, h: 2, cost: 380, dep: 10, out: 'milk', by: { hides: .5 }, byReq: 'tanning', time: 3, roof: '#6aa0c8', up: 3, seasonal: 1, req: 'dairy', desc: 'Milks cows on alpine pasture. Milk spoils! Stops in winter.' },
+  vineyard: { name: 'Vineyard', cat: 'gather', w: 2, h: 2, cost: 320, dep: 6, out: 'grapes', time: 3, roof: '#8a5aa8', up: 3, seasonal: 1, req: 'viticulture', desc: 'Picks grapes on vine slopes. Half speed in winter.' },
+  saltworks: { name: 'Salt Works', cat: 'gather', w: 2, h: 2, cost: 280, dep: 11, out: 'salt', time: 3, roof: '#8fb3c4', up: 3, req: 'curing', desc: 'Rakes salt from the coastal salt flats.' },
+  bakery: { name: 'Bakery', cat: 'make', w: 2, h: 2, cost: 250, inp: { wheat: 2 }, out: 'bread', time: 6, roof: '#e9965a', desc: 'Bakes 2 wheat into bread.' },
+  kiln: { name: 'Brick Kiln', cat: 'make', w: 2, h: 2, cost: 300, inp: { clay: 2 }, out: 'bricks', time: 6, roof: '#b6533f', desc: 'Fires 2 clay into bricks.' },
+  sawmill: { name: 'Sawmill', cat: 'make', w: 2, h: 2, cost: 280, inp: { logs: 2 }, out: 'planks', time: 6, roof: '#a8794e', desc: 'Saws 2 logs into planks.' },
   kitchen: { name: 'Pie Kitchen', cat: 'make', w: 2, h: 2, cost: 500, inp: { fish: 1, bread: 1 }, out: 'pie', time: 6, roof: '#3aa58f', req: 'cuisine', desc: 'Bakes fish and bread into fish pie.' },
   weaver: { name: 'Weaver', cat: 'make', w: 2, h: 2, cost: 450, inp: { wool: 2 }, out: 'cloth', time: 6, roof: '#e07aa0', req: 'textiles', desc: 'Weaves 2 wool into cloth.' },
-  workshop: { name: 'Furniture Shop', cat: 'make', w: 2, h: 2, cost: 700, inp: { planks: 1, cloth: 1 }, out: 'furniture', time: 7, roof: '#6b4b3a', req: 'textiles', desc: 'Builds furniture from planks and cloth.' },
+  workshop: { name: 'Furniture Shop', cat: 'make', w: 2, h: 2, cost: 700, inp: { planks: 1, cloth: 1 }, out: 'furniture', time: 6, roof: '#6b4b3a', req: 'textiles', desc: 'Builds furniture from planks and cloth.' },
   smelter: { name: 'Smelter', cat: 'make', w: 2, h: 2, cost: 650, inp: { ore: 2, coal: 1 }, out: 'iron', time: 6, roof: '#5d5f6b', req: 'metallurgy', desc: 'Smelts 2 ore with 1 coal into iron.' },
-  toolsmith: { name: 'Toolsmith', cat: 'make', w: 2, h: 2, cost: 750, inp: { iron: 1, planks: 1 }, out: 'tools', time: 7, roof: '#3f5f86', req: 'metallurgy', desc: 'Forges tools from iron and planks.' },
+  toolsmith: { name: 'Toolsmith', cat: 'make', w: 2, h: 2, cost: 750, inp: { iron: 1, planks: 1 }, out: 'tools', time: 6, roof: '#3f5f86', req: 'metallurgy', desc: 'Forges tools from iron and planks.' },
   glassworks: { name: 'Glassworks', cat: 'make', w: 2, h: 2, cost: 700, inp: { sand: 2, coal: 1 }, out: 'glass', time: 6, roof: '#4fb3aa', req: 'glassmaking', desc: 'Melts 2 sand with 1 coal into glass.' },
   creamery: { name: 'Creamery', cat: 'make', w: 2, h: 2, cost: 650, inp: { milk: 2 }, out: 'cheese', time: 6, roof: '#e6c13d', req: 'dairy', desc: 'Turns 2 milk into cheese, which keeps forever.' },
-  winery: { name: 'Winery', cat: 'make', w: 2, h: 2, cost: 800, inp: { grapes: 2 }, out: 'wine', time: 7, roof: '#86224e', req: 'viticulture', desc: 'Presses 2 grapes into wine.' },
+  winery: { name: 'Winery', cat: 'make', w: 2, h: 2, cost: 800, inp: { grapes: 2 }, out: 'wine', time: 6, roof: '#86224e', req: 'viticulture', desc: 'Presses 2 grapes into wine.' },
   pottery: { name: 'Pottery', cat: 'make', w: 2, h: 2, cost: 320, inp: { clay: 2 }, out: 'pottery', time: 6, roof: '#b8643f', req: 'pottery', desc: 'Throws and fires 2 clay into pottery.' },
   papermill: { name: 'Paper Mill', cat: 'make', w: 2, h: 2, cost: 600, inp: { logs: 2 }, out: 'paper', time: 6, roof: '#9fb07a', req: 'papermaking', desc: 'Pulps 2 logs into paper.' },
   curing: { name: 'Curing House', cat: 'make', w: 2, h: 2, cost: 550, inp: { fish: 2, salt: 1 }, out: 'saltfish', time: 6, roof: '#5f8fa8', req: 'curing', desc: 'Salts 2 fish into salted fish, which never spoils.' },
-  lampworks: { name: 'Lampworks', cat: 'make', w: 2, h: 2, cost: 850, inp: { glass: 1, iron: 1 }, out: 'lanterns', time: 7, roof: '#d99a2b', req: 'lamps', desc: 'Builds lanterns from glass and iron.' },
-  orchard: { name: 'Orchard', cat: 'gather', w: 2, h: 2, cost: 240, dep: 12, out: 'fruit', time: 4.5, roof: '#d9704a', up: 3, season: [1, 2], req: 'cider', desc: 'Picks apples in summer and autumn only. Rests in spring and winter.' },
-  icehouse: { name: 'Ice House', cat: 'gather', w: 2, h: 2, cost: 300, dep: 13, out: 'ice', time: 5, roof: '#8fc4d9', up: 3, req: 'icehouse', desc: 'Cuts ice from frozen ponds. A warehouse with ice in stock keeps fish and milk from spoiling.' },
-  stonequarry: { name: 'Stone Quarry', cat: 'gather', w: 2, h: 2, cost: 320, dep: 14, out: 'stone', time: 5, roof: '#8f8a80', up: 3, req: 'masonry', desc: 'Cuts stone from rock outcrops.' },
-  beehive: { name: 'Beehives', cat: 'gather', w: 2, h: 2, cost: 260, dep: 15, out: 'honey', by: { wax: .5 }, time: 5, roof: '#e9b84a', up: 3, seasonal: 1, req: 'apiary', desc: 'Bees on the heath flowers make honey, and wax on the side. Half speed in winter.' },
-  silvermine: { name: 'Silver Mine', cat: 'gather', w: 2, h: 2, cost: 600, dep: 16, out: 'silver', time: 7, roof: '#9fa8b8', up: 3, req: 'silver', desc: 'Digs silver from rare veins in the peaks. Slow, but silver is precious.' },
-  flaxfarm: { name: 'Flax Farm', cat: 'gather', w: 2, h: 2, cost: 230, dep: 17, out: 'flax', time: 4.5, roof: '#7f9fc9', up: 3, seasonal: 1, req: 'ropemaking', desc: 'Grows flax by the lakes. Half speed in winter.' },
-  flowerfarm: { name: 'Flower Meadow', cat: 'gather', w: 2, h: 2, cost: 220, dep: 15, out: 'flowers', time: 4.5, roof: '#c678d6', up: 3, seasonal: 1, req: 'dyeing', desc: 'Picks heath flowers for dye. Half speed in winter.' },
-  herbgarden: { name: 'Herb Garden', cat: 'gather', w: 2, h: 2, cost: 240, dep: 4, out: 'herbs', time: 5, roof: '#6fae5a', up: 3, seasonal: 1, req: 'remedies', desc: 'Grows healing herbs on a meadow. Half speed in winter.' },
-  peatcutter: { name: 'Peat Cutter', cat: 'gather', w: 2, h: 2, cost: 200, dep: 18, out: 'peat', time: 4, roof: '#6a5444', up: 3, req: 'peat', desc: 'Cuts peat from a bog. Cold towns burn it instead of coal, but it gives less heat.' },
-  charcoal: { name: 'Charcoal Burner', cat: 'make', w: 2, h: 2, cost: 380, inp: { logs: 2 }, out: 'coal', time: 10, roof: '#4b4746', req: 'charcoal', desc: 'Slowly smoulders 2 logs into coal. Heats cold towns that have no coal seam.' },
+  lampworks: { name: 'Lampworks', cat: 'make', w: 2, h: 2, cost: 850, inp: { glass: 1, iron: 1 }, out: 'lanterns', time: 6, roof: '#d99a2b', req: 'lamps', desc: 'Builds lanterns from glass and iron.' },
+  orchard: { name: 'Orchard', cat: 'gather', w: 2, h: 2, cost: 240, dep: 12, out: 'fruit', time: 3, roof: '#d9704a', up: 3, season: [1, 2], req: 'cider', desc: 'Picks apples in summer and autumn only. Rests in spring and winter.' },
+  icehouse: { name: 'Ice House', cat: 'gather', w: 2, h: 2, cost: 300, dep: 13, out: 'ice', time: 3, roof: '#8fc4d9', up: 3, req: 'icehouse', desc: 'Cuts ice from frozen ponds. A warehouse with ice in stock keeps fish and milk from spoiling.' },
+  stonequarry: { name: 'Stone Quarry', cat: 'gather', w: 2, h: 2, cost: 320, dep: 14, out: 'stone', time: 3, roof: '#8f8a80', up: 3, req: 'masonry', desc: 'Cuts stone from rock outcrops.' },
+  beehive: { name: 'Beehives', cat: 'gather', w: 2, h: 2, cost: 260, dep: 15, out: 'honey', by: { wax: .5 }, time: 3, roof: '#e9b84a', up: 3, seasonal: 1, req: 'apiary', desc: 'Bees on the heath flowers make honey, and wax on the side. Half speed in winter.' },
+  silvermine: { name: 'Silver Mine', cat: 'gather', w: 2, h: 2, cost: 600, dep: 16, out: 'silver', time: 9, roof: '#9fa8b8', up: 3, req: 'silver', desc: 'Digs silver from rare veins in the peaks. Slow, but silver is precious.' },
+  flaxfarm: { name: 'Flax Farm', cat: 'gather', w: 2, h: 2, cost: 230, dep: 17, out: 'flax', time: 3, roof: '#7f9fc9', up: 3, seasonal: 1, req: 'ropemaking', desc: 'Grows flax by the lakes. Half speed in winter.' },
+  flowerfarm: { name: 'Flower Meadow', cat: 'gather', w: 2, h: 2, cost: 220, dep: 15, out: 'flowers', time: 3, roof: '#c678d6', up: 3, seasonal: 1, req: 'dyeing', desc: 'Picks heath flowers for dye. Half speed in winter.' },
+  herbgarden: { name: 'Herb Garden', cat: 'gather', w: 2, h: 2, cost: 240, dep: 4, out: 'herbs', time: 3, roof: '#6fae5a', up: 3, seasonal: 1, req: 'remedies', desc: 'Grows healing herbs on a meadow. Half speed in winter.' },
+  peatcutter: { name: 'Peat Cutter', cat: 'gather', w: 2, h: 2, cost: 200, dep: 18, out: 'peat', time: 3, roof: '#6a5444', up: 3, req: 'peat', desc: 'Cuts peat from a bog. Cold towns burn it instead of coal, but it gives less heat.' },
+  charcoal: { name: 'Charcoal Burner', cat: 'make', w: 2, h: 2, cost: 380, inp: { logs: 2 }, out: 'coal', time: 12, roof: '#4b4746', req: 'charcoal', desc: 'Slowly smoulders 2 logs into coal. Heats cold towns that have no coal seam.' },
   linenmill: { name: 'Linen Mill', cat: 'make', w: 2, h: 2, cost: 420, inp: { flax: 2 }, out: 'linen', time: 6, roof: '#c9c0a8', req: 'ropemaking', desc: 'Spins 2 flax into linen.' },
   ropewalk: { name: 'Ropewalk', cat: 'make', w: 2, h: 2, cost: 450, inp: { linen: 2 }, out: 'rope', time: 6, roof: '#b89a6a', req: 'ropemaking', desc: 'Twists 2 linen into rope. Docks and harbours need rope to upgrade.' },
   tarkiln: { name: 'Tar Kiln', cat: 'make', w: 2, h: 2, cost: 450, inp: { logs: 1, coal: 1 }, out: 'tar', time: 6, roof: '#3b3530', req: 'tar', desc: 'Boils logs with coal into tar. Ferries and barges with tarred hulls sail 25% faster.' },
@@ -145,14 +145,14 @@ const KINDS = {
   cobbler: { name: 'Cobbler', cat: 'make', w: 2, h: 2, cost: 550, inp: { leather: 1 }, out: 'shoes', time: 6, roof: '#5a3a2a', req: 'tanning', desc: 'Makes shoes from leather. Towns of level 3 want them.' },
   dyeworks: { name: 'Dye Works', cat: 'make', w: 2, h: 2, cost: 480, inp: { flowers: 2 }, out: 'dye', time: 6, roof: '#3f5fd0', req: 'dyeing', desc: 'Boils 2 flowers into dye. A weaver with dye makes fine cloth.' },
   apothecary: { name: 'Apothecary', cat: 'make', w: 2, h: 2, cost: 600, inp: { herbs: 1, honey: 1 }, out: 'remedies', time: 6, roof: '#e0607a', req: 'remedies', desc: 'Mixes herbs and honey into remedies. Sick towns need them.' },
-  clockmaker: { name: 'Clockmaker', cat: 'make', w: 2, h: 2, cost: 1000, inp: { iron: 1, glass: 1, tools: 1 }, out: 'clocks', time: 8, roof: '#c9a24a', req: 'clocks', desc: 'Builds clocks from iron, glass and tools. A luxury for the capital.' },
-  bookbinder: { name: 'Bookbinder', cat: 'make', w: 2, h: 2, cost: 800, inp: { paper: 1, leather: 1 }, out: 'books', time: 7, roof: '#6a3f8a', req: 'books', desc: 'Binds paper in leather into books.' },
+  clockmaker: { name: 'Clockmaker', cat: 'make', w: 2, h: 2, cost: 1000, inp: { iron: 1, glass: 1, tools: 1 }, out: 'clocks', time: 9, roof: '#c9a24a', req: 'clocks', desc: 'Builds clocks from iron, glass and tools. A luxury for the capital.' },
+  bookbinder: { name: 'Bookbinder', cat: 'make', w: 2, h: 2, cost: 800, inp: { paper: 1, leather: 1 }, out: 'books', time: 6, roof: '#6a3f8a', req: 'books', desc: 'Binds paper in leather into books.' },
   cidery: { name: 'Cider Press', cat: 'make', w: 2, h: 2, cost: 450, inp: { fruit: 2 }, out: 'cider', time: 6, roof: '#e0a43a', req: 'cider', desc: 'Presses 2 apples into cider.' },
   mason: { name: 'Mason', cat: 'make', w: 2, h: 2, cost: 550, inp: { stone: 2 }, out: 'stonework', time: 6, roof: '#7d7a8c', req: 'masonry', desc: 'Carves 2 stone into stonework. Later landmarks need it.' },
   chandler: { name: 'Candle Maker', cat: 'make', w: 2, h: 2, cost: 500, inp: { wax: 2 }, out: 'candles', time: 6, roof: '#e8c25a', req: 'apiary', desc: 'Pours 2 wax into candles.' },
-  jeweller: { name: 'Jeweller', cat: 'make', w: 2, h: 2, cost: 900, inp: { silver: 2 }, out: 'jewellery', time: 8, roof: '#7f6fd6', req: 'silver', desc: 'Crafts 2 silver into jewellery, the most precious good in the realm.' },
+  jeweller: { name: 'Jeweller', cat: 'make', w: 2, h: 2, cost: 900, inp: { silver: 2 }, out: 'jewellery', time: 9, roof: '#7f6fd6', req: 'silver', desc: 'Crafts 2 silver into jewellery, the most precious good in the realm.' },
   recycler: { name: 'Recycling Plant', cat: 'make', w: 2, h: 2, cost: 700, inp: { waste: 3 }, out: 'bricks', time: 6, roof: '#6f8a5a', req: 'recycling', desc: 'Turns 3 loads of town waste into bricks.' },
-  well: { name: 'Water Well', cat: 'gather', w: 2, h: 2, cost: 200, out: 'water', time: 4, roof: '#4f8fc0', up: 3, req: 'waterworks', desc: 'Pumps fresh water. Builds on any dry land. Big towns drink it; pipelines carry it.' },
+  well: { name: 'Water Well', cat: 'gather', w: 2, h: 2, cost: 200, out: 'water', time: 3, roof: '#4f8fc0', up: 3, req: 'waterworks', desc: 'Pumps fresh water. Builds on any dry land. Big towns drink it; pipelines carry it.' },
   survey: { name: 'Survey Office', cat: 'logi', w: 2, h: 2, cost: 200, roof: '#8a9a5b', desc: 'Surveys the land around it over a day. Deposits within 12 tiles show up and can be built on.' },
   depot: { name: 'Truck Depot', cat: 'logi', w: 2, h: 2, cost: 250, roof: '#5b8fd1', desc: 'Home of your trucks. They serve every building on the same road network.' },
   warehouse: { name: 'Warehouse', cat: 'logi', w: 2, h: 2, cost: 400, roof: '#4fa39a', desc: 'Buffers goods. Set per good: ignore, take surplus, or stockpile.' },
@@ -175,6 +175,35 @@ const DEP_LV = { capAdd: [0, 0, 0, 2, 4], load: [1, 1, 1, .7, .5], speed: [1, 1,
 const upCost = (k, lvl) => r10(KINDS[k].cost * [1.2, 2.5, 4, 6][lvl - 1]);
 const isGather = k => KINDS[k] && KINDS[k].cat === 'gather';
 const isMake = k => KINDS[k] && KINDS[k].cat === 'make';
+// point 98, clean ratios: every gatherer makes 1 good per 3 s, most workshops take 6 s, so at equal level
+// one farm feeds exactly one bakery. supplierOf(g): the building that normally makes g (gatherer first, then
+// workshop, then a by-product). feedRatio(k): per input of workshop k, how many suppliers one workshop needs.
+function supplierOf(g) {
+  const ks = Object.keys(KINDS);
+  let k = ks.find(k => isGather(k) && KINDS[k].out === g) || ks.find(k => isMake(k) && KINDS[k].out === g);
+  if (k) return { kind: k, r: 1 / KINDS[k].time };
+  k = ks.find(k => KINDS[k].by && KINDS[k].by[g]);
+  return k ? { kind: k, r: KINDS[k].by[g] / KINDS[k].time } : null;
+}
+function feedRatio(k) {
+  const K = KINDS[k], res = [];
+  if (!K || !K.inp) return res;
+  for (const g in K.inp) {
+    const s = supplierOf(g);
+    if (s) res.push({ g, kind: s.kind, n: Math.round(K.inp[g] / K.time / s.r * 100) / 100 });
+  }
+  return res;
+}
+// '1 Farm feeds 1 Bakery', '1 Coal Mine feeds 2 Smelters', '2 Smelters feed 3 Clockmakers'
+const plural = (s, n) => n === 1 || s.endsWith('s') ? s : /[^aeiou]y$/.test(s) ? s.slice(0, -1) + 'ies' : s + 's';
+function feedPair(n) { // suppliers : workshops as small whole numbers
+  for (let b = 1; b <= 6; b++) { const a = Math.round(n * b); if (a && Math.abs(a / b - n) < .02) return [a, b]; }
+  return [Math.round(n * 10) / 10, 1];
+}
+function feedText(k, f) {
+  const [a, b] = feedPair(f.n);
+  return `${a} ${plural(KINDS[f.kind].name, a)} feed${a === 1 ? 's' : ''} ${b} ${plural(KINDS[k].name, b)}`;
+}
 const UPKEEP = { pipe: 12, pump: 6, belt: 3, survey: 2, gather: 2, make: 3, depot: 4, warehouse: 5, station: 10, dock: 7, harbour: 14, cablecar: 8, mast: 12, airport: 25, truck: 2, rail: 30, river: 14, sea: 35, cable: 15, airship: 30, air: 60 };
 const upkeepOf = k => KINDS[k].cat === 'gather' ? UPKEEP.gather : KINDS[k].cat === 'make' ? UPKEEP.make : UPKEEP[k] || 0;
 

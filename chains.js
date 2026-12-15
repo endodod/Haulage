@@ -163,7 +163,7 @@ function importTick() {
 // workshops: fast (+40% speed) or efficient (every 3rd craft needs one input less)
 const SPECS = {
   gather: { big: { name: 'Big', desc: '+50% output' }, fine: { name: 'Fine', desc: 'goods sell for 30% more' } },
-  make: { fast: { name: 'Fast', desc: 'works 40% faster' }, eff: { name: 'Efficient', desc: 'every 3rd batch needs one input less' } },
+  make: { fast: { name: 'Fast', desc: 'works 50% faster' }, eff: { name: 'Efficient', desc: 'every 3rd batch needs one input less' } },
 };
 const FINE = 1.3;
 const specsFor = b => SPECS[KINDS[b.kind] && KINDS[b.kind].cat] || null;
@@ -190,7 +190,7 @@ function adjBonus(b) {
 }
 function chainsSpeed(b) {
   let m = 1;
-  if (b.spec === 'big' || b.spec === 'fast') m *= b.spec === 'big' ? 1.5 : 1.4;
+  if (b.spec === 'big' || b.spec === 'fast') m *= 1.5;
   if (adjBonus(b)) m *= ADJ;
   return m;
 }

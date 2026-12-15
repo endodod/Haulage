@@ -159,10 +159,9 @@ function depCount(kind, x, y) {
   }
   return n;
 }
-function depYield(kind, n) {
-  if (KINDS[kind].coastal) return clamp(1 + (n - 2) * .1, 1, 1.5);
-  return 1 + Math.max(0, n - 2) * .25;
-}
+// Clean ratios (point 98): every gatherer makes the same on any deposit it can stand on, so
+// planning is simple (one farm feeds one bakery). Kept as a function for old saves and the UI.
+function depYield(kind, n) { return 1; }
 function isUnlocked(kind) { const r = KINDS[kind].req; return !r || !!S.research[r]; }
 
 function canPlace(kind, x, y, dir, mir) {
@@ -1337,7 +1336,7 @@ function updateBuilding(b, dt) {
     if (b.out >= prodCap(b)) { b.state = 'full'; return; }
     const sm = seasonMult(b);
     b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
-    b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b) * chainsSpeed(b);
+    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b) * chainsSpeed(b);
     if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; madeAdd(K.out, 1); chainsMade(b); }
   } else if (isMake(b.kind)) {
     if (!b.busy) {
@@ -1350,7 +1349,7 @@ function updateBuilding(b, dt) {
     }
     if (hazardStop(b)) { b.state = 'fire'; return; }
     b.state = 'work';
-    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b) * chainsSpeed(b);
+    b.prog += dt / K.time * LV.speed[b.lvl - 1] * (S.research.machinery ? 1.25 : 1) * staffMult(b) * chainsSpeed(b);
     if (b.prog >= 1) {
       if (b.out >= prodCap(b)) { b.prog = 1; b.state = 'full'; return; }
       b.prog = 0; b.busy = false; b.made++;
@@ -1374,11 +1373,11 @@ function updateBuilding(b, dt) {
 function bldRates(b) {
   const K = KINDS[b.kind];
   if (isGather(b.kind)) {
-    const out = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * seasonMult(b) * staffMult(b) * chainsSpeed(b) / K.time;
+    const out = LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * seasonMult(b) * staffMult(b) * chainsSpeed(b) / K.time;
     return { g: K.out, out };
   }
   if (!isMake(b.kind)) return null;
-  const crafts = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1) * staffMult(b) * chainsSpeed(b) / K.time;
+  const crafts = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.25 : 1) * staffMult(b) * chainsSpeed(b) / K.time;
   const big = Object.keys(K.inp).sort((x, y) => K.inp[y] - K.inp[x])[0], inp = {};
   for (const g in K.inp) inp[g] = crafts * (K.inp[g] - (b.spec === 'eff' && g === big ? 1 / 3 : 0));
   return { g: K.out, out: crafts, crafts, inp };

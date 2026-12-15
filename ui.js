@@ -100,7 +100,7 @@ function buildDock() {
     const K = KINDS[c.dataset.k];
     let extra = '';
     if (K.out && K.inp) extra = `<div class="m">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gdot(g) + GOODS[g].name).join(' + ')} → ${gdot(K.out)}${GOODS[K.out].name}</div>`;
-    else if (K.out) extra = `<div class="m">Makes ${gdot(K.out)}${GOODS[K.out].name} · bigger patches yield more</div>`;
+    else if (K.out) extra = `<div class="m">Makes ${gdot(K.out)}${GOODS[K.out].name}</div>`;
     showTip(`<b>${K.name}</b> · ${fmt(K.cost)}<br>${K.desc}${extra}`, e.clientX, e.clientY - 120);
   });
   $('fly').addEventListener('pointerleave', hideTip);
@@ -295,16 +295,19 @@ function renderInspector(force) {
   h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.site ? 'Village site' : b.kind === 'town' ? 'Town · Level ' + b.lvl : isDeco(b.kind) ? 'Decoration' : 'Level ' + b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
   h += `<div class="st ${st.t}"><i></i>${st.msg}</div>`;
   if (isGather(b.kind)) {
-    const sp = b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
+    const sp = LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1);
     h += `<div class="sec"><h4>Production</h4><div class="recipe">${gchip(K.out)}<span class="muted">every ${(K.time / sp).toFixed(1)}s</span></div>`;
     h += `<div class="row">${bar(b.prog, 'g')}</div>`;
     h += ratesHTML(b);
-    h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles · yield ×${b.mult.toFixed(2)}` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${K.season ? ' · summer and autumn only' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
+    h += `<div class="muted">${K.dep ? `${DEP[K.dep].name}: ${depCount(b.kind, b.x, b.y)} tiles` : 'Works anywhere'}${K.seasonal ? ' · ' + (b.kind === 'dairy' ? 'stops' : 'half speed') + ' in winter' : ''}${K.season ? ' · summer and autumn only' : ''}${GOODS[K.out].perish ? ' · <b>spoils</b>' : ''}</div></div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (isMake(b.kind)) {
-    const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.3 : 1);
+    const sp = LV.speed[b.lvl - 1] * (S.research.machinery ? 1.25 : 1);
     h += `<div class="sec"><h4>Recipe · ${(K.time / sp).toFixed(1)}s</h4><div class="recipe">${Object.entries(K.inp).map(([g, n]) => n + '× ' + gchip(g)).join('<span class="ar">+</span>')}<span class="ar">→</span>${gchip(K.out)}</div>`;
-    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div>${ratesHTML(b)}</div>`;
+    h += `<div class="row">${bar(b.busy ? b.prog : 0, 'g')}</div>${ratesHTML(b)}`;
+    const fr = feedRatio(b.kind); // point 98: clean ratios at equal level
+    if (fr.length) h += `<div class="muted feed">At equal level: ${fr.map(f => feedText(b.kind, f)).join(' · ')}</div>`;
+    h += `</div>`;
     h += `<div class="sec"><h4>Inputs</h4>` + Object.keys(K.inp).map(g => `<div class="row">${gdot(g)}${bar((b.inp[g] || 0) / inCap(b), 'b')}<span class="v">${Math.floor(b.inp[g] || 0)} / ${inCap(b)}</span></div>`).join('') + `</div>`;
     h += `<div class="sec"><h4>Ready for pickup</h4><div class="row">${gdot(K.out)}${bar(b.out / prodCap(b))}<span class="v">${b.out} / ${prodCap(b)}</span></div></div>`;
   } else if (b.kind === 'depot') {
@@ -1162,7 +1165,7 @@ function hoverTip(e, tx, ty) {
   if (UIS.mode === 'build' && UIS.place) {
     const c = UIS.place.c, K = KINDS[UIS.kind];
     let h = `<b>${K.name}</b> · ${fmt(K.cost)}`;
-    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'}${c.n >= 2 ? ` · yield ×${depYield(UIS.kind, c.n).toFixed(2)}` : ''}`;
+    if (K.dep) h += `<br>${DEP[K.dep].name}: ${c.n} tile${c.n === 1 ? '' : 's'}`;
     if (!c.ok) h += `<br><span class="m">${c.reason}</span>`;
     showTip(h, e.clientX, e.clientY);
     return;
