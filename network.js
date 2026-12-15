@@ -178,17 +178,24 @@ function planPipe(a, b) {
   p.cost = r10(p.cost * .7);
   return p;
 }
+// Point 77: a pipeline can have more than two pumps (Multi-stop Lines). Each pump pushes its queued
+// liquid at the line's rate to the pump whose side needs it most (with two pumps: to the other one).
 function pipeFlow(L, dt) {
-  const v = L.veh, A = BY.get(L.a), B = BY.get(L.b); if (!A || !B) return;
-  if (!v.pf) v.pf = [0, 0];
+  const v = L.veh, P = L.stops.map(id => BY.get(id)); if (P.some(x => !x)) return;
+  const n = P.length, rate = LV.vcap[Math.min(...P.map(x => x.lvl)) - 1] / PIPE_TIME;
+  if (!v.pf || v.pf.length !== n) v.pf = P.map(() => 0);
   if (!v.flow) v.flow = {};
-  [[A, B, 0], [B, A, 1]].forEach(([X, Y, k]) => {
+  P.forEach((X, k) => {
     let g = null; for (const x in X.sendQ) if (X.sendQ[x] >= 1 && isLiquid(x)) { g = x; break; }
     if (!g) { v.pf[k] = 0; return; }
-    v.pf[k] += dt / PIPE_TIME * LV.vcap[Math.min(A.lvl, B.lvl) - 1];
-    while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t }; }
+    let to = -1, best = 0;
+    for (let j = 0; j < n; j++) { if (j === k || P[j].net === X.net && X.net >= 0) continue; const nd = (L.need && L.need[j] && L.need[j][g]) || 0; if (nd > best) { best = nd; to = j; } }
+    if (to < 0) to = n === 2 ? 1 - k : k < n - 1 ? n - 1 : 0; // nobody asks any more: on to the far end
+    const Y = P[to];
+    v.pf[k] += dt * rate;
+    while (v.pf[k] >= 1 && X.sendQ[g] >= 1) { v.pf[k]--; add(X.sendQ, g, -1); add(Y.recv, g, 1); v.flow[k] = { g, t: S.t, to }; }
   });
-  v.state = (v.flow[0] && S.t - v.flow[0].t < 3) || (v.flow[1] && S.t - v.flow[1].t < 3) ? 'go' : 'wait';
+  v.state = Object.values(v.flow).some(f => f && S.t - f.t < 3) ? 'go' : 'wait';
 }
 
 // ---------------- 29. train fuel ----------------
