@@ -72,6 +72,10 @@ _Done: the list has Urgent / Needs attention / Minor sections. Urgent: not conne
 ## ~~88. One chapter goal per task~~ `[x]` (user, 2026-12-15)
 _Done: chapter 1's "Deliver 15 bricks and 15 planks" is now two goals with their own progress and hints (it was the only combined goal). Older chapter 1 saves get their goal ticks shifted (`g1s` flag in `deserialize`). Test `ui-close.js`._
 
+## ~~89. Remove tool: draw the selection as one shape~~ `[x]` (user, 2026-12-15)
+Dragging the remove tool marked every tile as its own rounded square.
+_Done: `tileRegion` in `render.js` fills the selected tiles without gaps and outlines only the outer edges, so a drag shows as merged blocks. Used for the road drag selection and the belt hover in remove mode._
+
 ## 68. How to play rework: searchable in-game wiki `[ ]` (user request 2026-12-14)
 Replace the How to play screen (`H`) with a full in-game wiki: a search box at the top and one article per game mechanic (every transport and link type, belts, pipelines, multi-stop and loop lines, fuel, breakdowns, tolls, congestion and highways, depots and hubs, each production chain and good, towns, wants, saturation, happiness, pollution, workers, villages, landmarks, seasons and day/night, hazards, survey, rival, contracts and relief, money, loans, upkeep, hardships, fashions, road wear, bandits, weak bridges, specialties, exhibition, lighthouses, research, stars and difficulty). Articles list the real numbers from the code (costs, rates, research chapter), so they stay correct when balance changes, and link to each other and to the matching building or research. Searching matches titles, text and good/building names. Builds on the "Systems guide" from point 13 (`GUIDE` in `ui.js`) and fits with first-time tips (64), whose tips can link to their article.
 ## ~~53. Sound upgrade and music theme~~ `[x]` (user request) done on `claude/project-thread-x3r6po`, in `audio.js` (all Web Audio, no files). Test `tools/playtest/sound.js`.

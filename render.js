@@ -1378,6 +1378,23 @@ function tileRect(g, i, fill, stroke) {
   g.fillStyle = fill; rr(g, x + 2, y + 2, TS - 4, TS - 4, 7); g.fill();
   if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); }
 }
+// a set of tiles as one merged shape: filled without gaps, outlined only along its outer edges (point 89)
+function tileRegion(g, tiles, fill, stroke) {
+  const set = tiles instanceof Set ? tiles : new Set(tiles); if (!set.size) return;
+  const f = new Path2D(), e = new Path2D();
+  for (const i of set) {
+    const tx = i % MW, ty = (i / MW) | 0, x = tx * TS, y = ty * TS;
+    f.rect(x, y, TS, TS);
+    const has = (dx, dy) => inb(tx + dx, ty + dy) && set.has(idx(tx + dx, ty + dy));
+    if (!has(0, -1)) { e.moveTo(x, y); e.lineTo(x + TS, y); }
+    if (!has(0, 1)) { e.moveTo(x, y + TS); e.lineTo(x + TS, y + TS); }
+    if (!has(-1, 0)) { e.moveTo(x, y); e.lineTo(x, y + TS); }
+    if (!has(1, 0)) { e.moveTo(x + TS, y); e.lineTo(x + TS, y + TS); }
+  }
+  g.save(); g.fillStyle = fill; g.fill(f);
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2.5; g.lineCap = 'round'; g.stroke(e); }
+  g.restore();
+}
 function drawArrow(g, ex, ey, dir, col) {
   const cx = (ex + .5) * TS, cy = (ey + .5) * TS, D = DIRS[dir];
   g.save(); g.translate(cx, cy); g.rotate(Math.atan2(D[1], D[0]));
@@ -1494,14 +1511,14 @@ function drawGhosts(g, t) {
     const [x, y] = UIS.hover; if (inb(x, y)) tileRect(g, idx(x, y), 'rgba(255,255,255,.35)', 'rgba(255,255,255,.9)');
   }
   if (m === 'doze') {
-    if (UIS.dozeTiles) for (const i of UIS.dozeTiles) tileRect(g, i, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)');
+    if (UIS.dozeTiles) tileRegion(g, UIS.dozeTiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
     else if (UIS.hover) {
       const [x, y] = UIS.hover;
       if (inb(x, y)) {
         const i = idx(x, y), o = S.occ[i];
         const b = o > 0 ? BY.get(o) : entOf[i] ? BY.get(entOf[i]) : null;
         if (b && b.kind !== 'town') { g.fillStyle = 'rgba(230,90,80,.35)'; rr(g, b.x * TS + 2, b.y * TS + 2, b.w * TS - 4, b.h * TS - 4, 10); g.fill(); }
-        else if (o === BELT_OCC) { const l = beltAt(i); if (l) for (const k of l.tiles) tileRect(g, k, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)'); }
+        else if (o === BELT_OCC) { const l = beltAt(i); if (l) tileRegion(g, l.tiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)'); }
         else if (S.road[i]) tileRect(g, i, 'rgba(230,90,80,.45)', 'rgba(200,60,50,.9)');
       }
     }
