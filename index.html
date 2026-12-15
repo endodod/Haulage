@@ -61,7 +61,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 .tool.on kbd{background:rgba(255,255,255,.15);border-color:transparent;color:#fff}
 .tool svg{width:26px;height:26px;stroke:#6c6156;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dsep{width:1px;height:40px;background:var(--line);margin:0 4px}
-#fly{display:flex;gap:8px;padding:8px 8px 4px;max-width:calc(100vw - 30px);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cdbfa8 transparent}
+#fly{display:flex;gap:8px;padding:8px 8px 4px;max-width:min(calc(100vw - 30px),860px);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#cdbfa8 transparent}
 .flyArr{position:sticky;z-index:2;flex:none;align-self:center;width:34px;height:64px;border-radius:12px;background:var(--panel2,#f3ebdd);box-shadow:0 2px 8px rgba(60,45,30,.18);font-size:26px;font-weight:900;color:#6c6156;display:flex;align-items:center;justify-content:center}
 .flyArr.l{left:0;margin-right:-42px}.flyArr.r{right:0;margin-left:-42px}.flyArr.off{visibility:hidden}.flyArr:hover{background:#fdf0e3}
 #fly::-webkit-scrollbar{height:10px}#fly::-webkit-scrollbar-track{background:transparent}#fly::-webkit-scrollbar-thumb{background:#cdbfa8;border-radius:99px;border:2px solid var(--panel,#fffaf2)}#fly::-webkit-scrollbar-thumb:hover{background:#b9a98f}
@@ -264,7 +264,14 @@ body.contrast .tool,body.contrast .seg button{color:#000}
 body.contrast .toast{border:2px solid #000}
 
 /* 45.G6 research tech tree */
-.rsheet{width:min(1180px,calc(100vw - 32px))}
+.rsheet{width:min(1180px,calc(100vw - 32px));display:flex;flex-direction:column;overflow:hidden}
+.rsheet .rtree{flex:1;min-height:0;overflow:auto;cursor:grab}.rsheet .rtree.drag{cursor:grabbing;user-select:none}
+.rnav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.rnav .pad{display:flex;gap:3px}.rnav button{min-width:32px;height:30px;padding:0 9px;border-radius:9px;background:var(--panel2);font-weight:900;font-size:13px;color:var(--ink)}
+.rnav button:hover{background:#fdf0e3}.rnav .go{background:var(--accent);color:#fff}.rnav .go:hover{background:var(--accent);filter:brightness(1.06)}
+.rnav .chs{display:flex;gap:3px;margin-left:auto}.rnav .chs button{min-width:28px;padding:0 6px;font-size:12px}.rnav .chs button.cur{box-shadow:inset 0 0 0 2px var(--accent)}
+.rnav .hint{font-size:11.5px;font-weight:700;color:var(--muted)}
+.rc.flash{animation:rflash 1.2s ease-out}@keyframes rflash{0%,40%{box-shadow:0 0 0 4px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 .rlegend{display:flex;flex-wrap:wrap;gap:14px;margin:-6px 0 12px;font-size:12px;font-weight:800;color:var(--muted)}
 .rlegend .rlg::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .rlegend .rlg-ready::before{background:var(--accent)}.rlegend .rlg-poor::before{background:var(--warn)}.rlegend .rlg-locked::before{background:#b9b0a5}.rlegend .rlg-done::before{background:var(--good)}

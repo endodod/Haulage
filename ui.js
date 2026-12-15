@@ -457,7 +457,7 @@ function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
   const done = RESEARCH.filter(r => S.research[r.id]).length;
   let h = `<div class="sheet panel rsheet"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b> · ${done} of ${RESEARCH.length} done. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div>`;
-  h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div><div class="rtree"><svg class="rlines"></svg>`;
+  h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div>${researchNav()}<div class="rtree"><svg class="rlines"></svg>`;
   CHAPTERS.forEach((C, ci) => {
     if (!RESEARCH.some(r => r.ch === ci + 1)) return;
     const lock = ci + 1 > S.chapter && !isFree(), cur = ci + 1 === S.chapter && !isFree();
@@ -474,13 +474,69 @@ function renderResearch(force) {
   });
   h += `</div></div>`;
   if (m._h !== h) {
-    const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null;
+    const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null, sy = tree ? tree.scrollTop : 0;
     m.innerHTML = h; m._h = h;
     const t2 = m.querySelector('.rtree');
-    if (sx != null) t2.scrollLeft = sx;
+    if (sx != null) { t2.scrollLeft = sx; t2.scrollTop = sy; }
     else { const c = t2.querySelector('.era.cur'); if (c) t2.scrollLeft = Math.max(0, c.offsetLeft - 20); }
     drawResearchLines(); setTimeout(drawResearchLines, 320); // again once the sheet's pop-in animation is over
   }
+}
+// point 76: ways to move around the tree: arrow pad, chapter jumps, "ready now", arrow keys / WASD, drag, wheel
+function researchNav() {
+  const chs = CHAPTERS.map((C, i) => i + 1).filter(c => RESEARCH.some(r => r.ch === c));
+  const ready = RESEARCH.filter(r => researchState(r).st === 'ready').length;
+  return `<div class="rnav"><div class="pad"><button data-rpan="l" title="Left (← or A)">◀</button><button data-rpan="u" title="Up (↑ or W)">▲</button><button data-rpan="d" title="Down (↓ or S)">▼</button><button data-rpan="r" title="Right (→ or D)">▶</button></div>`
+    + `<button class="go" data-rjump="ready" ${ready ? '' : 'disabled'}>${ready ? `Ready now (${ready})` : 'Nothing ready'}</button><span class="hint">Arrow keys, WASD, drag or wheel to move</span>`
+    + `<div class="chs">${chs.map(c => `<button data-rjump="${c}" class="${c === S.chapter && !isFree() ? 'cur' : ''}" title="Chapter ${c}: ${CHAPTERS[c - 1].name}">${c}</button>`).join('')}</div></div>`;
+}
+function researchPan(dir) {
+  const t = document.querySelector('#modal .rtree'); if (!t) return;
+  const col = (t.querySelector('.era') || { offsetWidth: 230 }).offsetWidth + 26, row = Math.max(120, t.clientHeight * .6);
+  const d = { l: [-col, 0], r: [col, 0], u: [0, -row], d: [0, row] }[dir]; if (!d) return;
+  t.scrollBy({ left: d[0], top: d[1], behavior: 'smooth' });
+}
+function researchJump(what) {
+  const t = document.querySelector('#modal .rtree'); if (!t) return;
+  let el = null;
+  if (what === 'ready') { const rs = [...t.querySelectorAll('.rc.ready')]; if (!rs.length) return; researchJump.k = researchJump.k == null ? 0 : (researchJump.k + 1) % rs.length; el = rs[researchJump.k] || rs[0]; } // each press goes to the next one
+  else { const c = CHAPTERS[+what - 1]; el = [...t.querySelectorAll('.era')].find(e => (e.querySelector('h3 b') || {}).textContent === String(+what)); if (!c || !el) return; }
+  const a = el.getBoundingClientRect(), b = t.getBoundingClientRect();
+  t.scrollTo({ left: Math.max(0, t.scrollLeft + a.left - b.left - 20), top: what === 'ready' ? Math.max(0, t.scrollTop + a.top - b.top - 60) : 0, behavior: 'smooth' });
+  if (what === 'ready') { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+function initResearchNav() {
+  const m = $('modal');
+  m.addEventListener('click', e => {
+    if (m.dataset.kind !== 'research') return;
+    const p = e.target.closest('[data-rpan]'); if (p) { researchPan(p.dataset.rpan); return; }
+    const j = e.target.closest('[data-rjump]'); if (j) { HOOK.sound('click'); researchJump(j.dataset.rjump); }
+  });
+  // arrow keys / WASD move the tree instead of the map while it is open
+  window.addEventListener('keydown', e => {
+    if (m.dataset.kind !== 'research' || m.classList.contains('hidden') || e.target.tagName === 'INPUT') return;
+    const d = { arrowleft: 'l', a: 'l', arrowright: 'r', d: 'r', arrowup: 'u', w: 'u', arrowdown: 'd', s: 'd' }[e.key.toLowerCase()];
+    if (!d) return;
+    e.preventDefault(); e.stopImmediatePropagation(); researchPan(d);
+  }, true);
+  // drag the empty parts of the tree to pan
+  let drag = null;
+  m.addEventListener('mousedown', e => {
+    const t = e.target.closest('.rtree'); if (!t || m.dataset.kind !== 'research' || e.button !== 0 || e.target.closest('button')) return;
+    drag = { t, x: e.clientX, y: e.clientY, sl: t.scrollLeft, st: t.scrollTop, moved: 0 };
+  });
+  window.addEventListener('mousemove', e => {
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    drag.moved = 1; drag.t.classList.add('drag'); drag.t.scrollLeft = drag.sl - dx; drag.t.scrollTop = drag.st - dy;
+  });
+  window.addEventListener('mouseup', () => { if (drag) { drag.t.classList.remove('drag'); drag = null; } });
+  // a plain wheel scrolls down the column and, once there is nothing more below, on to the next chapters
+  m.addEventListener('wheel', e => {
+    const t = e.target.closest('.rtree'); if (!t || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const canY = e.deltaY > 0 ? t.scrollTop + t.clientHeight < t.scrollHeight - 1 : t.scrollTop > 0;
+    if (!canY) { t.scrollLeft += e.deltaY; e.preventDefault(); }
+  }, { passive: false });
 }
 // curved lines from each research to the ones that need it, in the tree's own coordinates
 function drawResearchLines() {
@@ -996,7 +1052,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initEventLog(); initQoL(); initPolish(); initLogistics();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; renderGoal(); };
