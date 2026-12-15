@@ -193,6 +193,7 @@ const RESEARCH = [
   { id: 'express', ch: 4, name: 'Express Trains', cost: 2400, needs: 'rail', desc: 'Trains run 50% faster and carry 50% more.' },
   { id: 'curing', ch: 4, name: 'Salt Curing', cost: 1600, desc: 'Unlocks the Salt Works and the Curing House. Salted fish never spoils.' },
   { id: 'tunnels', ch: 4, name: 'Road Tunnels', cost: 2600, desc: 'Roads can be dug through mountains.' },
+  { id: 'traffic', ch: 3, name: 'Traffic Control', cost: 1200, desc: 'Click a junction to build a roundabout (no queues, takes the corner tiles) or traffic lights (directions take turns; favour the main road).' },
   { id: 'stonebridge', ch: 4, name: 'Stone Bridges', cost: 1800, desc: 'Trucks with heavy loads (ore, coal, stone, iron, bricks) cross long bridges at full speed instead of crawling.' },
   { id: 'cable', ch: 5, name: 'Cable Cars', cost: 2500, desc: 'Unlocks Cable Car stations to climb the cliffs.' },
   { id: 'dairy', ch: 5, name: 'Dairy Farming', cost: 2200, desc: 'Unlocks the Dairy and the Creamery.' },

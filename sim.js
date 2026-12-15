@@ -153,6 +153,7 @@ function canPlace(kind, x, y, dir) {
     if (t === WATER || t === MTN || t === CLIFF) { res.bad.add(i); res.reason = t === WATER ? 'Can’t build on water' : t === CLIFF ? 'Can’t build on cliffs' : 'Can’t build on mountains'; }
     else if (!tileOpen(i)) { res.bad.add(i); res.reason = 'This region ' + opensTxt(W.reg[i]); }
     else if (rockAt(i)) { res.bad.add(i); res.reason = 'Rocks in the way: clear them from the event list'; }
+    else if (typeof raBlock === 'function' && raBlock(i)) { res.bad.add(i); res.reason = 'A roundabout needs this space'; }
     else if (K.dep && !seenAt(i)) { res.bad.add(i); res.reason = 'Not surveyed yet: build a Survey Office nearby'; }
     else if (S.occ[i] || S.road[i] || S.rail[i]) { res.bad.add(i); res.reason = 'Something is in the way'; }
     else if (W.town[i] >= 0) { res.bad.add(i); res.reason = 'Town land is kept free for houses'; }
@@ -223,7 +224,7 @@ function upgradeBuilding(b, spec) {
 }
 
 // ---------------- roads ----------------
-function roadsChanged() { if (typeof laneClean === 'function') laneClean(); netsDirty = true; roadVersion++; bldVersion++; fieldCache.clear(); }
+function roadsChanged() { if (typeof laneClean === 'function') laneClean(); netsDirty = true; roadVersion++; bldVersion++; fieldCache.clear(); if (typeof juncClean === 'function') juncClean(); }
 function ensureNets() {
   if (!netsDirty) return;
   comp.fill(-1); let c = 0; const q = [];
@@ -704,6 +705,7 @@ function updateTruck(tr, dt) {
   }
   if (vfree > 1) trafStat(tr, Math.min(1, vmax / vfree), dt); // road score (point 73)
   if (vmax < 1 && !(tr.pass > 0)) { tr.block = (tr.block || 0) + dt; if (tr.block > BLOCK_T) { tr.block = 0; tr.pass = PASS_T; } } else tr.block = 0;
+  if (typeof lightLimit === 'function') vmax = Math.min(vmax, lightLimit(tr)); // red lights (point 70)
   if (tr.v < vmax) tr.v = Math.min(vmax, tr.v + ACC * dt); else tr.v = Math.max(vmax, tr.v - ACC * 2.5 * dt);
   tr.s = Math.min(tr.pending ? tr.pending.at : p.total, tr.s + tr.v * dt);
   while (tr.seg < N - 2 && p.cum[tr.seg + 1] <= tr.s) tr.seg++;
@@ -1917,7 +1919,7 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'dug', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast', 'junc'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);

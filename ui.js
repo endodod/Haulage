@@ -899,6 +899,7 @@ function initInput() {
       else if (p && p.tiles.some(i => !S.road[i])) {
         if (p.ok) buildRoad(p); else err(p.reason);
       }
+      else if (!dg.moved && inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70
       return;
     }
     if (dg.doze) {
@@ -1031,6 +1032,7 @@ function clickTile(tx, ty) {
   const b = bAt(tx, ty);
   if (b) { HOOK.sound('click'); select(b.id); }
   else if (inb(tx, ty) && S.occ[idx(tx, ty)] === -1) { const t = S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town); if (t) select(t.id); }
+  else if (inb(tx, ty) && typeof isJunc === 'function' && isJunc(idx(tx, ty))) openJunc(idx(tx, ty)); // point 70
   else select(null);
 }
 function hoverTip(e, tx, ty) {
