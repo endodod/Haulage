@@ -21,7 +21,7 @@ const isWinter = () => seasonIdx() === 3;
 const priceMult = () => (.8 + S.rep / 250) * (typeof condOn === 'function' && condOn('lean') ? .85 : 1);
 const townOpen = b => regionOpen(TOWNS[b.town].reg);
 const prodCap = b => LV.cap[b.lvl - 1];
-const inCap = b => 6 + 3 * (b.lvl - 1);
+const inCap = b => 12 + 6 * (b.lvl - 1); // two truckloads, so a workshop keeps busy while the next truck is on its way (point 12)
 const whCap = b => LV.wcap[b.lvl - 1];
 const truckCap = () => S.research.trucks3 ? 8 : S.research.trucks2 ? 6 : 4;
 const truckSpeed = () => TS * 1.8 * (S.research.paving ? 1.4 : 1) * (isWinter() && !S.research.plough ? .7 : 1);

@@ -1,0 +1,160 @@
+// campaign bot (point 12): keeps every open town supplied by building whatever chain is short,
+// researches what it can afford, starts landmarks and counts any money it had to be given.
+// Loaded into the page after lib.js; uses the game's globals.
+window.BOT = (() => {
+  const { G, near, gat, road, run, T, st, surveyed } = H;
+  const B = { grant: 0, built: {}, log: [], minRep: 100, overs: 0 };
+  const S = () => G.S;
+  // where reputation goes: sum of losses by reason
+  B.rep = {};
+  const origRep = window.repChange;
+  window.repChange = (n, why) => {
+    if (n < 0) {
+      let k = String(why || '?');
+      if (/ran short/.test(k)) { const gs = [...k.matchAll(/\(([^)]+)\)/g)].map(m => m[1]); k = 'short: ' + (gs.join(',') || '?'); }
+      else k = k.replace(/[0-9]+/g, '#').split(' ').slice(0, 4).join(' ');
+      B.rep[k] = (B.rep[k] || 0) + n;
+    }
+    return origRep(n, why);
+  };
+  // top up money when a build can't be paid; the table reports it
+  const fund = (c, why) => { const s = S(); if (s.money >= c + 200) return; const g = Math.ceil(c + 1500 - s.money); s.money += g; B.grant += g; if (why) B.log.push(`grant ${g} for ${why}`); };
+  const towns = () => S().bld.filter(b => b.kind === 'town' && townOpen(b) && !b.site);
+  const speedOf = b => (LV.speed[(b.lvl || 1) - 1] || 1) * (b.staff == null ? 1 : .5 + .5 * b.staff);
+  const prodRate = b => { const K = KINDS[b.kind]; if (!K || !K.out || !K.time) return 0; return speedOf(b) / K.time * (isGather(b.kind) ? .75 : 1) * (depleted(b) ? 0 : 1); };
+  const kindsFor = g => Object.keys(KINDS).filter(k => KINDS[k].out === g && k !== 'recycler' && (!KINDS[k].req || S().research[KINDS[k].req]))
+    .sort((a, b) => (a === 'charcoal') - (b === 'charcoal'));
+  // per good: demand and supply (units per second) on one road network
+  function balance(net) {
+    const s = S(), dem = {}, sup = {};
+    const add = (o, g, n) => { o[g] = (o[g] || 0) + n; };
+    for (const b of s.bld) {
+      if (b.net !== net) continue;
+      if (b.kind === 'town') {
+        if (!townOpen(b) || b.site) continue;
+        for (const g of townWants(b)) add(dem, g, townCons(b) * (TOWNS[b.town].cold && g === 'coal' ? 2 : 1) * 1.15);
+        if (lmBuilding(b)) for (const g in lmDef(b).goods) add(dem, g, .05);
+        continue;
+      }
+      const K = KINDS[b.kind]; if (!K) continue;
+      if (K.inp) for (const g in K.inp) add(dem, g, K.inp[g] * speedOf(b) / K.time);
+      if (K.out) add(sup, K.out, prodRate(b));
+    }
+    return { dem, sup };
+  }
+  // a spot for a workshop near a town, on its road network
+  function placeNear(k, t) {
+    const K = KINDS[k];
+    for (let tries = 0; tries < 10; tries++) {
+      const a = Math.random() * 6.28, r = 5 + Math.random() * 6;
+      const cx = Math.round(t.x + Math.cos(a) * r), cy = Math.round(t.y + Math.sin(a) * r);
+      if (!inb(cx, cy) || W.reg[idx(cx, cy)] !== TOWNS[t.town].reg) continue;
+      fund(K.cost + 400, k);
+      const b = near(k, cx, cy, 4); if (!b) continue;
+      if (road(b, t) === 'ok') return b;
+      G.removeBuilding(b);
+    }
+    return null;
+  }
+  function placeGather(k, t) {
+    const K = KINDS[k];
+    fund(K.cost + 600, k);
+    if (!K.dep) return placeNear(k, t);
+    for (let tries = 0; tries < 3; tries++) {
+      const b = gat(k, TOWNS[t.town].id); if (!b) return null;
+      if (Math.hypot(b.x - t.x, b.y - t.y) > 40) { G.removeBuilding(b); return null; }
+      if (road(b, t) === 'ok') return b;
+      G.removeBuilding(b);
+    }
+    return null;
+  }
+  // build one producer of g for town t's network (and the first link of its inputs)
+  function build(g, t, depth) {
+    // an upgrade adds output without adding to the network size (finance surcharge)
+    G.ensureNets();
+    const up = S().bld.filter(b => b.net === t.net && b.kind !== 'town' && KINDS[b.kind] && KINDS[b.kind].out === g && b.lvl < 3 && !(depleted(b))).sort((a, b) => a.lvl - b.lvl)[0];
+    if (up) { fund(upCost(up.kind, up.lvl), 'upgrade ' + up.kind); if (G.upgradeBuilding(up)) { B.built['up:' + up.kind] = (B.built['up:' + up.kind] || 0) + 1; if (depth < 3 && KINDS[up.kind].inp) { const bal = balance(up.net); for (const i in KINDS[up.kind].inp) if ((bal.sup[i] || 0) < (bal.dem[i] || 0) * .9) build(i, t, depth + 1); } return up; } }
+    for (const k of kindsFor(g)) {
+      const b = isGather(k) ? placeGather(k, t) : placeNear(k, t);
+      if (!b) continue;
+      B.built[k] = (B.built[k] || 0) + 1;
+      if (depth < 3 && KINDS[k].inp) { G.ensureNets(); const bal = balance(b.net); for (const i in KINDS[k].inp) if ((bal.sup[i] || 0) < (bal.dem[i] || 0) * .9) build(i, t, depth + 1); }
+      return b;
+    }
+    // nothing researched makes it yet: research it if this chapter allows
+    for (const k of Object.keys(KINDS)) if (KINDS[k].out === g && KINDS[k].req && !S().research[KINDS[k].req]) {
+      const r = RBYID[KINDS[k].req]; if (r && researchState(r).st !== 'locked' && researchState(r).st !== 'done') { fund(r.cost, 'research ' + r.id); if (G.doResearch(r.id)) { B.log.push('research ' + r.id); return build(g, t, depth); } }
+    }
+    return null;
+  }
+  // one depot per network with an open town, more trucks as it grows
+  function depots() {
+    G.ensureNets();
+    const s = S();
+    for (const t of towns()) {
+      if (t.net < 0) continue;
+      const ds = s.bld.filter(b => b.kind === 'depot' && b.net === t.net), n = s.bld.filter(b => b.net === t.net && b.kind !== 'town').length;
+      const tr = s.trucks.filter(x => { const d = BY.get(x.depot); return d && d.net === t.net; }), idle = tr.filter(x => x.state === 'home').length;
+      if (!ds.length || (ds.every(d => d.lvl >= 3) && idle < Math.max(1, tr.length * .08) && n > 6 * ds.length)) { const d = placeNear('depot', t); if (d) B.built.depot = (B.built.depot || 0) + 1; }
+    }
+  }
+  // each day: fill the worst gap on every network, a few builds a day
+  function day() {
+    const s = S(); G.ensureNets(); depots(); G.ensureNets();
+    let builds = 0;
+    const seen = new Set();
+    for (const t of towns()) {
+      if (t.net < 0 || seen.has(t.net)) continue; seen.add(t.net);
+      const { dem, sup } = balance(t.net);
+      const gaps = Object.keys(dem).map(g => [g, dem[g] - (sup[g] || 0)]).filter(x => x[1] > 0.02).sort((a, b) => b[1] - a[1]);
+      for (const [g] of gaps.slice(0, 3)) { if (builds >= 6) break; if (build(g, t, 0)) builds++; }
+    }
+    // landmarks
+    for (const t of towns()) if (landmarkState(t).st === 'ready' || (lmDone(t) && landmark2State(t).st === 'ready')) { if (s.money > 4000) G.startLandmark(t); }
+    // research what we can afford with a cushion
+    for (const r of RESEARCH) if (researchState(r).st === 'ready' && s.money > r.cost + 6000) { G.doResearch(r.id); B.log.push('research ' + r.id); }
+    // waste: a recycling plant per network with waste-making towns
+    if (typeof wasteOn === 'function' && wasteOn() && s.research.recycling) {
+      const nets = new Set(towns().filter(t => t.lvl >= 3).map(t => t.net));
+      for (const n of nets) if (n >= 0 && !s.bld.some(b => b.kind === 'recycler' && b.net === n)) { const t = towns().find(x => x.net === n); if (placeNear('recycler', t)) B.built.recycler = (B.built.recycler || 0) + 1; }
+    }
+    B.minRep = Math.min(B.minRep, s.rep);
+    B.idle = (B.idle || 0) + s.trucks.filter(t => t.state === 'home').length; B.trk = (B.trk || 0) + s.trucks.length;
+    if (s.over) { B.overs++; B.log.push('game over day ' + s.day + ': ' + (s.log[0] && s.log[0].why)); s.over = 0; s.rep = 30; }
+  }
+  // for the biggest network: estimated demand/supply per day vs actually made per day
+  function diag(made0, days) {
+    G.ensureNets(); const s = S(), cnt = {};
+    for (const t of towns()) if (t.net >= 0) cnt[t.net] = (cnt[t.net] || 0) + 1;
+    const net = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], { dem, sup } = balance(net);
+    return Object.keys(dem).map(g => `${g} ${Math.round(dem[g] * DAY)}/${Math.round((sup[g] || 0) * DAY)}/${Math.round(((s.stats.made[g] || 0) - (made0[g] || 0)) / Math.max(1, days))}`).join(' ');
+  }
+  // upgrade buildings that run flat out, when there's money for it
+  function upgrades() {
+    const s = S();
+    for (const b of s.bld) if (b.kind === 'depot' && b.lvl < 3 && s.money > 2500) G.upgradeBuilding(b);
+
+  }
+  // run a chapter: up to `max` days, building as it goes. Returns a row for the table.
+  function chapter(ch, max) {
+    const s = S(), t0 = s.t, g0 = B.grant, del0 = Object.values(s.stats.del).reduce((a, b) => a + b, 0), sp0 = s.stats.spoiled, m0 = s.money;
+    B.minRep = s.rep; B.overs = 0; B.rep = {}; B.idle = 0; B.trk = 0; const made0 = Object.assign({}, s.stats.made);
+    let natural = 0;
+    for (let d = 0; d < max; d++) {
+      if (s.chapter !== ch || s.won) { natural = 1; break; }
+      day(); if (d % 3 === 2) upgrades();
+      const r = run(60); if (r === 'over') { B.overs++; B.log.push('game over day ' + s.day + ': ' + (s.log[0] && s.log[0].why)); s.over = 0; s.rep = 30; }
+      if (s.chapter !== ch || s.won) { natural = 1; break; }
+    }
+    const C = CHAPTERS[ch - 1];
+    const row = { ch, days: Math.round((s.t - t0) / DAY), limit: C.days, natural, goals: (s.chapter !== ch || s.won) ? C.goals.length + '/' + C.goals.length : s.cdone.filter(Boolean).length + '/' + C.goals.length,
+      grant: B.grant - g0, money: Math.round(s.money), rep: Math.round(s.rep), minRep: Math.round(B.minRep), overs: B.overs,
+      del: Object.values(s.stats.del).reduce((a, b) => a + b, 0) - del0, spoil: s.stats.spoiled - sp0, towns: s.bld.filter(b => b.kind === 'town').map(b => b.lvl).join(''), idle: Math.round(100 * B.idle / Math.max(1, B.trk)) + '% of ' + s.trucks.length, diag: diag(made0, (s.t - t0) / DAY), repLoss: Object.entries(B.rep).sort((a, b) => a[1] - b[1]).slice(0, 6).map(e => e[0] + ' ' + e[1]).join(' | ') };
+    if (s.chapter === ch && !s.won) { row.missing = C.goals.filter((_, i) => !s.cdone[i]).map(G => G.t).join('; '); if (ch < CHAPTERS.length) G.completeChapter(); }
+    return row;
+  }
+  // scripted set-up steps pay through fund() too, so the table counts what they needed
+  for (const f of ['near', 'nearIn', 'nearT', 'gat']) { const o = H[f]; H[f] = (k, ...a) => { fund(KINDS[k].cost + 300); return o(k, ...a); }; }
+  const pl = G.planLink; G.planLink = (t, a, b) => { if (a && b) { const p = pl(t, a, b); if (p && p.reason && /money/i.test(p.reason)) { fund(p.cost || 5000, 'link ' + t); return pl(t, a, b); } return p; } return pl(t, a, b); };
+  return { B, fund, balance, build, day, chapter, upgrades };
+})();

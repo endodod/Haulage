@@ -179,6 +179,8 @@ Data-driven `diff` per chapter in `CHAPTERS`: longer deadlines, faster-growing g
 
 ## 12. Balance pass with the 10-chapter bot `[ ]`
 
+_In progress (paused 2026-12-14 23:58, branch `claude/project-thread-kiii4e`, not on main): `tools/playtest/bot.js` is the auto-build bot and `campaign.js` prints a table per chapter. **Ready and tested (full suite passes):** workshops now hold two truckloads (`inCap` 12+6/lvl, `LV.cap` [10,15,20]). Before this they held one load and sat idle, which starved towns from ch. 4. With it the bot kept rep 90-100 through ch. 4 and finished every chapter, until point 49 landed. **Open:** since the point 49 upkeep surcharge, big networks go into debt from ch. 5 (the bot has 300+ assets, so ×3-6 upkeep). Next: soften `NET_FREE`/`NET_K` in `finance.js` or make the bot leaner, fix ch. 6 (tools to Stonebridge) and ch. 9 (Vinerest), then merge. The last bot tweak in `bot.js` (upgrade before build, fewer depots) made it worse; revert the depot rule._
+
 Extend `tools/playtest/campaign.js` to all 10 chapters and record days used, ending money and reputation per chapter in a table; tune until each chapter is beatable. Depends on: 11.
 
 Also balance everything the new features added, in a full campaign:
