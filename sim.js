@@ -90,7 +90,10 @@ function newGame(mode, rival) {
   worldInit();
 }
 // one day of statistics; per-good and per-town counts feed the statistics screen
-function freshToday() { return { inc: 0, del: 0, spoil: 0, toll: 0, g: {}, tw: {}, sp: {} }; }
+function freshToday() { return { inc: 0, del: 0, spoil: 0, toll: 0, g: {}, tw: {}, sp: {}, mk: {}, us: {}, rv: {}, lo: {} }; }
+// per-good daily counters for the statistics screen's resource tab (stats.js): made, used by workshops, income, lost
+function madeAdd(g, n) { add(S.stats.made, g, n); add(S.today.mk, g, n); }
+function lostAdd(g, n) { S.stats.lost = (S.stats.lost || 0) + n; if (g && n > 0) add(S.today.lo, g, n); }
 function freshStats() { return { tolls: 0, del: {}, town: {}, made: {}, tg: {}, spoiled: 0, spoilBy: {}, lost: 0, wintersOk: 0, whMax: 0, contractsDone: 0, contractsFailed: 0, events: 0 }; }
 // all money the company earns goes through here (feeds the income ticker and the ledger)
 // lump = one-off bonus (goal, chapter): counts as earned, but not in the "/ min" rate
@@ -194,7 +197,7 @@ function removeBuilding(b) {
   // links (goods still on the line end up at the far station)
   if (b.link) { const L = lineOf(b); if (L && L.stops.length > 2) { if (removeStop(L, b)) removeLink(L); } else removeLink(L); }
   const lost = isPort(b.kind) ? Math.floor(sum(b.recv) + sum(b.sendQ)) : b.kind === 'warehouse' ? Math.floor(sum(b.store)) : 0;
-  if (lost > 0) { S.stats.lost = (S.stats.lost || 0) + lost; HOOK.toast(`${lost} stored goods were lost with the ${KINDS[b.kind].name.toLowerCase()}`, 'bad'); }
+  if (lost > 0) { for (const m of isPort(b.kind) ? [b.recv, b.sendQ] : [b.store]) for (const g in m || {}) if (m[g] >= 1) add(S.today.lo, g, Math.floor(m[g])); S.stats.lost = (S.stats.lost || 0) + lost; HOOK.toast(`${lost} stored goods were lost with the ${KINDS[b.kind].name.toLowerCase()}`, 'bad'); }
   // trucks of this depot
   for (const tr of S.trucks.slice()) {
     if (tr.depot === b.id) { cancelJob(tr); if (tr.cargo) loseCargo(tr); S.trucks.splice(S.trucks.indexOf(tr), 1); }
@@ -597,7 +600,7 @@ function redirectCargo(tr) {
 }
 function loseCargo(tr) {
   if (!tr.cargo) return;
-  S.stats.lost = (S.stats.lost || 0) + tr.cargo.n;
+  lostAdd(tr.cargo.g, tr.cargo.n);
   HOOK.toast(`${tr.cargo.n} ${GOODS[tr.cargo.g].name} lost — the truck had nowhere left to take it`, 'bad');
   tr.cargo = null;
 }
@@ -1251,7 +1254,7 @@ function updateBuilding(b, dt) {
     b.state = sm ? 'work' : caveIn(b) ? 'cavein' : hazardStop(b) ? 'fire' : 'frozen';
     b.prog += dt / K.time * b.mult * LV.speed[b.lvl - 1] * (S.research.tools ? 1.25 : 1) * sm * staffMult(b) * chainsSpeed(b);
     if (sm) b.wk = (b.wk || 0) + dt;
-    if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; add(S.stats.made, K.out, 1); chainsMade(b); depDig(b); }
+    if (b.prog >= 1) { b.prog = 0; b.out++; b.made++; madeAdd(K.out, 1); chainsMade(b); depDig(b); }
   } else if (isMake(b.kind)) {
     if (!b.busy) {
       let ok = true; for (const g in K.inp) if ((b.inp[g] || 0) < K.inp[g]) ok = false;
@@ -1267,7 +1270,7 @@ function updateBuilding(b, dt) {
     if (b.prog >= 1) {
       if (b.out >= prodCap(b)) { b.prog = 1; b.state = 'full'; return; }
       b.prog = 0; b.busy = false; b.made++;
-      if (!chainsCraft(b)) { b.out++; add(S.stats.made, K.out, 1); if (b.fineUse) { b.fineOut = (b.fineOut || 0) + 1; b.fineUse = 0; } } // a weaver with dye makes fine cloth (chains.js)
+      if (!chainsCraft(b)) { b.out++; madeAdd(K.out, 1); if (b.fineUse) { b.fineOut = (b.fineOut || 0) + 1; b.fineUse = 0; } } // a weaver with dye makes fine cloth (chains.js)
       chainsMade(b);
     }
   } else if (b.kind === 'town') {
@@ -1474,6 +1477,19 @@ function repChange(n, why) {
   if (S.rep <= 0) { S.over = 1; HOOK.sound('fail'); HOOK.gameOver(why); }
 }
 const HIST_MAX = 400;
+// goods you hold right now, per good: at producers and workshops, in warehouses and stations, on trucks and line vehicles
+function stockNow() {
+  const o = {}, put = (g, n) => { if (g && n > 0) add(o, g, n); }, all = m => { for (const g in m || {}) put(g, m[g]); };
+  for (const b of S.bld) {
+    if (b.kind === 'town') continue;
+    const K = KINDS[b.kind]; if (K && K.out && typeof b.out === 'number') put(K.out, b.out);
+    all(b.by); all(b.inp); all(b.store); all(b.sendQ); all(b.recv);
+  }
+  for (const tr of S.trucks) if (tr.cargo) put(tr.cargo.g, tr.cargo.n);
+  for (const L of S.links) if (L.veh) all(L.veh.cargo);
+  for (const g in o) { o[g] = Math.round(o[g]); if (!o[g]) delete o[g]; }
+  return o;
+}
 // fleet and network size, recorded once a day for the statistics screen
 function fleetNow() {
   const f = { tr: S.trucks.length, idle: 0, ln: S.links.length, bld: 0, v: {} };
@@ -1485,7 +1501,7 @@ function fleetNow() {
 function dayTick() {
   const u = upkeepPerDay(); S.money -= u; S.spent += u; S.upkeepLast = u;
   const T0 = S.today;
-  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, fl: fleetNow() });
+  S.hist.push({ d: S.day - 1, ch: isFree() ? 0 : S.chapter, inc: Math.round(T0.inc), upk: u, del: T0.del, spoil: T0.spoil, rep: Math.round(S.rep), toll: T0.toll || 0, m: Math.round(S.money), g: T0.g || {}, tw: T0.tw || {}, sp: T0.sp || {}, mk: T0.mk || {}, us: T0.us || {}, rv: T0.rv || {}, lo: T0.lo || {}, st: stockNow(), fl: fleetNow() });
   if (S.hist.length > HIST_MAX) S.hist.shift();
   econDay(); // loan interest, market prices (econ.js)
   finDay(u, (S.hist[S.hist.length - 1] || {}).int || 0); creditorsDay(); // quarter report, creditors (finance.js)

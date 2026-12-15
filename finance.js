@@ -42,7 +42,7 @@ function finInit() {
   if (F.q == null) F.q = 0;
   return F;
 }
-function finSale(g, pay) { if (pay > 0) add(finInit().rev, g, pay); }
+function finSale(g, pay) { if (pay > 0) { add(finInit().rev, g, pay); add(S.today.rv, g, pay); } }
 // a workshop used its recipe: remember which goods fed which product, to split the input chains' costs
 function finUse(b) {
   const K = KINDS[b.kind]; if (!K.inp || !K.out) return;

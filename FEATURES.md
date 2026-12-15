@@ -19,7 +19,7 @@ The working list for Little Haulage. When the user says "continue working", take
 ## 65. EMERGENCY bug: trucks get stuck on a road corner `[ ]` (user report 2026-12-14)
 Three trucks jammed at a bend in a road and stopped moving (screenshot: `docs/bug-trucks-stuck-corner.png`; trucks bunched on the inside of a 90° corner next to two farms and a workshop). Find why trucks at a corner stop for good (truck-to-truck blocking/spacing, a deadlock where each waits for the one ahead, or congestion/road-wear/heavy-bridge slowdowns multiplying to zero), fix it, and add a playtest that drives several trucks through a tight corner and checks they all get through.
 
-## 66. Per-resource tab in the statistics screen `[ ]` PRIORITY (user request 2026-12-14)
+## ~~66. Per-resource tab in the statistics screen~~ `[x]` PRIORITY (user request 2026-12-14), done: statistics screen (`T`) has Overview / Per resource tabs; pick a good to see made, used by workshops, delivered, spoiled or lost, income and stock per day, plus the buildings that make and use it, towns that want it and deliveries per town. New daily fields in `S.hist` (`mk`, `us`, `rv`, `lo`, `st`; older days just lack them), `madeAdd` / `lostAdd` / `stockNow` in `sim.js`, UI `resStats` in `stats.js`, test in `tools/playtest/ui-qol.js`.
 A new tab in the statistics screen (`T`, `stats.js`): pick a resource and see its numbers over time: made, used by workshops, delivered to towns, stockpiled, spoiled or lost, and income from it, plus which buildings make and use it.
 
 ## 67. Per-second rates in each building's panel `[ ]` PRIORITY (user request 2026-12-14)

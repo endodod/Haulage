@@ -43,6 +43,19 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(await ev(() => document.getElementById('modal').classList.contains('hidden')), 'Esc closes it');
   await pg.click('#btnStats'); await pg.waitForTimeout(200);
   ok(await kind() === 'stats', 'button opens it');
+  // per-resource tab (point 66)
+  await pg.click('[data-stab="res"]'); await pg.waitForTimeout(200);
+  const rs = await ev(() => { const m = document.getElementById('modal'), h = H.G.S.hist[H.G.S.hist.length - 1];
+    return { chips: [...m.querySelectorAll('[data-sgood]')].map(b => b.dataset.sgood), on: (m.querySelector('[data-sgood].on') || {}).dataset, txt: m.textContent, svg: m.querySelectorAll('svg.lchart').length,
+      wheatMade: H.G.S.hist.reduce((a, d) => a + ((d.mk || {}).wheat || 0), 0), wheatUsed: H.G.S.hist.reduce((a, d) => a + ((d.us || {}).wheat || 0), 0), st: h.st, rv: h.rv }; });
+  ok(rs.chips.includes('wheat') && rs.chips.includes('bread'), `resource chips list wheat and bread (${rs.chips.join(',')})`);
+  ok(rs.wheatMade > 0 && rs.wheatUsed > 0 && rs.st && rs.rv, `daily entries record made ${rs.wheatMade} / used ${rs.wheatUsed} / stock / income per good`);
+  ok(rs.svg >= 3 && /Made by/.test(rs.txt) && /Used by/.test(rs.txt) && /Farm/.test(rs.txt + '') , 'resource tab shows charts and made-by / used-by');
+  await pg.click('[data-sgood="bread"]'); await pg.waitForTimeout(200);
+  const rb = await ev(() => document.getElementById('modal').textContent);
+  ok(/Bakery/.test(rb) && /Delivered to towns/.test(rb), 'picking bread shows the bakery as maker');
+  await pg.screenshot({ path: 'v_stats_res.png' });
+  await pg.click('[data-stab="all"]'); await pg.waitForTimeout(100);
   await pg.keyboard.press('Escape');
   // chapter summary + save/load
   await ev(() => { H.G.completeChapter(); });

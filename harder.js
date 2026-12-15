@@ -211,7 +211,7 @@ function banditTick(dt) {
     const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y) || !remoteRoad(idx(x, y))) continue;
     if (Math.random() >= BAND_RATE * step / DAY) continue;
     const n = Math.ceil(tr.cargo.n / 2); tr.cargo.n -= n;
-    S.stats.robbed = (S.stats.robbed || 0) + n; S.stats.lost = (S.stats.lost || 0) + n;
+    S.stats.robbed = (S.stats.robbed || 0) + n; lostAdd(tr.cargo.g, n);
     HOOK.float(tr.x, tr.y - 12, `Robbed! −${n}`, '#c0392b', 'money');
     if (S.t - (S.banditToastT || -1e9) < DAY) continue; // at most one toast a day; the float still shows
     S.banditToastT = S.t; HOOK.sound('hazard');

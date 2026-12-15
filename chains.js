@@ -11,7 +11,7 @@ function chainsMade(b) {
   for (const g in K.by) {
     if ((b.by[g] || 0) >= prodCap(b)) continue;
     b.byF[g] = (b.byF[g] || 0) + K.by[g];
-    while (b.byF[g] >= 1) { b.byF[g] -= 1; add(b.by, g, 1); add(S.stats.made, g, 1); }
+    while (b.byF[g] >= 1) { b.byF[g] -= 1; add(b.by, g, 1); madeAdd(g, 1); }
   }
 }
 
@@ -118,7 +118,7 @@ function chainsCraft(b) {
   if (b.kind !== 'weaver' || !((b.inp.dye || 0) >= 1) || !S.research.dyeing) return false;
   if (!b.by) b.by = {};
   if ((b.by.finecloth || 0) >= prodCap(b)) return false;
-  add(b.inp, 'dye', -1); add(b.by, 'finecloth', 1); add(S.stats.made, 'finecloth', 1);
+  add(b.inp, 'dye', -1); add(b.by, 'finecloth', 1); madeAdd('finecloth', 1);
   return true;
 }
 
@@ -241,7 +241,7 @@ function chainsConsume(b) {
   let save = null;
   if (b.spec === 'eff') { b.effN = (b.effN || 0) + 1; if (b.effN % 3 === 0) save = Object.keys(K.inp).sort((x, y) => K.inp[y] - K.inp[x])[0]; }
   let used = 0;
-  for (const g in K.inp) { const n = K.inp[g] - (g === save ? 1 : 0); add(b.inp, g, -n); used += n; }
+  for (const g in K.inp) { const n = K.inp[g] - (g === save ? 1 : 0); add(b.inp, g, -n); used += n; if (n > 0) add(S.today.us, g, n); }
   if ((b.fineIn || 0) >= 1) { b.fineIn = Math.max(0, b.fineIn - used); b.fineUse = 1; }
 }
 // a truck loading the main product of a fine gatherer, or fine goods a workshop made
