@@ -1,4 +1,4 @@
-// Point 118: only the first town stands at the start; every other town is a town site that is founded
+// Point 119: only the first town stands at the start; every other town is a town site that is founded
 // by delivering goods (TOWNS[].found). Sites pay the usual price, count for goals, and their settlers work nearby.
 const { chromium } = require('playwright');
 const fs = require('fs');

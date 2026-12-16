@@ -50,7 +50,16 @@ function block(g, x, y, w, d, H, roof, wall, gable) {
   g.fillStyle = shade(roof, -.18); rr(g, x - 1.5, y + rh - 3, w + 3, 3, 2); g.fill();
 }
 function door(g, x, y, w, h, c) { g.fillStyle = c || '#8a6a52'; rr(g, x, y, w, h, 2); g.fill(); }
-function win(g, x, y) { g.fillStyle = '#9fd0e4'; rr(g, x, y, 5, 4, 1.5); g.fill(); }
+function win(g, x, y) { g.fillStyle = '#9fd0e4'; rr(g, x, y, 5, 4, 1.5); g.fill(); if (cam.z > .8) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + 1, y + .8, 1.4, 1.6); } }
+// 118.7: a house window, with a flower box under it when zoomed in
+const BOX_FLOWERS = ['#f07a8a', '#f4c64e', '#e9e3f7', '#ef9a5a'];
+function hwin(g, x, y, seed) {
+  win(g, x, y);
+  if (cam.z < .75) return;
+  g.fillStyle = '#9c7350'; g.fillRect(x - .6, y + 4, 6.2, 1.6);
+  g.fillStyle = '#7fb466'; g.fillRect(x - .2, y + 3.2, 5.4, 1);
+  g.fillStyle = BOX_FLOWERS[(seed * 4) | 0]; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + .6 + k * 1.9, y + 3.4, .8, 0, 7); g.fill(); }
+}
 // a tiny worker, seen from above (45.B1 work animations)
 function worker(g, x, y, c) { g.fillStyle = 'rgba(60,45,30,.2)'; g.beginPath(); g.ellipse(x + 1, y + 3.5, 3, 1.5, 0, 0, 7); g.fill(); g.fillStyle = c || '#6f8fb8'; rr(g, x - 2.5, y - 2, 5, 6, 2.5); g.fill(); g.fillStyle = '#f2cfa8'; g.beginPath(); g.arc(x, y - 3.2, 2.2, 0, 7); g.fill(); }
 function circ(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
@@ -487,13 +496,13 @@ function drawHouse(g, p, t, lvl) {
   if (kind === 'ell') {
     block(g, cx - w / 2, cy - d / 2, w * .62, d, 6, p.c, wall);
     block(g, cx - w / 2 + w * .5, cy - d / 2 + d * .35, w * .5, d * .65, 5, shade(p.c, -.08), wall);
-    door(g, cx - w / 2 + 4, cy + d / 2 - 6, 4, 5);
+    door(g, cx - w / 2 + 4, cy + d / 2 - 6, 4, 5); hwin(g, cx + w * .12, cy + d / 2 - 7, p.s);
   } else if (kind === 'cottage') {
     const ww = w * .8;
     g.fillStyle = '#a9cf86'; rr(g, cx - w / 2 - 1, cy + d / 2 - 3, w + 2, 6, 3); g.fill();
     circ(g, cx - w / 2 + 2, cy + d / 2, 1.6, '#f2a6b8'); circ(g, cx + w / 2 - 2, cy + d / 2 + 1, 1.6, '#f4d36a');
     block(g, cx - ww / 2, cy - d / 2, ww, d - 2, 5, p.c, wall);
-    door(g, cx - 2, cy + d / 2 - 8, 4, 5);
+    door(g, cx - 2, cy + d / 2 - 8, 4, 5); if (cam.z > .75) hwin(g, cx + ww / 2 - 6.5, cy + d / 2 - 9, p.s);
   } else if (kind === 'shop') {
     block(g, cx - w / 2, cy - d / 2, w, d, 7, p.c, wall);
     const aw = shade(p.c, -.18);
@@ -506,51 +515,81 @@ function drawHouse(g, p, t, lvl) {
     door(g, cx - 2, cy + d / 2 - 5, 4, 5);
   } else {
     block(g, cx - w / 2, cy - d / 2, w, d, 6, p.c, wall);
-    door(g, cx - 2, cy + d / 2 - 6, 4, 5);
+    door(g, cx - 2, cy + d / 2 - 6, 4, 5); hwin(g, cx - w / 2 + 2.5, cy + d / 2 - 7, p.s); hwin(g, cx + w / 2 - 7.5, cy + d / 2 - 7, (p.s * 7) % 1);
   }
-  if (p.s > .6 && kind !== 'shop') { g.fillStyle = '#c9b9a5'; rr(g, cx + w / 2 - 7, cy - d / 2 - 2 - (kind === 'tall' ? 4 : 0), 4, 6, 1); g.fill(); }
+  if (p.s > .6 && kind !== 'shop') {
+    const chx = cx + w / 2 - 5, chy = cy - d / 2 - 2 - (kind === 'tall' ? 4 : 0);
+    g.fillStyle = '#c9b9a5'; rr(g, chx - 2, chy, 4, 6, 1); g.fill();
+    // 118.4: a lazy curl of chimney smoke, drawn from the clock (no particles)
+    if (cam.z > .6 && sc === 1) for (let k = 0; k < 3; k++) {
+      const u = (t * .35 + p.s * 5 + k / 3) % 1;
+      g.fillStyle = `rgba(250,248,244,${.55 * (1 - u) * smooth(0, .12, u)})`;
+      g.beginPath(); g.arc(chx + u * 7 + Math.sin(u * 6 + p.s * 9) * 1.5, chy - 1 - u * 15, 1.8 + u * 3, 0, 7); g.fill();
+    }
+  }
   if (sc !== 1) g.restore();
 }
-function drawTree(g, tr, snow) {
-  g.fillStyle = 'rgba(60,80,40,.18)'; g.beginPath(); g.ellipse(tr.x + 2, tr.y + tr.r * .7, tr.r * .95, tr.r * .5, 0, 0, 7); g.fill();
+// 118.2: fuller trees. One description of a tree's shapes, used live (drawn per tree, back to front) and
+// batched for the zoomed-out composites. `E(layer, colour, kind, a..)` gets each shape: kind 'c' circle
+// (x, y, r), 'e' ellipse (x, y, rx, ry), 'p' pine tier (x, y, w, r), 'r' rect (x, y, w, h)
+const LEAF = [['#76ad62', '#86ba6c', '#6ba35c'], ['#d9893e', '#e2ad48', '#c9663c']];
+function treeShapes(tr, snow, E) {
+  const r = tr.r, x = tr.x, y = tr.y;
+  E(0, 'rgba(60,80,40,.2)', 'e', x + 2.5, y + r * .72, r * 1.05, r * .5);
   if (tr.pine) {
-    const c = tr.s < .5 ? '#4f8f6a' : '#5c9a72', r = tr.r * 1.05;
-    for (let k = 0; k < 2; k++) {
-      const yy = tr.y - k * r * .55, ww = r * (1 - k * .3);
-      g.fillStyle = k ? shade(c, .12) : c;
-      g.beginPath(); g.moveTo(tr.x - ww, yy + r * .45); g.quadraticCurveTo(tr.x, yy + r * .7, tr.x + ww, yy + r * .45); g.lineTo(tr.x, yy - r * .9); g.closePath(); g.fill();
-      if (snow) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.moveTo(tr.x - ww * .35, yy - r * .3); g.lineTo(tr.x, yy - r * .9); g.lineTo(tr.x + ww * .35, yy - r * .3); g.closePath(); g.fill(); }
+    const c = tr.s < .5 ? '#4f8f6a' : '#5c9a72', R = r * 1.05;
+    E(1, '#7a5a3e', 'r', x - 1.2, y + R * .3, 2.4, R * .45);
+    for (let k = 0; k < 3; k++) {
+      const yy = y + R * .1 - k * R * .42, ww = R * (1.02 - k * .26);
+      E(2 + k, k === 0 ? shade(c, -.1) : k === 1 ? c : shade(c, .13), 'p', x, yy, ww, R * .78);
+      if (snow) E(5, 'rgba(255,255,255,.85)', 's', x, yy, ww, R * .78);
     }
     return;
   }
-  const c = treeAutumn && !snow ? (tr.s < .33 ? '#d9893e' : tr.s < .66 ? '#e2ad48' : '#c9663c') : tr.s < .33 ? '#76ad62' : tr.s < .66 ? '#86ba6c' : '#6ba35c';
-  circ(g, tr.x, tr.y, tr.r, c);
-  circ(g, tr.x - tr.r * .3, tr.y - tr.r * .35, tr.r * .45, snow ? '#f4f6f6' : shade(c, .22));
+  const c = LEAF[treeAutumn && !snow ? 1 : 0][tr.s < .33 ? 0 : tr.s < .66 ? 1 : 2], cy = y - r * .2, f = tr.s * 6.28;
+  E(1, '#8a6748', 'r', x - 1.3, y + r * .2, 2.6, r * .5);
+  E(2, shade(c, -.14), 'c', x, cy + r * .12, r * .95);
+  E(3, c, 'c', x - r * .42, cy - r * .02, r * .6);
+  E(3, c, 'c', x + r * .4 + Math.cos(f) * r * .06, cy + r * .02, r * .58);
+  E(3, c, 'c', x + Math.sin(f) * r * .08, cy - r * .42, r * .64);
+  E(4, snow ? '#f4f6f6' : shade(c, .2), 'c', x - r * .28, cy - r * .55, r * .34);
+  if (!snow && cam.z > .7 && tr.s > .82) E(5, tr.s > .91 ? '#f07a6a' : '#fbe7a8', 'c', x + r * .3, cy - r * .2, 1.3); // the odd apple or blossom
+}
+function shapeTo(p, k, a, b, c, d) {
+  if (k === 'c') { p.moveTo(a + c, b); p.arc(a, b, c, 0, 7); }
+  else if (k === 'e') { p.moveTo(a + c, b); p.ellipse(a, b, c, d, 0, 0, 7); }
+  else if (k === 'r') p.rect(a, b, c, d);
+  else if (k === 'p') { p.moveTo(a - c, b + d * .45); p.quadraticCurveTo(a, b + d * .7, a + c, b + d * .45); p.lineTo(a, b - d * .9); p.closePath(); }
+  else if (k === 's') { p.moveTo(a - c * .35, b - d * .3); p.lineTo(a, b - d * .9); p.lineTo(a + c * .35, b - d * .3); p.closePath(); }
+}
+// 118.4: town plots that have no house yet are gardens: a vegetable patch, a lawn with a hedge and a fruit tree, or a flower bed
+function drawGarden(g, p) {
+  const h = hash2(p.x * 3 + 7, p.y * 5 + 1); if (h > .7) return;
+  const x = p.x * TS, y = p.y * TS, snow = winterAmt() > .5, ox = (hash2(p.y, p.x * 9) - .5) * 8, oy = (hash2(p.x * 9, p.y) - .5) * 8;
+  if (h < .25) { // vegetable patch: soil with rows of greens
+    const vx = x + 10 + ox, vy = y + 11 + oy;
+    g.fillStyle = 'rgba(70,55,35,.12)'; rr(g, vx + 1, vy + 2, 20, 16, 4); g.fill();
+    g.fillStyle = snow ? '#ebe8e3' : '#c4a079'; rr(g, vx, vy, 20, 16, 4); g.fill();
+    if (!snow) for (let k = 0; k < 3; k++) { g.fillStyle = k % 2 ? '#8cbc68' : '#76a85a'; for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(vx + 3.5 + j * 4.3, vy + 3.5 + k * 4.5, 1.6, 0, 7); g.fill(); } }
+  } else if (h < .5) { // a fruit tree with a bit of hedge
+    if (!snow) { g.fillStyle = '#82b366'; rr(g, x + 6 + ox, y + TS - 11 + oy * .3, 18, 5, 2.5); g.fill(); g.fillStyle = '#95c378'; rr(g, x + 6 + ox, y + TS - 11 + oy * .3, 18, 2.4, 1.2); g.fill(); }
+    drawTree(g, { x: x + TS * .55 + ox, y: y + TS * .42 + oy * .5, r: 6, s: .83 + h * .3, pine: false }, snow);
+  } else { // flower bed
+    g.fillStyle = snow ? '#eceeee' : '#a3c682'; g.beginPath(); g.ellipse(x + TS / 2 + ox, y + TS / 2 + oy, 8, 5.5, 0, 0, 7); g.fill();
+    if (!snow) for (let k = 0; k < 8; k++) { const a = k * 2.4 + h * 9, r0 = 1.5 + (k % 3) * 2; g.fillStyle = BOX_FLOWERS[k % 4]; g.beginPath(); g.arc(x + TS / 2 + ox + Math.cos(a) * r0 * 1.3, y + TS / 2 + oy + Math.sin(a) * r0 * .75, 1.3, 0, 7); g.fill(); }
+  }
+}
+function drawTree(g, tr, snow) {
+  treeShapes(tr, snow, (l, col, k, a, b, c, d) => { g.fillStyle = col; g.beginPath(); shapeTo(g, k, a, b, c, d); g.fill(); });
 }
 
 // the same trees as drawTree, batched into one path per layer and colour (a handful of fills instead of
 // several per tree); used for the zoomed-out composites, where a tree is a few pixels and the paint order
 // between neighbouring crowns doesn't show
 function drawTreesBatched(g, trees, snowAll) {
-  const L = [new Map(), new Map(), new Map(), new Map()];
-  const P = (l, c) => { let p = L[l].get(c); if (!p) L[l].set(c, p = new Path2D()); return p; };
-  const sh = P(0, 'rgba(60,80,40,.18)');
-  for (const tr of trees) {
-    const snow = snowAll || (tr.pine && tr.snowy);
-    sh.moveTo(tr.x + 2 + tr.r * .95, tr.y + tr.r * .7); sh.ellipse(tr.x + 2, tr.y + tr.r * .7, tr.r * .95, tr.r * .5, 0, 0, 7);
-    if (tr.pine) {
-      const c = tr.s < .5 ? '#4f8f6a' : '#5c9a72', r = tr.r * 1.05;
-      for (let k = 0; k < 2; k++) {
-        const yy = tr.y - k * r * .55, ww = r * (1 - k * .3), p = P(1 + k, k ? shade(c, .12) : c);
-        p.moveTo(tr.x - ww, yy + r * .45); p.quadraticCurveTo(tr.x, yy + r * .7, tr.x + ww, yy + r * .45); p.lineTo(tr.x, yy - r * .9); p.closePath();
-        if (snow) { const q = P(3, 'rgba(255,255,255,.85)'); q.moveTo(tr.x - ww * .35, yy - r * .3); q.lineTo(tr.x, yy - r * .9); q.lineTo(tr.x + ww * .35, yy - r * .3); q.closePath(); }
-      }
-      continue;
-    }
-    const c = treeAutumn && !snow ? (tr.s < .33 ? '#d9893e' : tr.s < .66 ? '#e2ad48' : '#c9663c') : tr.s < .33 ? '#76ad62' : tr.s < .66 ? '#86ba6c' : '#6ba35c';
-    const a = P(1, c); a.moveTo(tr.x + tr.r, tr.y); a.arc(tr.x, tr.y, tr.r, 0, 7);
-    const hx = tr.x - tr.r * .3, hy = tr.y - tr.r * .35, b = P(2, snow ? '#f4f6f6' : shade(c, .22)); b.moveTo(hx + tr.r * .45, hy); b.arc(hx, hy, tr.r * .45, 0, 7);
-  }
+  const L = [0, 1, 2, 3, 4, 5].map(() => new Map());
+  const E = (l, c, k, a, b, cc, d) => { let p = L[l].get(c); if (!p) L[l].set(c, p = new Path2D()); shapeTo(p, k, a, b, cc, d); };
+  for (const tr of trees) treeShapes(tr, snowAll || (tr.pine && tr.snowy), E);
   for (const m of L) for (const [c, p] of m) { g.fillStyle = c; g.fill(p); }
 }
 // upgrade level shows on the lot (45.B3): level 2 adds a fence and a flower bed, level 3 a flagpole
@@ -984,9 +1023,12 @@ function drawRoadChunks(g, es, cz) {
   // bridges underneath
   each('bridges', bridgeUnder);
   g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; st('path');
-  g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; st('path');
-  if (paved && cz > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); st('path'); g.setLineDash([]); }
+  // 118.3: a soft verge where the road meets the grass, warm stone paving, wheel ruts on dirt
+  g.strokeStyle = 'rgba(70,96,46,.14)'; g.lineWidth = 31; st('path');
+  g.strokeStyle = paved ? '#c4b8a2' : '#c9ad82'; g.lineWidth = 24; st('path');
+  g.strokeStyle = paved ? '#f3ebdc' : '#e9d6ab'; g.lineWidth = 19.5; st('path');
+  if (paved && cz > .55) { g.strokeStyle = 'rgba(196,180,150,.65)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); st('path'); g.setLineDash([]); }
+  else if (!paved && cz > .55) { g.strokeStyle = 'rgba(176,146,104,.35)'; g.lineWidth = 12; st('path'); g.strokeStyle = '#e9d6ab'; g.lineWidth = 9; st('path'); }
   each('bridges', bridgeDeck); // point 94: bridges get their own deck over the road
   // highways: wider, darker asphalt with a double centre line
   if (any('hw')) {
@@ -1423,13 +1465,16 @@ function compositeChunk(k, l, img) {
   return c;
 }
 function drawTrees(g, tx0, ty0, tx1, ty1, snowy) {
-  if (compOn) { for (const k of compMissing) for (const tr of chunkTrees(k)) if (!treeBlocked(tr)) drawTree(g, tr, snowy || (tr.pine && tr.snowy)); return; } // the rest is in the terrain composites
+  if (compOn) { for (const k of compMissing) drawTreesBatched(g, chunkTrees(k).filter(tr => !treeBlocked(tr)), snowy); return; } // the rest is in the terrain composites
+  const list = [];
   for (const tr of W.trees) {
     const x = tr.x / TS, y = tr.y / TS;
     if (x < tx0 || x > tx1 || y < ty0 || y > ty1) continue;
-    if (treeBlocked(tr)) continue;
-    drawTree(g, tr, snowy || (tr.pine && tr.snowy));
+    if (!treeBlocked(tr)) list.push(tr);
   }
+  // up close each tree is drawn on its own, back to front; further out they are batched by layer (a few fills in all)
+  if (cam.z >= 1) for (const tr of list) drawTree(g, tr, snowy || (tr.pine && tr.snowy));
+  else drawTreesBatched(g, list, snowy);
 }
 
 const makeSnowMask = () => landMask(i => W.ter[i] === WATER ? [255, 255, 255, 0] : [250, 252, 255, W.ter[i] === MTN ? 200 : 150]);
@@ -1888,6 +1933,47 @@ function drawBuildingShadows(g, vis) {
   }
 }
 // morning mist: soft white banks over water and low land just after dawn
+// 118.6: a little life: butterflies over the meadows and flocks of birds overhead, from the clock alone
+const BFLY = ['#f6e27a', '#fbfbf4', '#f2a0b8', '#a9c8f2', '#f4a65a'];
+function drawCritters(g, t, tx0, ty0, tx1, ty1) {
+  const night = typeof nightAmt === 'function' ? nightAmt() : 0;
+  if (night > .4 || S.winter) return;
+  const C = 6;
+  if (cam.z > .7) for (let cy = Math.floor(ty0 / C); cy <= ty1 / C; cy++) for (let cx = Math.floor(tx0 / C); cx <= tx1 / C; cx++) {
+    const h = hash2(cx * 13 + 5, cy * 7 + 3); if (h > .45) continue;
+    const ph = t * (.25 + h * .3) + h * 40, bx = (cx + .5 + Math.sin(ph) * 1.6 + Math.sin(ph * 2.3) * .5) * TS, by = (cy + .5 + Math.cos(ph * .8) * 1.4) * TS;
+    const tx = Math.floor(bx / TS), ty = Math.floor(by / TS); if (!inb(tx, ty) || W.ter[idx(tx, ty)] !== LAND || S.occ[idx(tx, ty)] || S.road[idx(tx, ty)]) continue;
+    const f = Math.abs(Math.sin(t * 14 + h * 50)), c = BFLY[(h * 11 | 0) % 5];
+    g.fillStyle = 'rgba(60,70,40,.15)'; g.beginPath(); g.arc(bx + 4, by + 9, 1.6, 0, 7); g.fill();
+    g.fillStyle = c; g.beginPath(); g.ellipse(bx - 1.6 * f, by, 1.8 * f + .3, 1.5, 0, 0, 7); g.ellipse(bx + 1.6 * f, by, 1.8 * f + .3, 1.5, 0, 0, 7); g.fill();
+  }
+  if (cam.z > .35) for (let k = 0; k < 3; k++) {
+    const span = 2400 + k * 500, sp = 34 + k * 7, a = .3 + k * .9, ca = Math.cos(a), sa = Math.sin(a);
+    const u = ((t * sp + k * 977) % span) - span / 2, v = (hash2(k, Math.floor((t * sp + k * 977) / span)) - .5) * 900;
+    const fx = cam.x + ca * u - sa * v, fy = cam.y + sa * u + ca * v;
+    for (let j = 0; j < 5; j++) {
+      const side = j % 2 ? 1 : -1, row = (j + 1) >> 1, x = fx - ca * row * 14 - sa * side * row * 11, y = fy - sa * row * 14 + ca * side * row * 11;
+      const fl = Math.sin(t * 9 + j * 1.3) * 2.2;
+      g.fillStyle = 'rgba(50,60,40,.12)'; g.beginPath(); g.arc(x + 26, y + 40, 2.2, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(80,72,66,.55)'; g.lineWidth = 1.3; g.beginPath();
+      g.moveTo(x - sa * 4 - ca * 2, y + ca * 4 - sa * 2 - fl); g.lineTo(x, y); g.lineTo(x + sa * 4 - ca * 2, y - ca * 4 - sa * 2 - fl); g.stroke();
+    }
+  }
+}
+// 118.5: golden morning light and a peach-pink sunset that runs into the night's blue
+function sunTint() {
+  if (typeof dayPhase !== 'function') return null;
+  const p = dayPhase(), m = 1 - smooth(.01, .16, p), e = smooth(.56, .7, p) * (1 - smooth(.8, .9, p));
+  if (m > .01) return { a: m * .5, c: [255, 214, 150] };
+  if (e > .01) return { a: e * .62, c: [255, lerp(204, 184, smooth(.66, .76, p)), lerp(150, 162, smooth(.66, .76, p))] };
+  return null;
+}
+function drawSunTint(g, tx0, ty0, tx1, ty1) {
+  const s = sunTint(); if (!s) return;
+  const [r, gg, b] = s.c, x = tx0 * TS, y = ty0 * TS, w = (tx1 - tx0) * TS, h = (ty1 - ty0) * TS;
+  g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgba(${r},${gg | 0},${b | 0},${.55 * s.a})`; g.fillRect(x, y, w, h);
+  g.globalCompositeOperation = 'screen'; g.fillStyle = `rgba(255,170,110,${.07 * s.a})`; g.fillRect(x, y, w, h); g.restore();
+}
 let mists = null, mistImg = null;
 function mistAmt() { if (typeof dayPhase !== 'function') return 0; const p = dayPhase(); return p < .5 ? 1 - smooth(.03, .2, p) : smooth(.96, 1, p); }
 function drawMist(g, t, tx0, ty0, tx1, ty1) {
@@ -1973,7 +2059,15 @@ function render(t, rdt) {
   if (cam.z >= ICON_Z) drawBuildingShadows(ctx, vis);
   if (cam.z < ICON_Z) drawBuildingIcons(ctx, vis); else for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
-  for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) for (const p of b.plots) if (p.on && !S.road[p.i] && S.occ[p.i] === -1 && !(b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) drawHouse(ctx, p, t, b.lvl);
+  for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) {
+    // 118.4: the next free plots past the last house (the town's edge) are gardens
+    let gl = cam.z >= ICON_Z && townOpen(b) ? 10 : 0;
+    for (const p of b.plots) {
+      if (S.road[p.i] || (b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) continue;
+      if (p.on) { if (S.occ[p.i] === -1) drawHouse(ctx, p, t, b.lvl); }
+      else if (gl > 0) { gl--; if (!S.occ[p.i] && !S.rail[p.i]) drawGarden(ctx, p); }
+    }
+  }
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
   const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
@@ -1993,12 +2087,14 @@ function render(t, rdt) {
   else if (UIS.overlay === 'traffic') drawTrafficWorld(ctx);
   else if (UIS.overlay === 'regions') drawRegionsWorld(ctx);
   drawRoutes(ctx, t);
+  drawCritters(ctx, t, tx0, ty0, tx1, ty1);
   drawCloudShadows(ctx, t, tx0, ty0, tx1, ty1);
   drawMist(ctx, t, tx0, ty0, tx1, ty1);
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable' && linkVis(L)) drawCable(ctx, L, t);
   for (const L of S.links) if (!linkVis(L)) continue; else if (L.type === 'air') drawPlane(ctx, L, t); else if (L.type === 'airship') drawAirship(ctx, L, t);
+  drawSunTint(ctx, tx0, ty0, tx1, ty1);
   drawNight(ctx, tx0, ty0, tx1, ty1, t);
   // screen-space overlays
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);

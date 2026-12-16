@@ -75,7 +75,7 @@ function drawParkTile(g, x0, y0, t) {
 
 // ---------------- 23. workers ----------------
 const WORK_R = 40;
-const workersOf = t => b0(t) ? 0 : t.site ? SETTLERS : 6 + 6 * t.lvl;   // a town's workforce; a town site's settlers already work (point 118)
+const workersOf = t => b0(t) ? 0 : t.site ? SETTLERS : 6 + 6 * t.lvl;   // a town's workforce; a town site's settlers already work (point 119)
 const b0 = t => !townOpen(t);
 const jobsOf = b => (isGather(b.kind) ? 2 : 3) + (b.lvl - 1) + (typeof condOn === 'function' && condOn('labour') ? 1 : 0);
 const needsStaff = b => isGather(b.kind) || isMake(b.kind);
@@ -284,7 +284,7 @@ function spawnVillageSite(key) {
   }
   return null;
 }
-// point 118: what a site needs to be founded: a base town's own list (data.js), else the village list
+// point 119: what a site needs to be founded: a base town's own list (data.js), else the village list
 const foundOf = b => TOWNS[b.town].found || VILLAGE_FOUND;
 const siteLeft = (b, g) => b.site ? Math.max(0, (foundOf(b)[g] || 0) - (b.found[g] || 0)) : 0;
 const siteMissing = b => Object.keys(foundOf(b)).filter(g => siteLeft(b, g) > 0);
@@ -315,11 +315,11 @@ function foundVillage(b, quiet) {
   repChange(3, `${T.name} founded`);
   HOOK.changed();
 }
-// point 118: at the start of a game every base town but the first one is a site
+// point 119: at the start of a game every base town but the first one is a site
 function makeTownSite(b) { b.site = 1; b.found = {}; b.lvl = 1; b.pts = 0; }
 function villageTick() {
   if (!villagesOn() || S.over) return;
-  const open = S.bld.filter(b => b.kind === 'town' && b.site && TOWNS[b.town].village).length; // town sites (point 118) don't hold villages back
+  const open = S.bld.filter(b => b.kind === 'town' && b.site && TOWNS[b.town].village).length; // town sites (point 119) don't hold villages back
   if (open || S.villages.length >= villageSites().length) return;
   if (S.day >= (S.nextSite || 0)) { if (spawnVillageSite()) S.nextSite = S.day + 6; else S.nextSite = S.day + 2; }
 }

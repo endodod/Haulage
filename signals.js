@@ -108,8 +108,8 @@ function drawJuncCtl(g, t) {
     if (x < VIS.tx0 - 2 || x > VIS.tx1 + 2 || y < VIS.ty0 - 2 || y > VIS.ty1 + 2) continue;
     const cx = (x + .5) * TS, cy = (y + .5) * TS;
     if (c.t === 'ra') {
-      g.fillStyle = S.research.paving ? '#b9b3a7' : '#cdb38a'; g.beginPath(); g.arc(cx, cy, 27, 0, 7); g.fill();
-      g.fillStyle = S.research.paving ? '#f6f3ec' : '#ecdcb6'; g.beginPath(); g.arc(cx, cy, 24.5, 0, 7); g.fill();
+      g.fillStyle = S.research.paving ? '#c4b8a2' : '#c9ad82'; g.beginPath(); g.arc(cx, cy, 27, 0, 7); g.fill();
+      g.fillStyle = S.research.paving ? '#f3ebdc' : '#e9d6ab'; g.beginPath(); g.arc(cx, cy, 24.5, 0, 7); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 6.5, 0, 7); g.fill();
       g.fillStyle = '#7cbf6a'; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
       if (cam.z > .5) { g.strokeStyle = 'rgba(160,150,130,.8)'; g.lineWidth = 1.2; g.setLineDash([4, 5]); g.beginPath(); g.arc(cx, cy, 15, 0, 7); g.stroke(); g.setLineDash([]); }

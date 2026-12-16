@@ -17,7 +17,7 @@ const fs = require('fs');
 
   // ---- 1. two parallel rail lines must not ship goods out and back
   let r = await pg.evaluate(() => {
-    const { G, near, nearIn, nearT, gat, road, run, T } = H, S = G.S; H.foundAll(); // point 118
+    const { G, near, nearIn, nearT, gat, road, run, T } = H, S = G.S; H.foundAll(); // point 119
     S.money = 1e6; S.chapter = 2; S.research = { rail: 1 };
     const mb = T('millbrook'), wh = T('woolhaven');
     const a1 = nearIn('station', 120, 58, 1), b1 = nearIn('station', 140, 58, 2), a2 = nearIn('station', 120, 70, 1), b2 = nearIn('station', 140, 70, 2);

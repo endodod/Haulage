@@ -17,7 +17,7 @@ const fs = require('fs');
 
   // ---- 14. saturation
   let r = await pg.evaluate(() => {
-    H.foundAll(); // point 118
+    H.foundAll(); // point 119
     const { G, T, run } = H, S = G.S; S.money = 1e6;
     const mb = T('millbrook'); const pay = () => { const m = S.money; deliver(mb, 'bread', 1, null); return S.money - m; };
     const p0 = pay(); for (let k = 0; k < 6; k++) deliver(mb, 'bread', 10, null);
@@ -126,7 +126,7 @@ const fs = require('fs');
     const near = { staff: f.staff, from: f.wfrom };
     // a farm with no town within reach (put Millbrook and Ashford out of reach by locking them for a moment)
     const towns = S.bld.filter(b => b.kind === 'town');
-    const ch = S.chapter; S.chapter = 0; // every region closed: no town supplies workers (a town site's settlers would, point 118)
+    const ch = S.chapter; S.chapter = 0; // every region closed: no town supplies workers (a town site's settlers would, point 119)
     G.assignWorkers(); const alone = f.staff, mult = staffMult(f);
     S.chapter = ch; G.assignWorkers();
     select(f.id); renderInspector(true);

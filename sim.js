@@ -157,7 +157,7 @@ function newGame(mode, rival) {
     }
     cand.sort((a, b) => a.d - b.d);
     b.plots = cand; b.houses = 0;
-    if (ti > 0) makeTownSite(b); // point 118: only the first town stands; the others are founded with goods (econ.js)
+    if (ti > 0) makeTownSite(b); // point 119: only the first town stands; the others are founded with goods (econ.js)
     growHouses(b);
   });
   netsDirty = true; roadVersion++;
@@ -1943,7 +1943,7 @@ const CHAPTERS = [
       { t: 'Deliver 20 furniture to Kingsport', h: 'The capital wants furniture from level 3.', p: () => tg('kingsport', 'furniture'), n: 20 },
     ] },
 ];
-// point 118: each chapter's new towns start as town sites; the intro says what founding them takes
+// point 119: each chapter's new towns start as town sites; the intro says what founding them takes
 const foundTxt = T => Object.entries(T.found).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
 // and its timer gets FOUND_DAYS more days for the founding (keeps the cozy pace of the chapter)
 const FOUND_DAYS = 6;

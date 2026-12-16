@@ -273,7 +273,7 @@ const RESEARCH = [
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
 
 // ---------- towns ----------
-// point 118: only the first town (Millbrook) stands at the start. Every other town begins as a town site and is
+// point 119: only the first town (Millbrook) stands at the start. Every other town begins as a town site and is
 // founded once the goods in `found` are delivered (econ.js); a challenge founds its own starting town instead.
 const TOWNS = [
   { id: 'millbrook', name: 'Millbrook', x: 98, y: 68, reg: 1, pal: ['#e8836a', '#f0b25a', '#e36f6f', '#f39a7b'],
