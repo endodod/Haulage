@@ -82,6 +82,53 @@ function entrance(x, y, w, h, dir, mir) {
   if (dir === 1) return [x - 1, y + oy];
   return [x + w, y + oy];
 }
+// point 116: a workshop can have a second entrance (its exit) for collecting outputs, on another side or road.
+// Every route to a building goes through entFor(b, side): side 'in' (deliveries) uses b.ent, side 'out'
+// (pick-ups) uses the exit when there is one. Without an exit both are the one shared entrance, as before.
+const hasExit = b => b.ent2 >= 0;
+const canExit = b => !!b && isMake(b.kind);
+const entOut = b => hasExit(b) ? b.ent2 : b.ent;
+const entFor = (b, side) => side === 'out' ? entOut(b) : b.ent;
+const entsOf = b => hasExit(b) ? [b.ent, b.ent2] : [b.ent];
+const netFor = (b, side) => side === 'out' ? b.net2 : b.net;
+const onNet = (b, n) => n >= 0 && (b.net === n || b.net2 === n);
+// the side of the building a tile touches, as a facing (0 S, 1 W, 2 N, 3 E), or -1 (corners don't count)
+function sideOf(b, i) {
+  const x = i % MW, y = (i / MW) | 0;
+  if (x >= b.x && x < b.x + b.w) { if (y === b.y + b.h) return 0; if (y === b.y - 1) return 2; }
+  if (y >= b.y && y < b.y + b.h) { if (x === b.x - 1) return 1; if (x === b.x + b.w) return 3; }
+  return -1;
+}
+// why tile i can't be this building's exit ('' when it can)
+function exitWhy(b, i) {
+  if (!canExit(b)) return 'Only workshops can have a separate exit';
+  if (i < 0 || i >= MW * MH) return 'Off the map';
+  if (sideOf(b, i) < 0) return 'The exit must touch a side of the building';
+  if (i === b.ent) return 'That is the entrance';
+  const t = W.ter[i];
+  if (S.occ[i] || (entOf[i] && i !== b.ent2) || S.rail[i] || (!S.road[i] && (t === WATER || t === MTN || t === CLIFF)) || !tileOpen(i)) return 'The exit needs free ground or a road';
+  return '';
+}
+function putExit(b, i) { S.road[i] = S.road[i] || 1; entOf[i] = b.id; b.ent2 = i; b.dir2 = sideOf(b, i); }
+// trucks on their way to pick up at b take the new way in (or give up the job)
+function exitReroute(b) {
+  for (const tr of S.trucks) if (tr.job && tr.job.src === b.id && !tr.job.loaded && tr.state === 'move' && (tr.pending ? tr.pending.goal : tr.goal) === 'src') { if (!rerouteTo(tr, b, 'src', -1)) abortJob(tr); }
+}
+// returns '' on success, or the reason; 'multi' means several roads touch it and none was joined
+function setExit(b, i) {
+  const why = exitWhy(b, i); if (why) return why;
+  if (hasExit(b)) dropExit(b, true);
+  putExit(b, i);
+  const n = entAutoLink(b, i); roadsChanged(); exitReroute(b);
+  return n > 1 ? 'multi' : '';
+}
+// back to one shared entrance; a bare tile left with no road joined is cleared again
+function dropExit(b, quiet) {
+  if (!hasExit(b)) return;
+  const i = b.ent2; entOf[i] = 0; b.ent2 = -1; delete b.dir2;
+  if (!S.rc[i] && !S.occ[i]) S.road[i] = 0;
+  if (!quiet) { roadsChanged(); exitReroute(b); }
+}
 function dims(kind) { return kind === 'town' ? [2, 2] : [KINDS[kind].w, KINDS[kind].h]; }
 
 // ---------------- new game ----------------
@@ -145,7 +192,7 @@ function addBuilding(kind, x, y, dir, free, mir) {
   const [w, h] = dims(kind);
   const [ex, ey] = entrance(x, y, w, h, dir, mir);
   const b = { id: S.nextId++, kind, x, y, w, h, dir, mir: mir ? 1 : 0, lvl: 1, ent: idx(ex, ey), net: -1, out: 0, inp: {}, prog: 0, busy: false,
-    resIn: {}, resOut: {}, store: {}, sendQ: {}, recv: {}, req: {}, link: 0, spent: free ? 0 : KINDS[kind].cost, made: 0, mult: 1, born: S.t, lastSrv: {}, prio: 0, mode: {}, shortT: 0, totT: 0, wShort: 0, wTot: 0, served: 0, got: {}, shortG: {} };
+    ent2: -1, net2: -1, resIn: {}, resOut: {}, store: {}, sendQ: {}, recv: {}, req: {}, link: 0, spent: free ? 0 : KINDS[kind].cost, made: 0, mult: 1, born: S.t, lastSrv: {}, prio: 0, mode: {}, shortT: 0, totT: 0, wShort: 0, wTot: 0, served: 0, got: {}, shortG: {} };
   for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) S.occ[idx(xx, yy)] = b.id;
   if (noEnt(kind)) b.ent = idx(x, y); // tree belts and survey offices have no entrance
   else { S.road[b.ent] = 1; entOf[b.ent] = b.id; }
@@ -237,7 +284,7 @@ function removeBuilding(b) {
   }
   for (const l of beltsOf(b)) removeBelt(l, true);
   for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) S.occ[idx(xx, yy)] = 0;
-  entOf[b.ent] = 0;
+  entOf[b.ent] = 0; if (hasExit(b)) entOf[b.ent2] = 0;
   S.bld.splice(S.bld.indexOf(b), 1); BY.delete(b.id);
   roadsChanged();
   // jobs touching this building: loaded trucks look for another buyer
@@ -267,8 +314,8 @@ function roadLink(a, d) {
 }
 // point 93: building entrances follow the same rule. A new building joins the road next to its
 // entrance only when there is exactly one; with several, the player drags from the entrance.
-function entAutoLink(b) {
-  const i = b.ent; if (!entOf[i] || S.rc[i]) return 0;
+function entAutoLink(b, i = b.ent) {
+  if (!entOf[i] || S.rc[i]) return 0;
   const near = []; for (let d = 0; d < 4; d++) { const k = nbTile(i, d); if (k >= 0 && S.road[k] && !S.occ[k]) near.push(k); }
   if (near.length === 1) { linkPath([i, near[0]]); roadsChanged(); }
   return near.length;
@@ -330,17 +377,22 @@ function ensureNets() {
     }
     c++;
   }
-  for (const b of S.bld) b.net = S.road[b.ent] && (S.rc[b.ent] || isDeco(b.kind)) ? comp[b.ent] : -1; // an entrance joined to no road is not on any network (shows "Connect the entrance")
+  for (const b of S.bld) {
+    b.net = S.road[b.ent] && (S.rc[b.ent] || isDeco(b.kind)) ? comp[b.ent] : -1; // an entrance joined to no road is not on any network (shows "Connect the entrance")
+    b.net2 = hasExit(b) ? (S.road[b.ent2] && S.rc[b.ent2] ? comp[b.ent2] : -1) : b.net; // point 116: the exit's network
+  }
   netsDirty = false; bldVersion++;
 }
-function field(b) {
+// distance to building b along the roads, from every tile; side 'out' measures to its exit (point 116)
+function field(b, side) {
   ensureNets();
-  let f = fieldCache.get(b.id);
-  if (f) { fieldCache.delete(b.id); fieldCache.set(b.id, f); return f; } // most recently used last
+  const out = side === 'out' && hasExit(b), key = out ? -b.id : b.id, e0 = out ? b.ent2 : b.ent;
+  let f = fieldCache.get(key);
+  if (f) { fieldCache.delete(key); fieldCache.set(key, f); return f; } // most recently used last
   if (fieldCache.size >= FIELD_CACHE_MAX) fieldCache.delete(fieldCache.keys().next().value);
   f = new Int32Array(MW * MH).fill(-1);
   const q = new Int32Array(MW * MH); let h = 0, t = 0;
-  if (S.road[b.ent]) { f[b.ent] = 0; q[t++] = b.ent; }
+  if (S.road[e0]) { f[e0] = 0; q[t++] = e0; }
   while (h < t) {
     const j = q[h++], x = j % MW, y = (j / MW) | 0;
     for (let d = 0; d < 4; d++) {
@@ -348,12 +400,12 @@ function field(b) {
       const k = idx(xx, yy); if (S.road[k] && f[k] < 0 && canGo(k, j, (d + 2) % 4)) { f[k] = f[j] + 1; q[t++] = k; } // trucks drive k -> j (one-way roads, point 72)
     }
   }
-  fieldCache.set(b.id, f);
+  fieldCache.set(key, f);
   return f;
 }
 function dirOf(a, b) { const dx = (b % MW) - (a % MW), dy = ((b / MW) | 0) - ((a / MW) | 0); return dx === 1 ? 3 : dx === -1 ? 1 : dy === 1 ? 0 : 2; }
-function pathTiles(from, b) {
-  const f = field(b); if (f[from] < 0) return null;
+function pathTiles(from, b, side) {
+  const f = field(b, side); if (f[from] < 0) return null;
   const out = [from]; let cur = from, pd = -1;
   while (f[cur] > 0) {
     const x = cur % MW, y = (cur / MW) | 0; let nx = -1, nd = -1;
@@ -607,7 +659,8 @@ function netBuildings(net) {
   ensureNets();
   if (netCache.v !== bldVersion) {
     const map = new Map();
-    for (const b of S.bld) { if (b.net < 0) continue; let l = map.get(b.net); if (!l) map.set(b.net, l = []); l.push(b); }
+    const put = (n, b) => { let l = map.get(n); if (!l) map.set(n, l = []); l.push(b); };
+    for (const b of S.bld) { if (b.net >= 0) put(b.net, b); if (b.net2 >= 0 && b.net2 !== b.net) put(b.net2, b); } // a workshop with its exit on other roads is on both (point 116)
     netCache = { v: bldVersion, map };
   }
   return netCache.map.get(net) || [];
@@ -625,7 +678,7 @@ function findJob(fromTile, net, dep) {
   for (const s of srcs) {
     const sinks = byG.get(s.g);
     if (!sinks && !(s.surplus && wild.length)) continue;
-    const d1 = field(s.b)[fromTile]; if (d1 < 0) continue;
+    const d1 = field(s.b, 'out')[fromTile]; if (d1 < 0) continue; // pick-ups use the exit (point 116)
     const nA = sinks ? sinks.length : 0, nB = s.surplus ? wild.length : 0;
     for (let ki = 0; ki < nA + nB; ki++) {
       const k = ki < nA ? sinks[ki] : wild[ki - nA];
@@ -633,7 +686,7 @@ function findJob(fromTile, net, dep) {
       if (only && !depAllows(only, s.b.id, k.b.id)) continue; // depot service area: pick-up and delivery lists (points 50, 92)
       if (k.g === '*') { if (!s.surplus || s.b.kind === 'warehouse' || k.b.mode[s.g] === 0) continue; }
       else if (k.g !== s.g) continue;
-      const d2 = field(k.b)[s.b.ent]; if (d2 < 0) continue;
+      const d2 = field(k.b)[entOut(s.b)]; if (d2 < 0) continue;
       const amt = Math.min(cap, s.n, k.n); if (amt < 1) continue;
       if (s.prod && !s.full && amt < Math.min(k.n, Math.ceil(cap / 2))) continue; // wait for a decent load
       // never send a part load where another truck is already bringing the same good: avoids swarms of 1-crate trips
@@ -704,7 +757,7 @@ function setPath(tr, path, goal) {
 }
 function startJob(tr, job, fromTile, fromDepot) {
   const src = BY.get(job.src);
-  const tiles = pathTiles(fromTile, src); if (!tiles) return false;
+  const tiles = pathTiles(fromTile, src, 'out'); if (!tiles) return false;
   tr.job = job; reserve(job);
   const dep = BY.get(tr.depot);
   const p = fromDepot ? lanePath(tiles, dep.dir, true, -1) : lanePath(tiles, tr.hd, false, -1);
@@ -732,7 +785,7 @@ function rerouteTo(tr, target, goal, endDir) {
   if (k < 1) return false;
   const p = tr.path, t0 = p.tiles[k];
   if (!S.road[t0]) return false;
-  const tiles = pathTiles(t0, target); if (!tiles) return false;
+  const tiles = pathTiles(t0, target, goal === 'src' ? 'out' : 'in'); if (!tiles) return false;
   const np = lanePath(tiles, dirOf(p.tiles[k - 1], t0), true, endDir);
   tr.pending = { path: np, at: p.entryS[k], goal };
   return true;
@@ -1494,7 +1547,7 @@ function upkeepPerDay() {
 }
 function buildingStatus(b) {
   ensureNets();
-  const hasDepot = b.net >= 0 && S.bld.some(o => o.kind === 'depot' && o.net === b.net);
+  const hasDepot = S.bld.some(o => o.kind === 'depot' && (onNet(b, o.net))); // either entrance (point 116)
   if (isDeco(b.kind)) { const n = S.bld.filter(o => POLLUTERS[o.kind] && Math.hypot(o.x + 1 - b.x - .5, o.y + 1 - b.y - .5) <= PARK_R).length; return { t: 'ok', msg: n ? `Soaks up the smoke of ${n} building${n > 1 ? 's' : ''}` : 'No smoky buildings nearby' }; }
   if (b.kind === 'town' && b.site) return { t: 'warn', msg: 'Village site: waiting for ' + Object.keys(VILLAGE_FOUND).filter(g => siteLeft(b, g) > 0).map(g => GOODS[g].name).join(', '), icon: 'want', g: Object.keys(VILLAGE_FOUND).filter(g => siteLeft(b, g) > 0) };
   if (b.kind === 'town') {
@@ -1512,7 +1565,7 @@ function buildingStatus(b) {
     if (b.net < 0) return { t: 'bad', msg: 'Connect the entrance to a road', icon: 'link' };
     { const nb = mine.filter(t => t.broke > S.t).length; if (nb) return { t: 'warn', msg: `${nb > 1 ? nb + ' trucks' : 'A truck'} broke down. Trucks older than ${AGE_OLD} days break down now and then: renew them here.`, icon: 'broke' }; } // point 110
     if (n === mine.length && n > 0) {
-      const waiting = S.bld.some(o => o.net === b.net && (isGather(o.kind) || isMake(o.kind)) && o.out >= prodCap(o));
+      const waiting = S.bld.some(o => onNet(o, b.net) && (isGather(o.kind) || isMake(o.kind)) && o.out >= prodCap(o));
       if (waiting) return { t: 'warn', msg: 'All trucks busy — goods are piling up. Upgrade this depot or build another.', icon: 'busy' };
     }
     return { t: 'ok', msg: n ? `${n} of ${mine.length} trucks out on jobs` : 'All trucks parked' };
@@ -1530,6 +1583,8 @@ function buildingStatus(b) {
     if (starve.length) return { t: 'warn', msg: 'The other side is waiting for ' + starve.slice(0, 3).map(g => GOODS[g].name).join(', ') + ' — nothing here to send', icon: 'want', g: starve.slice(0, 3) };
     return { t: 'ok', msg: 'Linked and running' };
   }
+  if (hasExit(b) && b.net2 < 0) return { t: 'bad', msg: 'Connect the exit to a road: outputs are collected there', icon: 'link' }; // point 116
+  if (hasExit(b) && b.net < 0) return { t: 'bad', msg: 'Connect the entrance to a road: inputs are delivered there', icon: 'link' };
   if (!hasDepot && !beltsOf(b).length) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
   if (b.kind === 'warehouse') {
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Fish/milk spoils in here — research Cold Storage', icon: 'spoil' };
@@ -2035,7 +2090,7 @@ function serialize() {
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, num: b.num || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, num: b.num || 0, ent2: hasExit(b) ? b.ent2 : undefined, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data); if (typeof lateSave === 'function') lateSave(data);
@@ -2078,6 +2133,7 @@ function deserialize(data) {
         b.plots.sort((a, c) => a.d - c.d);
       }
       if (d.num) b.num = d.num;
+      if (d.ent2 >= 0 && !entOf[d.ent2] && !S.occ[d.ent2]) putExit(b, d.ent2); // point 116
       econLoad(b, d); chainsLoad(b, d); if (typeof harderLoad === 'function') harderLoad(b, d);
       if (d.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
       if (d.kind === 'depot' && d.tb) S.trucks.filter(t => t.depot === b.id).forEach((t, k) => { if (d.tb[k] != null) t.born = d.tb[k]; });
@@ -2107,7 +2163,7 @@ function deserialize(data) {
     for (const o of [...(S.offers || []), ...(S.contracts || [])]) S.nextId = Math.max(S.nextId, o.id + 1);
     worldLoad(data);
     if (data.rc && !data.rcv) for (const b of S.bld) if (entOf[b.ent]) for (let d = 0; d < 4; d++) { const k = nbTile(b.ent, d); if (k >= 0 && S.road[k]) linkPath([b.ent, k]); } // point 93: saves from point 84 joined entrances to every road next to them
-    for (const b of S.bld) if (entOf[b.ent] && !S.rc[b.ent]) { const nb = []; for (let d = 0; d < 4; d++) { const k = nbTile(b.ent, d); if (k >= 0 && S.road[k] && !S.occ[k] && !entOf[k]) nb.push(k); } if (nb.length === 1) linkPath([b.ent, nb[0]]); } // bug 2026-12-15: buildings left unjoined by a road dragged beside them join it on load
+    for (const b of S.bld) for (const e of entsOf(b)) if (entOf[e] && !S.rc[e]) { const nb = []; for (let d = 0; d < 4; d++) { const k = nbTile(e, d); if (k >= 0 && S.road[k] && !S.occ[k] && !entOf[k]) nb.push(k); } if (nb.length === 1) linkPath([e, nb[0]]); } // bug 2026-12-15: buildings left unjoined by a road dragged beside them join it on load
     roadsChanged();
     return true;
   } catch (e) { console.warn('load failed', e); newGame(); return false; }

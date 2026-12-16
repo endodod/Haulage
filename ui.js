@@ -221,7 +221,8 @@ function setMode(m, kind, keepCat) {
   if (m === 'build') openCat = KINDS[kind].cat;
   if (m === 'road' || m === 'jctl') openCat = 'road'; // point 95
   if (m !== 'assign') UIS.assignDep = null;
-  if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign') select(null);
+  if (m !== 'exit') UIS.exitFor = null;
+  if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign' && m !== 'exit') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
@@ -247,6 +248,7 @@ function updateHint() {
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'assign') s = `<b>${UIS.assignSide === 'to' ? 'Deliver to' : 'Pick up from'}</b><span>Click buildings to add or take them off this depot's ${UIS.assignSide === 'to' ? 'delivery' : 'pick-up'} list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
+  else if (m === 'exit') s = `<b>Exit</b><span>Click a free tile along a side of the workshop: trucks collect its goods there, inputs still arrive at the entrance</span><span>Right-click to cancel</span>`; // point 116
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
   h.innerHTML = s; h.classList.toggle('hidden', !s);
@@ -432,6 +434,13 @@ function renderInspector(force) {
     if (beltSrcOk(b) && S.research.conveyors) h += `${bl.length ? '' : `<p class="muted" style="margin:0 0 6px">Moves ${Math.round(DAY / beltTime(b))} goods a day (more when this building is upgraded) to a building up to ${BELT_MAX} tiles away, no trucks needed.</p>`}<button class="btn" data-act="belt">Build conveyor belt</button>`;
     h += `</div>`;
   }
+  // point 116: a workshop can take inputs at its entrance and hand out goods at a separate exit
+  if (canExit(b)) {
+    const on = UIS.mode === 'exit' && UIS.exitFor === b.id;
+    h += `<div class="sec"><h4>Entrances</h4>${hasExit(b)
+      ? `<p class="muted" style="margin:0 0 6px">⬇ Inputs arrive at the entrance, ⬆ goods leave from the exit. Each can join its own road.</p><div class="row" style="gap:6px"><button class="btn${on ? '' : ' ghost'}" data-act="exit">${on ? 'Cancel' : 'Move exit'}</button><button class="btn ghost" data-act="unexit">One shared entrance</button></div>`
+      : `<p class="muted" style="margin:0 0 6px">One entrance for inputs and goods. Add an exit to collect the goods on another side or road.</p><button class="btn${on ? '' : ' ghost'}" data-act="exit">${on ? 'Cancel' : 'Add a separate exit'}</button>`}</div>`;
+  }
   // priority (for anything trucks deliver to)
   if (isMake(b.kind) || b.kind === 'town' || b.kind === 'warehouse' || (isPort(b.kind) && b.link)) {
     if (b.kind !== 'town' || townOpen(b)) h += `<div class="sec"><h4>Delivery priority</h4><div class="seg3">${['Low', 'Normal', 'High'].map((t, k) => `<button data-act="prio" data-p="${k - 1}" class="${(b.prio || 0) === k - 1 ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
@@ -486,6 +495,8 @@ function initInspector() {
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
+    else if (act === 'exit') { if (UIS.mode === 'exit' && UIS.exitFor === b.id) setMode('select'); else { setMode('exit'); UIS.exitFor = b.id; } select(b.id); HOOK.sound('click'); return; }
+    else if (act === 'unexit') { dropExit(b); HOOK.toast('Back to one shared entrance'); HOOK.sound('remove'); if (UIS.mode === 'exit') setMode('select'); select(b.id); return; }
     else if (act === 'belt') { setMode('belt'); UIS.beltFrom = b.id; UIS.sel = b.id; updateHint(); }
     else if (act === 'unbelt') { const l = S.belts.find(x => x.id === +a.dataset.id); if (l) { const r = removeBelt(l, true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); } }
     else if (act === 'loop') { const L = lineOf(b); if (L) { const r = setLoop(L, !L.loop); if (r) err(r); else { HOOK.toast(L.loop ? 'The line now runs in a loop' : 'The line now runs back and forth'); HOOK.sound('click'); } } }
@@ -761,6 +772,7 @@ function closeTopUI() {
   else if (UIS.mode === 'link') { const id = UIS.linkFrom; setMode('select'); select(id); }
   else if (UIS.mode === 'belt') { const id = UIS.beltFrom; setMode('select'); select(id); }
   else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
+  else if (UIS.mode === 'exit') { const id = UIS.exitFor; setMode('select'); select(id); }
   else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
   else if (probOpen) { probOpen = false; renderProblems(true); }
   else if (UIS.mode === 'build') { setMode('select'); openCat = null; refreshDock(); } // the whole build selection closes at once
@@ -1138,7 +1150,16 @@ function clickTile(tx, ty) {
   if (m === 'assign') {
     const d = BY.get(UIS.assignDep), b = bAt(tx, ty) || (inb(tx, ty) && S.occ[idx(tx, ty)] === -1 ? S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town) : null);
     if (!d) return setMode('select');
-    if (b && b !== d) { if (b.net !== d.net) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b, UIS.assignSide); HOOK.sound('click'); select(d.id); renderInspector(true); }
+    if (b && b !== d) { if (!onNet(b, d.net)) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b, UIS.assignSide); HOOK.sound('click'); select(d.id); renderInspector(true); }
+    return;
+  }
+  if (m === 'exit') { // point 116
+    const b = BY.get(UIS.exitFor); if (!b) return setMode('select');
+    if (bAt(tx, ty) === b) return; // a click on the workshop itself does nothing
+    const r = inb(tx, ty) ? setExit(b, idx(tx, ty)) : 'Off the map';
+    if (r && r !== 'multi') { err(r); return; }
+    HOOK.toast(r === 'multi' ? 'Exit placed. Several roads touch it: drag from the exit to the road it should use' : 'Exit placed: trucks collect the goods here', r ? 'big' : undefined);
+    HOOK.sound('place'); const id = b.id; setMode('select'); select(id);
     return;
   }
   if (m === 'belt') {

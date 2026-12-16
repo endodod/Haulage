@@ -1778,6 +1778,25 @@ function drawGhosts(g, t) {
       }
       g.restore();
     } }
+  // point 116: entrance (in) and exit (out) arrows on workshops with a separate exit, and where an exit can go
+  if (cam.z >= .45) for (const b of S.bld) if (hasExit(b) && (UIS.sel === b.id || cam.z >= .8)) {
+    g.save(); g.globalAlpha = UIS.sel === b.id ? .95 : .6;
+    const [ex, ey] = [b.ent % MW, (b.ent / MW) | 0]; drawArrow(g, ex, ey, (b.dir + 2) % 4, '#4d8f5a');
+    drawArrow(g, b.ent2 % MW, (b.ent2 / MW) | 0, b.dir2, '#d08a2c');
+    g.restore();
+  }
+  if (UIS.mode === 'exit') {
+    const b = BY.get(UIS.exitFor), h = UIS.hover;
+    if (b) {
+      for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) {
+        if (!inb(x, y)) continue; const i = idx(x, y); if (sideOf(b, i) < 0 || i === b.ent) continue;
+        const ok = !exitWhy(b, i) || i === b.ent2, hv = h && h[0] === x && h[1] === y;
+        tileRect(g, i, ok ? (hv ? 'rgba(255,255,255,.6)' : 'rgba(110,190,120,.3)') : 'rgba(230,90,80,.25)');
+        if (hv && ok) drawArrow(g, x, y, sideOf(b, i), '#d08a2c');
+      }
+      drawArrow(g, b.ent % MW, (b.ent / MW) | 0, (b.dir + 2) % 4, '#4d8f5a');
+    }
+  }
   // selection outline (soft, rounded)
   const sb = UIS.sel && BY.get(UIS.sel);
   if (sb) { // soft pulsing glow (45.E5)
