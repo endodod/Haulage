@@ -14,11 +14,15 @@ URL = f'http://localhost:{PORT}/'
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'  # keep connections open: one per file can run the computer out of sockets
+    timeout = 60
+
     def do_GET(self):
         # 127.0.0.1 is a different address to the browser, with its own saves: send it to localhost
         if self.headers.get('Host', '').startswith('127.0.0.1'):
             self.send_response(302)
             self.send_header('Location', URL.rstrip('/') + '/' + self.path.lstrip('/'))
+            self.send_header('Content-Length', '0')
             self.end_headers()
         else:
             super().do_GET()
@@ -32,6 +36,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
     allow_reuse_address = os.name != 'nt'  # on Windows this would let two servers share the port
 
 
