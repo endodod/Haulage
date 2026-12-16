@@ -137,14 +137,17 @@ Balance (for 12): check campaign towns reach levels 5–8 at a cozy pace and tha
 After 104 a fishery must touch 3 shoal tiles, but 4 of the 9 shoals on the campaign map (two in the Lakelands, one in Eastmoor, one in the south) had no shore spot that touches 3, so no fishery could be built there.
 _Done (`world.js`): shoals are generated 1.6 tiles wider, so every shoal now has 2 to 11 shore spots that work. Fisheries already built in old saves keep working. Test `tools/playtest/ratios.js` checks every shoal._
 
-## 107. Range rings for road crews and watch posts `[ ]` (user, 2026-12-16)
+## ~~107. Range rings for road crews and watch posts~~ `[x]` (user, 2026-12-16)
 "Range indicator for road guards and road crews." Show the area a Road Crew repairs and a Watch Post guards, both while placing one (ghost) and when one is selected, with the road tiles it covers highlighted. Other crews / posts show their areas faintly while placing, so gaps are easy to see.
+_Done (`harder.js` `rangeBox` / `drawRangeBox` / `drawRangeRings`, called from `drawGhosts` in `render.js`): a dashed square in the building's colour (orange crew, blue watch post) with a label "… within N tiles" and the covered road tiles tinted, both on the placing ghost and on a selected one (crew range grows +2 per level). While placing, the ones already built show their squares faintly. Wiki articles mention it. Test `tools/playtest/range-live.js`._
 
-## 108. Statistics in per-day units `[ ]` (user, 2026-12-16)
+## ~~108. Statistics in per-day units~~ `[x]` (user, 2026-12-16)
 "Statistics in per day measurement." The flow table (point 100) and the top bar income say "per minute"; switch them to per day (1 game day = 60 game seconds, so the numbers stay the same but no longer depend on game speed wording).
+_Done: the flow table is "Flow per day" (average over the shown days, or estimated from today so far), the top bar income says "/ day". Test `range-live.js`, `ui-qol.js`._
 
-## 109. Open panels refresh live `[ ]` (user, 2026-12-16)
+## ~~109. Open panels refresh live~~ `[x]` (user, 2026-12-16)
 "Pages such as statistics refresh every 2nd or so." Statistics and Ledger only change at the end of each day. Add today so far as a live entry that updates about every second, without resetting the scroll position or replaying the pop-in animation.
+_Done: `statDays()` in `stats.js` ends with a live "Today so far" entry (`liveDay()`), so every chart, total and the flow table move each second; the road score's per-day loss uses whole days only. The Ledger has a live "Today so far" card. Both use `liveSheet()` (`ui.js`), which keeps the `.sheet` element and scroll positions on refresh (same fix as the fleet panel). Test `range-live.js`._
 
 ## ~~68. How to play rework: searchable in-game wiki~~ `[x]` (user request 2026-12-14)
 _Done in `wiki.js`: key `H` (or Menu → Wiki) opens a wiki with a search box and 265 pages in 12 groups: about 70 mechanic articles (everything listed below, plus controls, reputation, difficulty, warehouses, spoiling, cold towns, mail and waste, sickness, the export market) and generated pages for every good (price, makers, users, which towns want it at which level), building (cost, upgrades, upkeep, recipe, rate per day, research), research topic, town (wants per level, landmarks, Show on map) and chapter (goals, new research, its chapter guide). Article bodies are functions that read the game's constants when shown, so numbers follow balance changes. Search matches titles, keywords (good and building names) and full text, every word must match, titles rank first, Enter opens the top hit. Links between pages, Back, Build one / Open research buttons. Every chapter tip and first-time tip has a Read more button to its article (`TIP_WIKI`); the welcome screen links to the wiki (the old Systems guide `GUIDE` was folded in and removed). Test `tools/playtest/wiki.js`._

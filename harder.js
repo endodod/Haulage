@@ -252,3 +252,45 @@ function harderProblems() {
   }
   return out;
 }
+
+// ---------------- 107. range rings for road crews and watch posts ----------------
+// The square a Road Crew repairs / a Watch Post guards (same maths as wearTick / safeTiles), drawn while
+// placing one (ghost, plus the areas of the ones already built, faintly) and when one is selected.
+const RANGE_KINDS = { roadcrew: { c: '224,162,60', what: 'repairs roads' }, watch: { c: '92,140,210', what: 'guards roads' } };
+function rangeBox(kind, x, y, lvl) {
+  if (kind === 'roadcrew') { const r = CREW_R + 2 * ((lvl || 1) - 1); return [x + 1 - r, y + 1 - r, x + 1 + r, y + 1 + r, r]; }
+  if (kind === 'watch') return [x - BAND_WATCH, y - BAND_WATCH, x + BAND_WATCH, y + BAND_WATCH, BAND_WATCH];
+  return null;
+}
+function drawRangeBox(g, t, kind, x, y, lvl, strong) {
+  const B = rangeBox(kind, x, y, lvl); if (!B) return;
+  const [x0, y0, x1, y1, r] = B, c = RANGE_KINDS[kind].c;
+  const X0 = Math.max(0, x0) * TS, Y0 = Math.max(0, y0) * TS, X1 = (Math.min(MW - 1, x1) + 1) * TS, Y1 = (Math.min(MH - 1, y1) + 1) * TS;
+  g.save();
+  g.fillStyle = `rgba(${c},${strong ? .1 : .05})`; rr(g, X0, Y0, X1 - X0, Y1 - Y0, 14); g.fill();
+  if (strong) { // the road tiles it covers
+    const tiles = [];
+    for (let yy = Math.max(0, y0); yy <= Math.min(MH - 1, y1); yy++) for (let xx = Math.max(0, x0); xx <= Math.min(MW - 1, x1); xx++) if (S.road[yy * MW + xx]) tiles.push(yy * MW + xx);
+    if (tiles.length) tileRegion(g, tiles, `rgba(${c},.45)`, `rgba(${c},.9)`);
+  }
+  g.strokeStyle = `rgba(${c},${strong ? .95 : .55})`; g.lineWidth = (strong ? 3 : 2) / Math.max(.5, cam.z);
+  g.setLineDash([10, 7]); if (strong) g.lineDashOffset = -t * 18;
+  rr(g, X0, Y0, X1 - X0, Y1 - Y0, 14); g.stroke(); g.setLineDash([]);
+  if (strong) { // a small label on the top edge
+    const lbl = `${KINDS[kind].name} ${RANGE_KINDS[kind].what} within ${r} tiles`;
+    g.font = `800 ${Math.round(13 / Math.max(.6, cam.z))}px Nunito, system-ui, sans-serif`; g.textAlign = 'center';
+    const w = g.measureText(lbl).width + 14 / Math.max(.6, cam.z), hgt = 20 / Math.max(.6, cam.z), lx = (X0 + X1) / 2, ly = Y0;
+    g.fillStyle = 'rgba(75,64,56,.9)'; rr(g, lx - w / 2, ly - hgt / 2, w, hgt, hgt / 2); g.fill();
+    g.fillStyle = `rgb(${c})`; g.fillText(lbl, lx, ly + hgt * .22);
+  }
+  g.restore();
+}
+// called from drawGhosts (render.js): placing = { kind, x, y } of the ghost, or null
+function drawRangeRings(g, t, placing) {
+  if (placing && RANGE_KINDS[placing.kind]) {
+    for (const b of S.bld) if (b.kind === placing.kind) drawRangeBox(g, t, b.kind, b.x, b.y, b.lvl, false);
+    drawRangeBox(g, t, placing.kind, placing.x, placing.y, 1, true);
+  }
+  const sb = UIS.sel && BY.get(UIS.sel);
+  if (sb && RANGE_KINDS[sb.kind] && UIS.mode !== 'build') drawRangeBox(g, t, sb.kind, sb.x, sb.y, sb.lvl, true);
+}

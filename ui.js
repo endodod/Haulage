@@ -711,6 +711,7 @@ function renderLedger() {
   const top = Object.entries(S.stats.del).sort((a, b) => b[1] - a[1]).slice(0, 8);
   let h = `<div class="sheet panel ledger"><div class="ih"><div><h2>Ledger</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day</div></div><button class="x" data-act="close">×</button></div>`;
   h += `<div class="lg"><div class="lcard wide"><h4>Last 30 days <span class="key"><i style="background:#58a87a"></i>earned <i style="background:#e0765a"></i>upkeep</span></h4>${chart}</div>`;
+  { const T = S.today || {}, fr = (S.t % DAY) / DAY; h += `<div class="lcard"><h4>Today so far <span class="key">${Math.round(fr * 100)}% of the day · live</span></h4><div class="kv"><span>Earned</span><b>${fmt(Math.round(T.inc || 0))}</b></div><div class="kv"><span>Upkeep at day end</span><b>${fmt(upkeepPerDay())}</b></div><div class="kv"><span>Goods delivered</span><b>${T.del || 0}</b></div><div class="kv"><span>Goods spoiled</span><b>${T.spoil || 0}</b></div>${T.toll ? `<div class="kv"><span>Tolls</span><b>${fmt(T.toll)}</b></div>` : ''}</div>`; } // point 109
   h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div><div class="kv"><span>Tolls (long bridges, tunnels)</span><b>${fmt(sum7('toll') || 0)}</b></div></div>`;
   h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div>${S.stats.robbed ? `<div class="kv"><span>· of which taken by bandits</span><b>${S.stats.robbed}</b></div>` : ''}${S.stats.declines ? `<div class="kv"><span>Towns shrunk from neglect</span><b>${S.stats.declines}</b></div>` : ''}<div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
   h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
@@ -719,7 +720,19 @@ function renderLedger() {
   h += loanHTML();
   if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / ${CHAPTERS.length * 3}</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
   h += `</div></div>`;
-  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+  liveSheet(m, h);
+}
+// point 109: a panel that refreshes live (every second) keeps its .sheet element, so the pop-in animation
+// plays once and the scroll position stays; only the contents change. h = '<div class="sheet ...">…</div>'.
+function liveSheet(m, h) {
+  if (m._h === h) return;
+  const open = h.slice(0, h.indexOf('>') + 1), sh = m.firstElementChild;
+  if (m._h && sh && m._open === open && m.childElementCount === 1) {
+    const sc = [...sh.querySelectorAll('*')].filter(e => e.scrollTop || e.scrollLeft).map(e => [e.className, e.scrollTop, e.scrollLeft]);
+    sh.innerHTML = h.slice(open.length, h.lastIndexOf('</div>'));
+    for (const [c, t, l] of sc) { const e = c && typeof c === 'string' ? sh.querySelector('.' + c.trim().split(/\s+/).join('.')) : null; if (e) { e.scrollTop = t; e.scrollLeft = l; } }
+  } else m.innerHTML = h;
+  m._h = h; m._open = open;
 }
 // Esc and right-click: close the topmost open thing, one layer per press (point 86)
 function closeTopUI() {
@@ -860,7 +873,7 @@ function renderTop() {
   if (typeof moneyTo === 'function') moneyTo(S.money); else $('money').textContent = fmt(S.money);
   $('money').classList.toggle('neg', S.money < 0);
   const inc = Math.round(incomePerMin());
-  const ie = $('income'); ie.textContent = `+${fmt(inc)} / min`; ie.classList.toggle('pos', inc > 0);
+  const ie = $('income'); ie.textContent = `+${fmt(inc)} / day`; ie.classList.toggle('pos', inc > 0); // point 108: 60 game seconds = 1 day
   const part = (S.t % DAY) / DAY;
   $('day').textContent = 'Day ' + dayNum();
   $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening') + (typeof rushNow === 'function' && rushNow() ? ' · rush hour' : '');

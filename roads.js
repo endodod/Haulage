@@ -237,7 +237,7 @@ function roadGoalHTML() {
 function roadScoreHTML(D) {
   const mv = D.filter(d => d.tmv > 5), tot = mv.reduce((a, d) => a + d.tmv, 0);
   const avg = tot ? Math.round(mv.reduce((a, d) => a + (d.tsp || 0) * d.tmv, 0) / tot) : null;
-  const lost = mv.length ? mv.reduce((a, d) => a + d.tlost, 0) / mv.length : 0;
+  const mvd = mv.filter(d => !d.live), lost = mvd.length ? mvd.reduce((a, d) => a + d.tlost, 0) / mvd.length : 0; // whole days only (today so far is partial)
   const jb = {}; for (const d of D) for (const k in d.jb || {}) jb[k] = (jb[k] || 0) + d.jb[k];
   const worst = Object.keys(jb).filter(k => jb[k] >= 1).sort((a, b) => jb[b] - jb[a]).slice(0, 4);
   const sp = D.filter(d => d.tsp != null);

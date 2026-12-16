@@ -3,12 +3,20 @@
 // Reads the daily entries in S.hist (see dayTick in sim.js) and the chapter summaries in S.chapSum.
 let statRange = 30, statTab = 'all', statGood = null;
 const STAT_RANGES = [[7, '7 days'], [30, '30 days'], [120, '120 days'], ['ch', 'This chapter'], ['all', 'All']];
-function statDays() {
-  const H = S.hist;
-  if (statRange === 'all') return H.slice();
-  if (statRange === 'ch') { const d0 = Math.floor(S.chT0 / DAY) + 1; return H.filter(d => d.d >= d0); }
-  return H.slice(-statRange);
+// point 109: the days shown end with today so far (live: true), rebuilt every second while the screen is open
+function liveDay() {
+  const T = S.today || {}, frac = (S.t % DAY) / DAY;
+  return { d: S.day, live: true, frac, ch: isFree() ? 0 : S.chapter, inc: Math.round(T.inc || 0), upk: Math.round(upkeepPerDay() * frac), del: T.del || 0, spoil: T.spoil || 0, rep: Math.round(S.rep), toll: T.toll || 0, m: Math.round(S.money), g: T.g || {}, tw: T.tw || {}, sp: T.sp || {}, mk: T.mk || {}, us: T.us || {}, rv: T.rv || {}, lo: T.lo || {}, st: stockNow(), fl: fleetNow(), ...roadDay(T) };
 }
+function statDays() {
+  const H = S.hist; let D;
+  if (statRange === 'all') D = H.slice();
+  else if (statRange === 'ch') { const d0 = Math.floor(S.chT0 / DAY) + 1; D = H.filter(d => d.d >= d0); }
+  else D = statRange > 1 ? H.slice(-(statRange - 1)) : [];
+  D.push(liveDay());
+  return D;
+}
+const dayLbl = d => d.live ? 'Today so far' : 'Day ' + d.d;
 function openStats() { const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'stats'; m._h = ''; renderStats(); }
 // a small SVG chart: lines [{v: [...], c, name}] and optional bars [{v, c}] (signed)
 function svgChart(days, lines, bars, opt) {
@@ -26,12 +34,12 @@ function svgChart(days, lines, bars, opt) {
   if (lo < 0) s += `<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#d8ccb8" stroke-dasharray="3 3"/>`;
   for (const B of bars || []) B.v.forEach((v, i) => {
     const y0 = Y(0), y1 = Y(v);
-    s += `<rect x="${X(i) - bw / 2}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.max(1, Math.abs(y1 - y0))}" rx="1.5" fill="${v < 0 ? '#e0765a' : B.c}" opacity=".75"><title>Day ${days[i].d}: ${B.name} ${B.fmt ? B.fmt(v) : v}</title></rect>`;
+    s += `<rect x="${X(i) - bw / 2}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.max(1, Math.abs(y1 - y0))}" rx="1.5" fill="${v < 0 ? '#e0765a' : B.c}" opacity=".75"><title>${dayLbl(days[i])}: ${B.name} ${B.fmt ? B.fmt(v) : v}</title></rect>`;
   });
   for (const L of lines) {
     const pts = L.v.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
     s += `<polyline points="${pts}" fill="none" stroke="${L.c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-    if (n <= 40) L.v.forEach((v, i) => { s += `<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="transparent"><title>Day ${days[i].d}: ${L.name} ${L.fmt ? L.fmt(v) : v}</title></circle>`; });
+    if (n <= 40) L.v.forEach((v, i) => { s += `<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="transparent"><title>${dayLbl(days[i])}: ${L.name} ${L.fmt ? L.fmt(v) : v}</title></circle>`; });
   }
   const step = Math.max(1, Math.ceil(n / 7));
   days.forEach((d, i) => { if (i % step === 0) s += `<text x="${Math.min(X(i), W - 40)}" y="${Hh + 14}" class="tx">${n > 10 && W < 400 ? d.d : 'Day ' + d.d}</text>`; });
@@ -53,7 +61,7 @@ function renderStats() {
   let h = `<div class="sheet panel ledger stats"><div class="ih"><div><h2>Statistics</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · ${D.length} day${D.length === 1 ? '' : 's'} shown</div></div><button class="x" data-act="close">×</button></div>`;
   h += `<div class="seg3 stab">${[['all', 'Overview'], ['res', 'Per resource']].map(([k, t]) => `<button data-stab="${k}" class="${statTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   h += `<div class="seg3 srange">${STAT_RANGES.map(([k, t]) => `<button data-srange="${k}" class="${statRange === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  if (statTab === 'res') { h += resStats(D) + `</div>`; if (m._h !== h) { m.innerHTML = h; m._h = h; } return; }
+  if (statTab === 'res') { h += resStats(D) + `</div>`; liveSheet(m, h); return; }
   h += `<div class="lg">`;
   h += `<div class="lcard wide"><h4>Money in the bank</h4>${svgChart(D, [{ v: money, c: '#5b8fd1', name: 'money', fmt }], null, { h: 90, fmt, label: 'Money per day' })}</div>`;
   h += `<div class="lcard wide"><h4>Daily profit <span class="key"><i style="background:#58a87a"></i>profit <i style="background:#e0765a"></i>loss</span></h4>${svgChart(D, [], [{ v: profit, c: '#58a87a', name: 'profit', fmt }], { h: 80, fmt, label: 'Profit per day' })}</div>`;
@@ -72,7 +80,7 @@ function renderStats() {
     h += `<div class="lcard wide"><h4>Chapters</h4>${cs.length ? `<table class="lt"><tr><th>Chapter</th><th class="n">Days</th><th class="n">Money at end</th><th class="n">Delivered</th><th class="n">Spoiled</th><th>Stars</th></tr>${cs.map(c => `<tr><td><b>${c.ch}</b> · ${CHAPTERS[c.ch - 1] ? CHAPTERS[c.ch - 1].name : ''}</td><td class="n">${c.days}</td><td class="n">${fmt(c.money)}</td><td class="n">${(c.del || 0).toLocaleString('en-US')}</td><td class="n">${c.spoil || 0}</td><td><span class="stars">${starsHTML(c.stars)}</span></td></tr>`).join('')}</table>` : '<p class="muted">Finish a chapter to see its summary here.</p>'}</div>`;
   }
   h += `</div></div>`;
-  if (m._h !== h) { m.innerHTML = h; m._h = h; }
+  liveSheet(m, h);
 }
 // ---- per-resource tab (point 66): one good's flow over time, and the buildings that make and use it ----
 const goodName = g => GOODS[g] ? GOODS[g].name : g;
@@ -103,22 +111,23 @@ function kindRows(kinds, what) {
     return `<div class="kv"><span>${K.name}${rec}</span><b>${n ? n + ' built' : '<span class="muted">none</span>'}</b></div>`;
   }).join('');
 }
-// ---- flow table (point 100): every good in one table, per minute (1 game day = 1 minute at normal speed) ----
+// ---- flow table (point 100): every good in one table, per day (point 108; was per minute, 1 day = 60 game seconds) ----
 // made, turned into other goods by workshops, delivered to towns, spoiled or lost, and what is left over (piling up)
 function flowRates(D) {
-  const frac = (S.t % DAY) / DAY, mins = D.length + frac, T0 = S.today || {}, keys = ['mk', 'us', 'g', 'sp', 'lo'];
+  D = D.filter(d => !d.live); // today is added below from S.today
+  const frac = (S.t % DAY) / DAY, days = D.length + frac, T0 = S.today || {}, keys = ['mk', 'us', 'g', 'sp', 'lo'];
   const o = {};
   const put = (src, w) => { for (const k of keys) for (const g in (src && src[k]) || {}) { if (!GOODS[g]) continue; (o[g] = o[g] || { mk: 0, us: 0, g: 0, sp: 0, lo: 0 })[k] += src[k][g] * w; } };
   for (const d of D) put(d, 1);
   put(T0, 1);
-  return { mins, rows: Object.entries(o).map(([g, v]) => ({ g, mk: v.mk / mins, us: v.us / mins, dl: v.g / mins, ls: (v.sp + v.lo) / mins })) };
+  return { days, rows: Object.entries(o).map(([g, v]) => ({ g, mk: v.mk / days, us: v.us / days, dl: v.g / days, ls: (v.sp + v.lo) / days })) };
 }
 const rate = v => !v ? '<span class="muted">0</span>' : v < 0.05 ? '<0.1' : v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US');
 function flowTable(D, sel) {
   const F = flowRates(D);
-  if (F.mins < .25 || !F.rows.length) return `<div class="lcard wide flow"><h4>Flow per minute</h4><p class="muted">Fills in once goods are made.</p></div>`;
+  if (F.days < .25 || !F.rows.length) return `<div class="lcard wide flow"><h4>Flow per day</h4><p class="muted">Fills in once goods are made.</p></div>`;
   const rows = F.rows.filter(r => r.mk + r.us + r.dl + r.ls > 0).sort((a, b) => b.mk - a.mk || b.dl - a.dl);
-  let h = `<div class="lcard wide flow"><h4><span>Flow per minute</span> <span class="key">${F.mins >= 1.5 ? 'average over ' + Math.round(F.mins) + ' minutes' : 'so far today'} · 1 game day = 1 minute at normal speed</span></h4>`;
+  let h = `<div class="lcard wide flow"><h4><span>Flow per day</span> <span class="key">${F.days >= 1.5 ? 'average over the last ' + Math.round(F.days) + ' days' : 'estimated from today so far'} · updates live</span></h4>`;
   h += `<table class="lt flowt"><tr><th>Good</th><th class="n">Made</th><th class="n">Into other goods</th><th class="n">To towns</th><th class="n">Spoiled or lost</th><th class="n" title="Made minus everything above: positive piles up in storage, negative comes out of stock">Left over</th></tr>`;
   for (const r of rows) {
     const left = r.mk - r.us - r.dl - r.ls, lc = Math.abs(left) < .05 ? '' : left > 0 ? ' fup' : ' fdn';
@@ -128,7 +137,7 @@ function flowTable(D, sel) {
 }
 function resStats(D) {
   const gs = resGoods(D);
-  if (!gs.length) return `<div class="lg"><div class="lcard wide"><p class="muted">No goods made yet. Build a farm, mine or other producer and its numbers show up here at the end of each day.</p></div></div>`;
+  if (!gs.length) return `<div class="lg"><div class="lcard wide"><p class="muted">No goods made yet. Build a farm, mine or other producer and its numbers show up here as soon as goods are made.</p></div></div>`;
   if (!gs.includes(statGood)) statGood = gs[0];
   const g = statGood, per = k => D.map(d => (d[k] && d[k][g]) || 0), tot = k => per(k).reduce((a, b) => a + b, 0);
   const mk = per('mk'), us = per('us'), dl = per('g'), sp = per('sp'), lo = per('lo'), rv = per('rv');
