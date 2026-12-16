@@ -145,8 +145,8 @@ const fs = require('fs');
     const mb = T('millbrook'), f = gat('farm', 'millbrook'), d = nearT('depot', 'millbrook', 4, 4); road(f, d); road(d, mb);
     // worn roads with no crew show up once per region
     S.wear = {}; let n = 0; for (let i = 0; i < MW * MH && n < 5; i++) if (S.road[i] && Math.max(Math.abs(i % MW - d.x), Math.abs(((i / MW) | 0) - d.y)) < 6) { S.wear[i] = 90; n++; }
-    const worn = collectProblems().filter(p => p.ico === '🛠').length;
-    const c = H.near('roadcrew', d.x + 1, d.y + 1); const wornAfter = collectProblems().filter(p => p.ico === '🛠').length;
+    const worn = collectProblems().filter(p => (p.ico === '🛠' || p.ico === '🚧')).length;
+    const c = H.near('roadcrew', d.x + 1, d.y + 1); const wornAfter = collectProblems().filter(p => (p.ico === '🛠' || p.ico === '🚧')).length;
     // an in-fashion good isn't listed as short until the town has had it
     mb.lvl = 3; mb.served = 1; mb.fash = 'jewellery'; mb.stock = {}; mb.got = { bread: 1 };
     const listed = collectProblems().some(p => p.id === mb.id && /Jewellery/.test(p.m));
