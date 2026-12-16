@@ -85,12 +85,7 @@ function drawBuilding0(g, b, t, ghost) {
   const K = KINDS[b.kind], roof = b.kind === 'depot' ? (b.color || K.roof) : b.kind === 'town' ? TOWNS[b.town].pal[0] : K.roof;
   const wall = '#fbf3e4';
   // lot
-  if (b.kind !== 'town') {
-    g.fillStyle = 'rgba(80,70,40,.10)'; rr(g, x0 + 3, y0 + 5, W0 - 6, H0 - 6, 10); g.fill();
-    g.fillStyle = b.kind === 'farm' || b.kind === 'sheep' || b.kind === 'vineyard' || b.kind === 'dairy' ? '#e6e3bf' : b.kind === 'mine' || b.kind === 'colliery' ? '#ddd3c2' : b.kind === 'saltworks' ? '#e8ecee' : '#efe7d3';
-    rr(g, x0 + 3, y0 + 3, W0 - 6, H0 - 6, 10); g.fill();
-    g.strokeStyle = '#d8cbad'; g.lineWidth = 1.5; g.stroke();
-  }
+  if (b.kind !== 'town') drawLot(g, b, x0, y0, W0, H0);
   const working = !ghost && b.state === 'work';
   switch (b.kind) {
     case 'farm': {
@@ -401,18 +396,67 @@ function drawBuilding0(g, b, t, ghost) {
   else if (b.kind === 'warehouse') for (const gname in b.store) for (let k = 0; k < Math.min(Math.round(b.store[gname]), 12) && crates.length < 15; k++) crates.push(GOODS[gname].c);
   else if (isPort(b.kind)) { for (const o of [b.sendQ, b.recv]) for (const gname in o) for (let k = 0; k < Math.floor(o[gname]) && crates.length < 12; k++) crates.push(GOODS[gname].c); }
   if (crates.length) {
-    const ex = (b.ent % MW + .5) * TS, ey = (((b.ent / MW) | 0) + .5) * TS;
-    const D = DIRS[b.dir];
-    const bx = ex - D[0] * TS * .95, by = ey - D[1] * TS * .95;
-    const px = -D[1], py = D[0];
-    for (let k = 0; k < crates.length; k++) {
-      const kk = k % 9, layer = (k / 9) | 0, col = kk % 3, row = (kk / 3) | 0;
-      const cx = bx + px * (13 + col * 6.5) - D[0] * row * 6.5 + layer * 1.2, cy = by + py * (13 + col * 6.5) - D[1] * row * 6.5 - layer * 3.2;
+    // the pile sits on the building's own free yard (found once per look by crateSpot), not over its drawing
+    const sp = crateSpot(b), n = sp.c * sp.r, bx = x0 + sp.x, by = y0 + sp.y + (sp.l - 1) * 3.2;
+    // the front row fills first, so a small stock sits on the ground at the front; drawn back to front
+    for (let layer = 0; layer * n < crates.length; layer++) for (let row = 0; row < sp.r; row++) for (let col = 0; col < sp.c; col++) {
+      const k = layer * n + (sp.r - 1 - row) * sp.c + col; if (k >= crates.length) continue;
+      const cx = bx + 3 + col * 6.5 + layer * 1.2, cy = by + 3 + row * 6.5 - layer * 3.2;
       g.fillStyle = 'rgba(60,45,30,.25)'; rr(g, cx - 2.5, cy - 1.5, 6, 6, 1.5); g.fill();
       g.fillStyle = crates[k]; rr(g, cx - 3, cy - 3, 6, 6, 1.5); g.fill();
       if (crates[k] === GOODS.wool.c) { g.strokeStyle = '#cfc6b5'; g.lineWidth = .8; g.stroke(); }
     }
   }
+}
+function drawLot(g, b, x0, y0, W0, H0) {
+  g.fillStyle = 'rgba(80,70,40,.10)'; rr(g, x0 + 3, y0 + 5, W0 - 6, H0 - 6, 10); g.fill();
+  g.fillStyle = b.kind === 'farm' || b.kind === 'sheep' || b.kind === 'vineyard' || b.kind === 'dairy' ? '#e6e3bf' : b.kind === 'mine' || b.kind === 'colliery' ? '#ddd3c2' : b.kind === 'saltworks' ? '#e8ecee' : '#efe7d3';
+  rr(g, x0 + 3, y0 + 3, W0 - 6, H0 - 6, 10); g.fill();
+  g.strokeStyle = '#d8cbad'; g.lineWidth = 1.5; g.stroke();
+}
+// where a building's stock pile goes (bug fix, point 115): the drawing is painted once (with level 3 pips) next
+// to its bare lot, and the pile goes where it covers the least of the drawing (pixels that aren't bare
+// lot, plus three for an edge, so flat roof or wall costs less than a door or window); it tries a few pile shapes (3 × 3, 4 × 2, 3 × 2, 2 × 3; full stock stacks in layers) so a
+// cramped workshop still finds its strip of yard. Ties go to the spot nearest the entrance. Cached per kind / size /
+// facing (docks draw their crane by facing). Result: top-left corner in pixels from the building's corner,
+// columns, rows and the most layers (for 18 crates).
+const CRATE_SHAPES = [[3, 3], [4, 2], [3, 2], [2, 3], [5, 2], [6, 2], [4, 3]], crateSpots = new Map();
+const crateBox = (c, r) => { const l = Math.ceil(18 / (c * r)); return { l, w: Math.ceil(c * 6.5 + .5 + (l - 1) * 1.2), h: Math.ceil(r * 6.5 + 1 + (l - 1) * 3.2) }; };
+function crateSpot(b) {
+  const key = b.kind + b.w + 'x' + b.h + 'd' + b.dir;
+  let sp = crateSpots.get(key);
+  if (!sp) { try { sp = findCrateSpot(b); } catch (e) { sp = null; } if (!sp) { const B = crateBox(3, 3); sp = { x: b.w * TS - B.w - 6, y: b.h * TS - B.h - 6, c: 3, r: 3, l: B.l }; } crateSpots.set(key, sp); }
+  return sp;
+}
+function findCrateSpot(b0) {
+  const W0 = b0.w * TS, H0 = b0.h * TS, K = KINDS[b0.kind];
+  const b = { kind: b0.kind, x: 0, y: 0, w: b0.w, h: b0.h, dir: b0.dir, lvl: 3, state: 'idle', id: 0, color: b0.color || K.roof, out: 0, inp: {}, store: {}, sendQ: {}, recv: {} };
+  const mk = () => { const c = document.createElement('canvas'); c.width = W0; c.height = H0; return c.getContext('2d', { willReadFrequently: true }); };
+  const ga = mk(), gl = mk();
+  drawBuilding0(ga, b, 0, true); // level extras (fence, flower bed) are decoration a pile may stand on
+  for (let k = 1; k < b.lvl; k++) circ(ga, 9 + (k - 1) * 7, H0 - 8, 3, '#fff');
+  drawLot(gl, b, 0, 0, W0, H0);
+  const A = ga.getImageData(0, 0, W0, H0).data, L = gl.getImageData(0, 0, W0, H0).data;
+  // cost per pixel: 1 if it isn't bare lot, +1 if it is an edge in the drawing; summed-area table for quick boxes
+  const sc = new Float64Array((W0 + 1) * (H0 + 1)), v = (x, y) => (y * W0 + x) * 4;
+  for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) {
+    const i = v(x, y); let p = 0;
+    if (!(L[i + 3] === 255 && A[i] === L[i] && A[i + 1] === L[i + 1] && A[i + 2] === L[i + 2])) p++;
+    for (const j of [x + 1 < W0 ? v(x + 1, y) : -1, y + 1 < H0 ? v(x, y + 1) : -1]) if (j >= 0 && Math.abs(A[i] - A[j]) + Math.abs(A[i + 1] - A[j + 1]) + Math.abs(A[i + 2] - A[j + 2]) > 40) { p++; break; }
+    sc[(y + 1) * (W0 + 1) + x + 1] = p + sc[y * (W0 + 1) + x + 1] + sc[(y + 1) * (W0 + 1) + x] - sc[y * (W0 + 1) + x];
+  }
+  const sum = (x, y, w, h) => sc[(y + h) * (W0 + 1) + x + w] - sc[y * (W0 + 1) + x + w] - sc[(y + h) * (W0 + 1) + x] + sc[y * (W0 + 1) + x];
+  const [ex, ey] = entrance(0, 0, b.w, b.h, b.dir, false), fx = (ex + .5) * TS, fy = (ey + .5) * TS;
+  let best = null, bc = Infinity;
+  for (const [c, r] of CRATE_SHAPES) {
+    const B = crateBox(c, r);
+    for (let y = 5; y + B.h <= H0 - 4; y++) for (let x = 5; x + B.w <= W0 - 5; x++) {
+      const top = (B.l - 1) * 3.2 | 0; // the upper layers only show near full stock: what they cover counts a quarter
+      const cost = sum(x, y + top, B.w, B.h - top) + sum(x, y, B.w, top) * .25 + (B.l - 2) * 4 + Math.hypot(x + B.w / 2 - fx, y + B.h / 2 - fy) * .02;
+      if (cost < bc) { bc = cost; best = { x, y, c, r, l: B.l }; }
+    }
+  }
+  return best;
 }
 // house shapes (45.B4): picked from the plot seed; level 3+ towns build taller houses more often
 function houseShape(p, lvl) {
