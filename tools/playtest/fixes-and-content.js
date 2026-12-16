@@ -160,7 +160,7 @@ const fs = require('fs');
   await pg.evaluate(() => { document.getElementById('modal').classList.add('hidden'); window.__game.openLedger(); });
   await pg.waitForTimeout(200);
   r = await pg.evaluate(() => ({ kind: document.getElementById('modal').dataset.kind, cards: document.querySelectorAll('.lcard').length }));
-  check('ledger opens', r.kind === 'ledger' && r.cards >= 4, r);
+  check('ledger opens', r.kind === 'stats' && r.cards >= 4, r);
 
   // ---- refrigerated trucks: fish spoils on ordinary trucks, never on refitted ones
   r = await pg.evaluate(() => {

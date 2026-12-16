@@ -24,7 +24,7 @@ function boot() {
     updateFX(rdt); emitSmoke(sdt); tipsTick(rdt);
     render(now / 1000, rdt);
     uiT -= rdt; if (uiT <= 0) { uiT = .2; renderTop(); renderGoal(); renderContracts(); renderInspector(); renderResearch(); renderProblems(); refreshDock(); renderFleet(); renderRoutesList(); }
-    ledT -= rdt; if (ledT <= 0) { ledT = 1; renderLedger(); renderStats(); }
+    ledT -= rdt; if (ledT <= 0) { ledT = 1; renderStats(); }
     miniT -= rdt; if (miniT <= 0) { miniT = .25; drawMini(); }
     saveT -= rdt; if (saveT <= 0) { saveT = 15; saveGame(); }
     requestAnimationFrame(frame);

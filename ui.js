@@ -484,7 +484,7 @@ function initInspector() {
     const b = BY.get(UIS.sel); if (!b) return;
     const act = a.dataset.act;
     if (act === 'close') select(null);
-    else if (act === 'workers') { e.preventDefault(); statTab = 'wk'; openStats(); return; } // point 112
+    else if (act === 'workers') { e.preventDefault(); openStats('wk'); return; } // point 112
     else if (act === 'up') { if (upgradeBuilding(b, a.dataset.spec)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
     else if (act === 'demolish') {
       if (!armDemolish) { armDemolish = 1; setTimeout(() => { armDemolish = 0; }, 2500); }
@@ -726,41 +726,29 @@ function drawResearchLines() {
   svg.innerHTML = p;
 }
 const isBlocking = () => { const k = $('modal').dataset.kind; return !$('modal').classList.contains('hidden') && (k === 'over'); };
-// ---------- ledger ----------
-function openLedger() { const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'ledger'; m._h = ''; renderLedger(); }
-function renderLedger() {
-  const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'ledger') return;
-  const H = S.hist.slice(-30), mx = Math.max(1, ...H.map(d => Math.max(d.inc, d.upk)));
-  const W = 560, Hh = 120, bw = W / 30;
-  let chart = `<svg viewBox="0 0 ${W} ${Hh + 18}" class="lchart" role="img" aria-label="Income and upkeep per day">`;
-  H.forEach((d, i) => {
-    const x = i * bw, hi = d.inc / mx * Hh, hu = d.upk / mx * Hh;
-    chart += `<rect x="${x + 2}" y="${Hh - hi}" width="${bw * .55 - 2}" height="${hi}" rx="2" fill="#58a87a"><title>Day ${d.d}: earned ${fmt(d.inc)}</title></rect>`;
-    chart += `<rect x="${x + bw * .55}" y="${Hh - hu}" width="${bw * .35}" height="${hu}" rx="2" fill="#e0765a"><title>Day ${d.d}: upkeep ${fmt(d.upk)}</title></rect>`;
-    if (i % 5 === 0) chart += `<text x="${x + 2}" y="${Hh + 14}" class="tx">Day ${d.d}</text>`;
-  });
-  chart += `</svg>`;
-  if (!H.length) chart = '<p class="muted">The ledger fills in at the end of each day.</p>';
+// ---------- ledger (point 126: the Ledger tab of the merged Ledger and statistics screen, stats.js) ----------
+function openLedger() { openStats('led'); }
+function renderLedger() { renderStats(); }
+// money cards for the Ledger tab; D = statDays() (the chosen range, ending with today so far)
+function ledgerHTML(D) {
+  const sumN = k => D.reduce((a, d) => a + (d[k] || 0), 0);
+  const money = D.map(d => d.m != null ? d.m : 0), profit = D.map(d => d.inc - d.upk);
   const towns = S.bld.filter(b => b.kind === 'town');
   const rows = towns.map(b => {
     const T = TOWNS[b.town], open = townOpen(b), miss = open ? townWants(b).filter(g => !(b.stock[g] > 0)) : [];
     return `<tr class="${open ? '' : 'lk'}"><td><b>${T.name}</b>${lmDone(b) ? ' <span class="stars"><span class="star on">★</span></span>' : ''}</td><td>L${b.lvl}/${townMaxLvl(b)}</td><td class="n">${(S.stats.town[T.id] || 0).toLocaleString('en-US')}</td><td>${!open ? '🔒' : !b.served ? '<span class="muted">not served yet</span>' : miss.length ? miss.map(g => gdot(g) + GOODS[g].name).join(' ') : '<span class="ok">all in stock</span>'}</td></tr>`;
   }).join('');
-  const sum7 = k => S.hist.slice(-7).reduce((a, d) => a + (d[k] || 0), 0);
   const sb = S.stats.spoilBy || {};
-  const top = Object.entries(S.stats.del).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  let h = `<div class="sheet panel ledger"><div class="ih"><div><h2>Ledger</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day</div></div><button class="x" data-act="close">×</button></div>`;
-  h += `<div class="lg"><div class="lcard wide"><h4>Last 30 days <span class="key"><i style="background:#58a87a"></i>earned <i style="background:#e0765a"></i>upkeep</span></h4>${chart}</div>`;
+  let h = `<div class="lg">`;
+  h += `<div class="lcard wide"><h4>Earned and upkeep <span class="key"><i style="background:#58a87a"></i>earned <i style="background:#e0765a"></i>upkeep <i style="background:#b9d9c4"></i>profit</span></h4>${svgChart(D, [{ v: D.map(d => d.inc), c: '#58a87a', name: 'earned', fmt }, { v: D.map(d => d.upk), c: '#e0765a', name: 'upkeep', fmt }], [{ v: profit, c: '#9fcbb0', name: 'profit', fmt }], { h: 100, fmt, label: 'Earned, upkeep and profit per day' })}</div>`;
+  h += `<div class="lcard wide"><h4>Money in the bank</h4>${svgChart(D, [{ v: money, c: '#5b8fd1', name: 'money', fmt }], null, { h: 80, fmt, label: 'Money per day' })}</div>`;
   { const T = S.today || {}, fr = (S.t % DAY) / DAY; h += `<div class="lcard"><h4>Today so far <span class="key">${Math.round(fr * 100)}% of the day · live</span></h4><div class="kv"><span>Earned</span><b>${fmt(Math.round(T.inc || 0))}</b></div><div class="kv"><span>Upkeep at day end</span><b>${fmt(upkeepPerDay())}</b></div><div class="kv"><span>Goods delivered</span><b>${T.del || 0}</b></div><div class="kv"><span>Goods spoiled</span><b>${T.spoil || 0}</b></div>${T.toll ? `<div class="kv"><span>Tolls</span><b>${fmt(T.toll)}</b></div>` : ''}</div>`; } // point 109
-  h += `<div class="lcard"><h4>Past 7 days</h4><div class="kv"><span>Earned</span><b>${fmt(sum7('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sum7('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sum7('del')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sum7('spoil')}</b></div><div class="kv"><span>Tolls (long bridges, tunnels)</span><b>${fmt(sum7('toll') || 0)}</b></div></div>`;
-  h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div>${S.stats.robbed ? `<div class="kv"><span>· of which taken by bandits</span><b>${S.stats.robbed}</b></div>` : ''}${S.stats.declines ? `<div class="kv"><span>Towns shrunk from neglect</span><b>${S.stats.declines}</b></div>` : ''}<div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
-  h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
-  h += `<div class="lcard"><h4>Most delivered</h4>${top.length ? top.map(([g, n]) => `<div class="kv"><span>${gdot(g)}${GOODS[g].name}</span><b>${n.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}</div>`;
-  h += finLedgerHTML();
+  h += `<div class="lcard"><h4>In this range <span class="key">${D.length} day${D.length === 1 ? '' : 's'}</span></h4><div class="kv"><span>Earned</span><b>${fmt(sumN('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sumN('upk'))}</b></div><div class="kv"><span>Profit</span><b>${fmt(sumN('inc') - sumN('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sumN('del').toLocaleString('en-US')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sumN('spoil')}</b></div><div class="kv"><span>Tolls (long bridges, tunnels)</span><b>${fmt(sumN('toll'))}</b></div></div>`;
   h += loanHTML();
-  if (!isFree()) h += `<div class="lcard"><h4>Chapter stars · ${totalStars()} / ${CHAPTERS.length * 3}</h4>${CHAPTERS.map((C, i) => `<div class="kv"><span>${i + 1} · ${C.name}</span><span class="stars">${starsHTML(S.stars[i])}</span></div>`).join('')}<p class="muted" style="margin-top:6px">${STAR_NAMES.join(' · ')}</p></div>`;
-  h += `</div></div>`;
-  liveSheet(m, h);
+  h += `<div class="lcard"><h4>Losses, all time</h4><div class="kv"><span>Spoiled at producers</span><b>${sb.producers || 0}</b></div><div class="kv"><span>Spoiled in warehouses</span><b>${sb.warehouses || 0}</b></div><div class="kv"><span>Spoiled at stations</span><b>${sb.stations || 0}</b></div><div class="kv"><span>Spoiled on trucks</span><b>${sb.trucks || 0}</b></div><div class="kv"><span>Lost in transit</span><b>${S.stats.lost || 0}</b></div>${S.stats.robbed ? `<div class="kv"><span>· of which taken by bandits</span><b>${S.stats.robbed}</b></div>` : ''}${S.stats.declines ? `<div class="kv"><span>Towns shrunk from neglect</span><b>${S.stats.declines}</b></div>` : ''}<div class="kv"><span>Contracts done / failed</span><b>${S.stats.contractsDone} / ${S.stats.contractsFailed || 0}</b></div>${S.rival ? `<div class="kv"><span>Taken by ${RIVAL}</span><b>${S.rival.won}</b></div>` : ''}</div>`;
+  h += finLedgerHTML();
+  h += `<div class="lcard wide"><h4>Towns</h4><table class="lt"><tr><th>Town</th><th>Level</th><th class="n">Delivered</th><th>Short right now</th></tr>${rows}</table></div>`;
+  return h + `</div>`;
 }
 // point 109: a panel that refreshes live (every second) keeps its .sheet element, so the pop-in animation
 // plays once and the scroll position stays; only the contents change. h = '<div class="sheet ...">…</div>'.
@@ -840,7 +828,7 @@ function openFreeMenu() {
 }
 function initModal() {
   $('modal').addEventListener('click', e => {
-    if (e.target.id === 'modal') { if (['research', 'ledger', 'stats', 'wiki'].includes($('modal').dataset.kind)) closeModal(); return; }
+    if (e.target.id === 'modal') { if (['research', 'stats', 'wiki'].includes($('modal').dataset.kind)) closeModal(); return; }
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     { const c = e.target.closest('[data-cond]'); if (c && typeof condPick === 'function' && condPick(c.dataset.cond)) { document.querySelectorAll('#modal [data-cond]').forEach(x => x.classList.toggle('on', x === c)); HOOK.sound('click'); return; } }
@@ -1293,7 +1281,6 @@ function initUI() {
     else if (id === 'mFree') { $('menu').classList.add('hidden'); openFreeMenu(); }
     else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }
     else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
-    else if (id === 'mStats') { $('menu').classList.add('hidden'); openStats(); }
     else if (id === 'mFleet') { $('menu').classList.add('hidden'); openFleet(); }
     else if (id === 'mRoutes') { $('menu').classList.add('hidden'); openRoutes(); }
   };

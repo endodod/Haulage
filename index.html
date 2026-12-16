@@ -281,7 +281,7 @@ body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.pho
 .evrow{background:var(--panel2);border-radius:10px;padding:6px 10px;margin-bottom:4px;cursor:pointer}.evrow.bad{box-shadow:inset 3px 0 #e0765a}.evrow.goal{box-shadow:inset 3px 0 #58a87a}.evrow.big{box-shadow:inset 3px 0 #e9a23b}
 .evline{display:flex;gap:8px;align-items:baseline}.evt{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.evc{font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);width:78px;flex:none}
 .evx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.evrow.open .evx{white-space:normal}.evmore .btn{width:auto;height:28px;padding:0 12px;font-size:12px}.evmore{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px}
-#toasts .toast{pointer-events:auto;cursor:pointer}.stab{margin:6px 0 4px;max-width:300px}
+#toasts .toast{pointer-events:auto;cursor:pointer}.stab{margin:6px 0 4px;max-width:420px}.stab button{white-space:nowrap;padding:6px 10px}
 .sgoods{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.sgoods button{padding:4px 9px;border-radius:8px;background:var(--panel2);font-weight:700;font-size:12px;color:var(--muted)}.sgoods button.on{background:var(--ink);color:#fff}
 .lcard{background:var(--panel2);border-radius:14px;padding:10px 12px}.lcard.wide{grid-column:1/-1}
 .lcard h4{margin:0 0 8px;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
@@ -400,19 +400,17 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
     <button data-s="4" title="Very fast"><svg width="26" height="16" viewBox="0 0 26 16" fill="currentColor"><path d="M1 3v10l6.5-5zM9 3v10l6.5-5zM17 3v10l6.5-5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
   </div>
   <button class="bigbtn panel" id="btnResearch" title="Research (U)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg><span>Research</span><i class="dot hidden"></i></button>
-  <button class="iconbtn panel" id="btnLedger" title="Ledger (L)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
+  <button class="iconbtn panel" id="btnLedger" title="Ledger and statistics (L, T)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
   <button class="iconbtn panel" id="btnProb" title="Problems"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg><i class="cnt hidden">0</i></button>
   <button class="iconbtn panel" id="btnLog" title="Event log (E)" style="position:relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span id="evBadge" class="evbadge hidden">0</span></button>
-  <button class="iconbtn panel" id="btnStats" title="Statistics (T)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>
   <button class="iconbtn panel" id="btnMenu" title="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 <div id="menu" class="panel hidden">
   <button id="mHelp">Wiki · how to play <kbd>H</kbd></button>
   <button id="mSound">Sound: on</button>
   <button id="mSave">Save now</button>
-  <button id="mLedger">Ledger <kbd>L</kbd></button>
-  <button id="mStats">Statistics <kbd>T</kbd></button>
-  <button id="mFleet">Fleet <kbd>F</kbd></button>
+  <button id="mLedger">Ledger and statistics <kbd>L</kbd></button>
+    <button id="mFleet">Fleet <kbd>F</kbd></button>
   <button id="mRoutes">Truck routes <kbd>G</kbd></button>
   <button id="mToFree" class="hidden">Continue in free play</button>
   <button id="mRescue" class="hidden">Open rescued save</button>

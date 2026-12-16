@@ -1,7 +1,7 @@
 'use strict';
 // ======================= statistics screen (T) =======================
 // Reads the daily entries in S.hist (see dayTick in sim.js) and the chapter summaries in S.chapSum.
-let statRange = 30, statTab = 'all', statGood = null;
+let statRange = 30, statTab = 'all', statGood = null, statLast = 'all'; // statLast: the last non-ledger tab, where T opens
 const STAT_RANGES = [[7, '7 days'], [30, '30 days'], [120, '120 days'], ['ch', 'This chapter'], ['all', 'All']];
 // point 109: the days shown end with today so far (live: true), rebuilt every second while the screen is open
 function liveDay() {
@@ -17,7 +17,12 @@ function statDays() {
   return D;
 }
 const dayLbl = d => d.live ? 'Today so far' : 'Day ' + d.d;
-function openStats() { const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'stats'; m._h = ''; renderStats(); }
+// point 126: Ledger and statistics are one screen. L opens the Ledger tab, T the statistics tab used last.
+function openStats(tab) {
+  const m = $('modal'); if (isBlocking()) return;
+  statTab = tab || statLast; if (statTab !== 'led') statLast = statTab;
+  m.classList.remove('hidden'); m.dataset.kind = 'stats'; m._h = ''; renderStats();
+}
 // a small SVG chart: lines [{v: [...], c, name}] and optional bars [{v, c}] (signed)
 function svgChart(days, lines, bars, opt) {
   const W = opt && opt.w || 560, Hh = opt && opt.h || 110, n = days.length;
@@ -56,17 +61,14 @@ function hbars(obj, label, color) {
 const VEH_NAMES = { rail: 'Trains', river: 'Barges', sea: 'Ferries', cable: 'Gondolas', air: 'Planes', airship: 'Airships' };
 function renderStats() {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'stats') return;
-  const D = statDays(), money = D.map(d => d.m != null ? d.m : 0), profit = D.map(d => d.inc - d.upk);
-  const sumN = k => D.reduce((a, d) => a + (d[k] || 0), 0);
-  let h = `<div class="sheet panel ledger stats"><div class="ih"><div><h2>Statistics</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · ${D.length} day${D.length === 1 ? '' : 's'} shown</div></div><button class="x" data-act="close">×</button></div>`;
-  h += `<div class="seg3 stab">${[['all', 'Overview'], ['res', 'Per resource'], ['wk', 'Workers']].map(([k, t]) => `<button data-stab="${k}" class="${statTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  const D = statDays();
+  let h = `<div class="sheet panel ledger stats"><div class="ih"><div><h2>Ledger and statistics</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day · ${D.length} day${D.length === 1 ? '' : 's'} shown</div></div><button class="x" data-act="close">×</button></div>`;
+  h += `<div class="seg3 stab">${[['led', 'Ledger'], ['all', 'Overview'], ['res', 'Per resource'], ['wk', 'Workers']].map(([k, t]) => `<button data-stab="${k}" class="${statTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   h += `<div class="seg3 srange">${STAT_RANGES.map(([k, t]) => `<button data-srange="${k}" class="${statRange === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (statTab === 'led') { h += ledgerHTML(D) + `</div>`; liveSheet(m, h); return; } // point 126 (ui.js)
   if (statTab === 'res') { h += resStats(D) + `</div>`; liveSheet(m, h); return; }
   if (statTab === 'wk') { h = h.replace(/<div class="seg3 srange">.*?<\/div>/, '') + workersHTML() + `</div>`; liveSheet(m, h); return; } // point 112 (workers.js)
   h += `<div class="lg">`;
-  h += `<div class="lcard wide"><h4>Money in the bank</h4>${svgChart(D, [{ v: money, c: '#5b8fd1', name: 'money', fmt }], null, { h: 90, fmt, label: 'Money per day' })}</div>`;
-  h += `<div class="lcard wide"><h4>Daily profit <span class="key"><i style="background:#58a87a"></i>profit <i style="background:#e0765a"></i>loss</span></h4>${svgChart(D, [], [{ v: profit, c: '#58a87a', name: 'profit', fmt }], { h: 80, fmt, label: 'Profit per day' })}</div>`;
-  h += `<div class="lcard"><h4>In this range</h4><div class="kv"><span>Earned</span><b>${fmt(sumN('inc'))}</b></div><div class="kv"><span>Upkeep</span><b>${fmt(sumN('upk'))}</b></div><div class="kv"><span>Profit</span><b>${fmt(sumN('inc') - sumN('upk'))}</b></div><div class="kv"><span>Goods delivered</span><b>${sumN('del').toLocaleString('en-US')}</b></div><div class="kv"><span>Goods spoiled</span><b>${sumN('spoil')}</b></div>${S.debt ? `<div class="kv"><span>Debt</span><b>${fmt(S.debt)}</b></div>` : ''}</div>`;
   h += `<div class="lcard"><h4>Reputation</h4>${svgChart(D, [{ v: D.map(d => d.rep), c: '#e9a23b', name: 'reputation' }], null, { w: 260, h: 90, max: 100, label: 'Reputation per day' })}</div>`;
   const f = fleetNow(), fv = Object.entries(f.v);
   h += `<div class="lcard"><h4>Fleet and network</h4><div class="kv"><span>Trucks</span><b>${f.tr}</b></div><div class="kv"><span>Parked right now</span><b>${f.idle}</b></div>${fv.map(([t, n]) => `<div class="kv"><span>${VEH_NAMES[t] || t}</span><b>${n}</b></div>`).join('')}<div class="kv"><span>Lines</span><b>${f.ln}</b></div><div class="kv"><span>Buildings</span><b>${f.bld}</b></div><div class="kv"><span>Depots</span><b>${S.bld.filter(b => b.kind === 'depot').length}</b></div></div>`;
@@ -78,7 +80,7 @@ function renderStats() {
   h += `<div class="lcard"><h4>Spoiled per good</h4>${hbars(sumKey(D, 'sp'), g => `<span style="width:96px">${gdot(g)}${GOODS[g] ? GOODS[g].name : g}</span>`)}<div class="kv" style="margin-top:6px"><span>Lost in transit, all time</span><b>${S.stats.lost || 0}</b></div></div>`;
   if (!isFree() || (S.chapSum && S.chapSum.length)) {
     const cs = S.chapSum || [];
-    h += `<div class="lcard wide"><h4>Chapters</h4>${cs.length ? `<table class="lt"><tr><th>Chapter</th><th class="n">Days</th><th class="n">Money at end</th><th class="n">Delivered</th><th class="n">Spoiled</th><th>Stars</th></tr>${cs.map(c => `<tr><td><b>${c.ch}</b> · ${CHAPTERS[c.ch - 1] ? CHAPTERS[c.ch - 1].name : ''}</td><td class="n">${c.days}</td><td class="n">${fmt(c.money)}</td><td class="n">${(c.del || 0).toLocaleString('en-US')}</td><td class="n">${c.spoil || 0}</td><td><span class="stars">${starsHTML(c.stars)}</span></td></tr>`).join('')}</table>` : '<p class="muted">Finish a chapter to see its summary here.</p>'}</div>`;
+    h += `<div class="lcard wide"><h4>Chapters${!isFree() ? ` <span class="key">★ ${totalStars()} / ${CHAPTERS.length * 3} stars</span>` : ''}</h4>${cs.length ? `<table class="lt"><tr><th>Chapter</th><th class="n">Days</th><th class="n">Money at end</th><th class="n">Delivered</th><th class="n">Spoiled</th><th>Stars</th></tr>${cs.map(c => `<tr><td><b>${c.ch}</b> · ${CHAPTERS[c.ch - 1] ? CHAPTERS[c.ch - 1].name : ''}</td><td class="n">${c.days}</td><td class="n">${fmt(c.money)}</td><td class="n">${(c.del || 0).toLocaleString('en-US')}</td><td class="n">${c.spoil || 0}</td><td><span class="stars">${starsHTML(c.stars)}</span></td></tr>`).join('')}</table>` : '<p class="muted">Finish a chapter to see its summary here.</p>'}${!isFree() ? `<p class="muted" style="margin-top:6px">Stars: ${STAR_NAMES.join(' · ')}</p>` : ''}</div>`;
   }
   h += `</div></div>`;
   liveSheet(m, h);
@@ -161,9 +163,8 @@ function resStats(D) {
 function initStats() {
   $('modal').addEventListener('click', e => {
     const t = e.target.closest('[data-stab]'), gb = e.target.closest('[data-sgood]');
-    if (t || gb) { if (t) statTab = t.dataset.stab; if (gb) statGood = gb.dataset.sgood; HOOK.sound('click'); $('modal')._h = ''; renderStats(); return; }
+    if (t || gb) { if (t) { statTab = t.dataset.stab; if (statTab !== 'led') statLast = statTab; } if (gb) statGood = gb.dataset.sgood; HOOK.sound('click'); $('modal')._h = ''; renderStats(); return; }
     const b = e.target.closest('[data-srange]'); if (!b) return;
     const v = b.dataset.srange; statRange = isNaN(+v) ? v : +v; HOOK.sound('click'); $('modal')._h = ''; renderStats();
   });
-  const btn = $('btnStats'); if (btn) btn.onclick = () => { HOOK.sound('click'); openStats(); };
 }

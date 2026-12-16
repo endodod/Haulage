@@ -41,8 +41,14 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(await ev(() => document.querySelector('[data-srange="7"]').classList.contains('on')), 'range switch works');
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(100);
   ok(await ev(() => document.getElementById('modal').classList.contains('hidden')), 'Esc closes it');
-  await pg.click('#btnStats'); await pg.waitForTimeout(200);
-  ok(await kind() === 'stats', 'button opens it');
+  // point 126: ledger and statistics are one screen; L and the top bar button open the Ledger tab, T the last statistics tab
+  await pg.click('#btnLedger'); await pg.waitForTimeout(200);
+  const lg = await ev(() => ({ on: (document.querySelector('[data-stab].on') || {}).textContent, txt: document.getElementById('modal').textContent, tabs: [...document.querySelectorAll('[data-stab]')].map(b => b.textContent) }));
+  ok(await kind() === 'stats' && lg.on === 'Ledger', `ledger button opens the merged screen on its Ledger tab (${lg.on})`);
+  ok(lg.tabs.join('|') === 'Ledger|Overview|Per resource|Workers', `four tabs (${lg.tabs.join('|')})`);
+  ok(/Earned and upkeep/.test(lg.txt) && /Loans/.test(lg.txt) && /Last quarter by chain/.test(lg.txt) && /In this range/.test(lg.txt) && /Towns/.test(lg.txt), 'Ledger tab has money chart, loans, quarter report, range totals, towns');
+  ok(!/Earned and upkeep/.test(await ev(() => { statTab = 'all'; renderStats(); return document.getElementById('modal').textContent; })), 'money cards are not repeated on Overview');
+  ok(await ev(() => !document.getElementById('btnStats') && !document.getElementById('mStats')), 'no separate statistics button or menu entry');
   // per-resource tab (point 66)
   await pg.click('[data-stab="res"]'); await pg.waitForTimeout(200);
   const rs = await ev(() => { const m = document.getElementById('modal'), h = H.G.S.hist[H.G.S.hist.length - 1];
@@ -64,6 +70,10 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   const rb = await ev(() => document.getElementById('modal').textContent);
   ok(/Bakery/.test(rb) && /Delivered to towns/.test(rb), 'picking bread shows the bakery as maker');
   await pg.screenshot({ path: 'v_stats_res.png' });
+  await pg.keyboard.press('Escape'); await pg.keyboard.press('l'); await pg.waitForTimeout(200);
+  ok(await ev(() => statTab === 'led'), 'L opens the Ledger tab');
+  await pg.keyboard.press('Escape'); await pg.keyboard.press('t'); await pg.waitForTimeout(200);
+  ok(await ev(() => statTab === 'res'), 'T reopens the statistics tab used last (Per resource)');
   await pg.click('[data-stab="all"]'); await pg.waitForTimeout(100);
   await pg.keyboard.press('Escape');
   // chapter summary + save/load
