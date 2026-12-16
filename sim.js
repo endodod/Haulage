@@ -1525,7 +1525,7 @@ function breakToast(x, y, b, what) {
   breakToastT = S.t; if (HOOK.toastAt) HOOK.toastAt(x, y, b ? b.id : 0); HOOK.sound('hazard');
   HOOK.toast(`🔧 <b>A ${what}${b && typeof bName === 'function' ? ' from ' + bName(b) : ''} broke down.</b> Vehicles older than ${AGE_OLD} days break down now and then: ${what === 'truck' ? 'repair them in the fleet panel (F) or the depot panel' : 'renew them in the station panel'}.`, 'bad');
 }
-// point 126: a vehicle's health, 1 when new. It falls to 0.5 by the age breakdowns start (none above half),
+// point 127: a vehicle's health, 1 when new. It falls to 0.5 by the age breakdowns start (none above half),
 // then to 0 when breakdowns are at their most often. Shown in the fleet panel with a Repair button (= renew).
 const vehHealth = o => { const a = vehAge(o), old = breakFrom(); return a < old ? 1 - .5 * a / old : Math.max(0, .5 - .5 * (a - old) / BREAK_SPAN); };
 const depotHealth = b => { const t = S.trucks.filter(x => x.depot === b.id); return t.length ? t.reduce((a, x) => a + vehHealth(x), 0) / t.length : 1; };

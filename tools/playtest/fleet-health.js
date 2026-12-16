@@ -1,4 +1,4 @@
-// Point 126: the fleet panel shows each depot's truck health and a quick Repair button. Prints PASS/FAIL lines.
+// Point 127: the fleet panel shows each depot's truck health and a quick Repair button. Prints PASS/FAIL lines.
 const { chromium } = require('playwright');
 const fs = require('fs');
 let fails = 0;

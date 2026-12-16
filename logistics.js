@@ -66,7 +66,7 @@ function fleetRows() {
 function openFleet() {
   const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'fleet'; m._h = ''; renderFleet();
 }
-// point 126: fleet health (average of the depot's trucks) as a coloured bar; below 50% trucks start breaking down
+// point 127: fleet health (average of the depot's trucks) as a coloured bar; below 50% trucks start breaking down
 const healthCell = r => !r.n ? '<small>–</small>' : `<span class="fhp ${r.hp >= .5 ? 'ok' : r.hp >= .25 ? 'warn' : 'bad'}" title="Below 50% trucks break down now and then"><i style="width:${Math.round(r.hp * 100)}%"></i></span><small>${Math.round(r.hp * 100)}%${r.broke ? ' · 🔧' + r.broke : ''}</small>`;
 function renderFleet() {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'fleet') return;
