@@ -1427,13 +1427,20 @@ function ageTick() {
   for (const tr of S.trucks) {
     if (tr.state !== 'move' || tr.broke > S.t) continue;
     const r = breakRate(vehAge(tr));
-    if (r && Math.random() < r / DAY) { tr.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; HOOK.float(tr.x, tr.y - 12, 'Breakdown!', '#c0392b', 'money'); }
+    if (r && Math.random() < r / DAY) { tr.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; HOOK.float(tr.x, tr.y - 12, 'Breakdown!', '#c0392b', 'money'); breakToast(tr.x / TS, tr.y / TS, BY.get(tr.depot), 'truck'); }
   }
   for (const L of S.links) {
     const v = L.veh; if (v.state !== 'go' || v.broke > S.t || !RENEW_LINK[L.type]) continue;
     const r = breakRate(vehAge(v));
-    if (r && Math.random() < r / DAY) { v.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; }
+    if (r && Math.random() < r / DAY) { v.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; const st = linkStops(L)[0]; breakToast(st ? st.x + st.w / 2 : 0, st ? st.y + st.h / 2 : 0, st, (typeof LINK_VEH === 'object' && LINK_VEH[L.type] || 'vehicle').toLowerCase()); }
   }
+}
+// point 110: a breakdown is an important warning: a toast (logged under Losses, jumps to the spot), at most one every 6 game hours
+let breakToastT = -1e9;
+function breakToast(x, y, b, what) {
+  if (S.t >= breakToastT && S.t - breakToastT < DAY / 4) return;
+  breakToastT = S.t; if (HOOK.toastAt) HOOK.toastAt(x, y, b ? b.id : 0); HOOK.sound('hazard');
+  HOOK.toast(`🔧 <b>A ${what}${b && typeof bName === 'function' ? ' from ' + bName(b) : ''} broke down.</b> Vehicles older than ${AGE_OLD} days break down now and then: renew them in the ${what === 'truck' ? 'depot' : 'station'} panel.`, 'bad');
 }
 const renewTruckCost = b => RENEW_TRUCK * S.trucks.filter(t => t.depot === b.id).length;
 function renewTrucks(b) {
@@ -1497,7 +1504,7 @@ function buildingStatus(b) {
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
     if (b.net < 0) return { t: 'bad', msg: 'Connect the entrance to a road', icon: 'link' };
-    if (mine.some(t => t.broke > S.t)) return { t: 'warn', msg: `A truck broke down. Trucks older than ${AGE_OLD} days break down now and then: renew them here.`, icon: 'busy' };
+    { const nb = mine.filter(t => t.broke > S.t).length; if (nb) return { t: 'warn', msg: `${nb > 1 ? nb + ' trucks' : 'A truck'} broke down. Trucks older than ${AGE_OLD} days break down now and then: renew them here.`, icon: 'broke' }; } // point 110
     if (n === mine.length && n > 0) {
       const waiting = S.bld.some(o => o.net === b.net && (isGather(o.kind) || isMake(o.kind)) && o.out >= prodCap(o));
       if (waiting) return { t: 'warn', msg: 'All trucks busy — goods are piling up. Upgrade this depot or build another.', icon: 'busy' };
@@ -1511,7 +1518,7 @@ function buildingStatus(b) {
     if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link] || `No ${LINK_NAMES[KINDS[b.kind].link].toLowerCase()} yet`, icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
     { const L = S.links.find(l => l.id === b.link); if (L && L.veh.nofuel) return { t: 'bad', msg: 'The train is out of coal and crawls at less than half speed. Bring coal to a station on this line.', icon: 'want', g: ['coal'] }; }
-    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'busy' }; }
+    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'broke' }; }
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };
     const starve = Object.keys(b.req).filter(g => b.req[g] >= 4 && !(b.sendQ[g] >= 1) && S.t - (b.lastSrv[g] != null ? b.lastSrv[g] : b.born) > DAY * .75);
     if (starve.length) return { t: 'warn', msg: 'The other side is waiting for ' + starve.slice(0, 3).map(g => GOODS[g].name).join(', ') + ' — nothing here to send', icon: 'want', g: starve.slice(0, 3) };
