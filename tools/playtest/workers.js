@@ -1,4 +1,4 @@
-// Point 111: workers overview (Statistics → Workers) and worker range rings on the map.
+// Point 112: workers overview (Statistics → Workers) and worker range rings on the map.
 // Prints PASS/FAIL lines and exits non-zero on any failure.
 const { chromium } = require('playwright');
 const fs = require('fs');

@@ -99,7 +99,7 @@ function assignWorkers() {
     for (const [, t] of j.near) {
       const n = Math.min(need - got, left.get(t.id)); if (n <= 0) continue;
       left.set(t.id, left.get(t.id) - n); t.employed += n; got += n; if (!from) from = TOWNS[t.town].id;
-      by[t.id] = n; // point 111: how many come from each town (workers overview)
+      by[t.id] = n; // point 112: how many come from each town (workers overview)
       if (got >= need) break;
     }
     j.b.staff = got / need; j.b.wfrom = from; j.b.wgot = got; j.b.wneed = need; j.b.wby = by;

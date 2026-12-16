@@ -62,7 +62,7 @@ function renderStats() {
   h += `<div class="seg3 stab">${[['all', 'Overview'], ['res', 'Per resource'], ['wk', 'Workers']].map(([k, t]) => `<button data-stab="${k}" class="${statTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   h += `<div class="seg3 srange">${STAT_RANGES.map(([k, t]) => `<button data-srange="${k}" class="${statRange === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (statTab === 'res') { h += resStats(D) + `</div>`; liveSheet(m, h); return; }
-  if (statTab === 'wk') { h = h.replace(/<div class="seg3 srange">.*?<\/div>/, '') + workersHTML() + `</div>`; liveSheet(m, h); return; } // point 111 (workers.js)
+  if (statTab === 'wk') { h = h.replace(/<div class="seg3 srange">.*?<\/div>/, '') + workersHTML() + `</div>`; liveSheet(m, h); return; } // point 112 (workers.js)
   h += `<div class="lg">`;
   h += `<div class="lcard wide"><h4>Money in the bank</h4>${svgChart(D, [{ v: money, c: '#5b8fd1', name: 'money', fmt }], null, { h: 90, fmt, label: 'Money per day' })}</div>`;
   h += `<div class="lcard wide"><h4>Daily profit <span class="key"><i style="background:#58a87a"></i>profit <i style="background:#e0765a"></i>loss</span></h4>${svgChart(D, [], [{ v: profit, c: '#58a87a', name: 'profit', fmt }], { h: 80, fmt, label: 'Profit per day' })}</div>`;

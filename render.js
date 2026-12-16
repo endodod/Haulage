@@ -1125,6 +1125,19 @@ function drawBadge(b, st, t) {
 }
 
 // ---------------- labels ----------------
+// point 111: a small "#N" tag on the bottom-left corner of each depot and warehouse
+function drawNumTags(vis) {
+  if (cam.z < .2) return;
+  ctx.font = '900 10px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const b of S.bld) {
+    if (!b.num || !vis(b.x, b.y, b.w, b.h)) continue;
+    const [sx, sy] = w2s(b.x * TS + 6, (b.y + b.h) * TS - 6), t = '#' + b.num, w = ctx.measureText(t).width + 10;
+    ctx.fillStyle = b.kind === 'depot' ? DEPOT_COLOR : KINDS[b.kind].roof; rr(ctx, sx, sy - 14, w, 14, 7); ctx.fill();
+    ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(t, sx + w / 2, sy - 6.5);
+  }
+  ctx.textBaseline = 'alphabetic';
+}
 // point 83: one locked-chapter marker for town and region labels: a grey pill with a padlock and "Chapter N"
 function lockPillW(ch) { ctx.font = '900 10px Nunito, sans-serif'; return ctx.measureText(ch ? 'Chapter ' + ch : 'Coming later').width + 30; }
 function drawLockPill(ch, x, cy) {
@@ -1533,13 +1546,13 @@ function drawGhosts(g, t) {
     drawTownLand(g);
     for (const [xx, yy] of c.tiles) if (inb(xx, yy)) { const i = idx(xx, yy); tileRect(g, i, c.bad.has(i) ? 'rgba(230,90,80,.35)' : 'rgba(110,190,120,.25)'); }
     g.save(); g.globalAlpha = .82;
-    drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, mir: UIS.mir, lvl: 1, color: DEPOT_COLORS[S.depotN % DEPOT_COLORS.length] }, t, true);
+    drawBuilding(g, { kind: UIS.kind, x, y, w: K.w, h: K.h, dir: UIS.dir, mir: UIS.mir, lvl: 1, color: DEPOT_COLOR }, t, true);
     g.restore();
     const [ex, ey] = c.ent;
     if (inb(ex, ey)) { tileRect(g, idx(ex, ey), c.entBad ? 'rgba(230,90,80,.35)' : 'rgba(255,255,255,.55)'); drawArrow(g, ex, ey, UIS.dir, c.entBad ? '#d9534f' : '#4d8f5a'); }
   }
   if (typeof drawRangeRings === 'function') drawRangeRings(g, t, m === 'build' && UIS.hover && UIS.place ? { kind: UIS.kind, x: UIS.place.x, y: UIS.place.y } : null); // point 107 (harder.js)
-  if (typeof drawWorkerRings === 'function') drawWorkerRings(g, t, m === 'build' && UIS.hover && UIS.place ? { kind: UIS.kind, x: UIS.place.x, y: UIS.place.y } : null); // point 111 (workers.js)
+  if (typeof drawWorkerRings === 'function') drawWorkerRings(g, t, m === 'build' && UIS.hover && UIS.place ? { kind: UIS.kind, x: UIS.place.x, y: UIS.place.y } : null); // point 112 (workers.js)
   if (m === 'road' && UIS.plan) {
     const p = UIS.plan;
     g.save(); g.globalAlpha = .75; g.lineCap = 'round'; g.lineJoin = 'round';
@@ -1823,6 +1836,7 @@ function render(t, rdt) {
     const st = buildingStatus(b);
     if (st.icon) drawBadge(b, st, t);
   }
+  drawNumTags(vis);
   drawSnowfall(t);
   drawLeaves(t);
   drawStorm(t);

@@ -1,5 +1,5 @@
 'use strict';
-// ======================= 111. workers overview =======================
+// ======================= 112. workers overview =======================
 // A Workers tab in Statistics (stats.js): every town's workforce, where its people work, and the buildings
 // that are short of staff. On the map, a selected town shows its worker range (WORK_R) with lines to the
 // buildings it staffs; a selected gatherer / workshop shows lines to the towns its staff come from; placing

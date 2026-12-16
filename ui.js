@@ -291,7 +291,7 @@ function renderInspector(force) {
   if (inspHover && !force) return; // don't rebuild under the pointer while pressing
   const K = KINDS[b.kind], st = buildingStatus(b);
   let h = '';
-  const name = b.kind === 'town' ? TOWNS[b.town].name : K.name;
+  const name = b.kind === 'town' ? TOWNS[b.town].name : K.name + bNum(b);
   h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.site ? 'Village site' : b.kind === 'town' ? 'Town · Level ' + b.lvl : isDeco(b.kind) ? 'Decoration' : 'Level ' + b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
   h += `<div class="st ${st.t}"><i></i>${st.msg}</div>`;
   if (isGather(b.kind)) {
@@ -470,7 +470,7 @@ function initInspector() {
     const b = BY.get(UIS.sel); if (!b) return;
     const act = a.dataset.act;
     if (act === 'close') select(null);
-    else if (act === 'workers') { e.preventDefault(); statTab = 'wk'; openStats(); return; } // point 111
+    else if (act === 'workers') { e.preventDefault(); statTab = 'wk'; openStats(); return; } // point 112
     else if (act === 'up') { if (upgradeBuilding(b, a.dataset.spec)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
     else if (act === 'demolish') {
       if (!armDemolish) { armDemolish = 1; setTimeout(() => { armDemolish = 0; }, 2500); }
@@ -1130,7 +1130,7 @@ function clickTile(tx, ty) {
   }
   if (m === 'doze') {
     const b = bAt(tx, ty) || (inb(tx, ty) && entOf[idx(tx, ty)] ? BY.get(entOf[idx(tx, ty)]) : null);
-    if (b && b.kind !== 'town') { const nm = KINDS[b.kind].name, r = removeBuilding(b); HOOK.toast(`Removed ${nm} · +${fmt(r)}`); if (UIS.sel === b.id) select(null); }
+    if (b && b.kind !== 'town') { const nm = KINDS[b.kind].name + bNum(b), r = removeBuilding(b); HOOK.toast(`Removed ${nm} · +${fmt(r)}`); if (UIS.sel === b.id) select(null); }
     else if (b) err('Towns can’t be removed');
     return;
   }
@@ -1194,7 +1194,7 @@ function hoverTip(e, tx, ty) {
   const b = bAt(tx, ty);
   if (b) {
     const st = buildingStatus(b);
-    const nm = b.kind === 'town' ? TOWNS[b.town].name : KINDS[b.kind].name;
+    const nm = b.kind === 'town' ? TOWNS[b.town].name : KINDS[b.kind].name + bNum(b);
     showTip(`<b>${nm}</b> · Lv ${b.lvl}<br><span class="m">${st.msg}</span>`, e.clientX, e.clientY);
   } else if (inb(tx, ty) && !tileOpen(idx(tx, ty))) {
     const r = W.reg[idx(tx, ty)];
