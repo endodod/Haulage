@@ -157,6 +157,7 @@ function newGame(mode, rival) {
     }
     cand.sort((a, b) => a.d - b.d);
     b.plots = cand; b.houses = 0;
+    if (ti > 0) makeTownSite(b); // point 118: only the first town stands; the others are founded with goods (econ.js)
     growHouses(b);
   });
   netsDirty = true; roadVersion++;
@@ -922,7 +923,7 @@ function deliver(b, g, n, tr) {
   if (isMake(b.kind)) add(b.inp, g, n);
   else if (b.kind === 'warehouse') add(b.store, g, n);
   else if (isPort(b.kind)) { if (g === 'coal') n -= fuelTake(b, n); const ship = n > 0 ? (isMarket(b) ? marketSell(b, g, n, tr) : n) : 0; if (ship > 0) add(b.sendQ, g, ship); }
-  else if (b.kind === 'town' && b.site) siteDeliver(b, g, n);
+  else if (b.kind === 'town' && b.site) siteDeliver(b, g, n, tr);
   else if (b.kind === 'town') {
     const tid = TOWNS[b.town].id, wanted = townWants(b).includes(g);
     if (g === 'lanterns') b.litDay = S.day;
@@ -1451,7 +1452,7 @@ function updateBuilding(b, dt) {
       if (b.stock[g] > 0) { b.stock[g] = Math.max(0, b.stock[g] - cg); if (b.stock[g] === 0) delete b.stock[g]; }
       if (b.got[g]) { b.totT += dt; if (!(b.stock[g] > 0)) { b.shortT += dt; b.shortG[g] = (b.shortG[g] || 0) + dt; } }
     }
-    if (T.cold && w && b.served) { b.wTot += dt; if (!(b.stock.coal > 0)) b.wShort += dt; }
+    if (T.cold && w && b.served && !b.site) { b.wTot += dt; if (!(b.stock.coal > 0)) b.wShort += dt; }
     chainsTown(b, dt); // mail and waste (chains.js)
   }
 }
@@ -1553,9 +1554,9 @@ function buildingStatus(b) {
   ensureNets();
   const hasDepot = S.bld.some(o => o.kind === 'depot' && (onNet(b, o.net))); // either entrance (point 116)
   if (isDeco(b.kind)) { const n = S.bld.filter(o => POLLUTERS[o.kind] && Math.hypot(o.x + 1 - b.x - .5, o.y + 1 - b.y - .5) <= PARK_R).length; return { t: 'ok', msg: n ? `Soaks up the smoke of ${n} building${n > 1 ? 's' : ''}` : 'No smoky buildings nearby' }; }
-  if (b.kind === 'town' && b.site) return { t: 'warn', msg: 'Village site: waiting for ' + Object.keys(VILLAGE_FOUND).filter(g => siteLeft(b, g) > 0).map(g => GOODS[g].name).join(', '), icon: 'want', g: Object.keys(VILLAGE_FOUND).filter(g => siteLeft(b, g) > 0) };
   if (b.kind === 'town') {
     if (!townOpen(b)) return { t: 'lock', msg: `${REGIONS[TOWNS[b.town].reg].name} ${opensTxt(TOWNS[b.town].reg)}` };
+    if (b.site) return { t: 'warn', msg: siteName(b) + ': waiting for ' + siteMissing(b).map(g => GOODS[g].name).join(', '), icon: 'want', g: siteMissing(b) };
     const miss = townWants(b).filter(g => !(b.stock[g] > 0) && wantOpen(b, g)); // point 91: locked goods aren't waited for
     return miss.length ? { t: 'warn', msg: 'Waiting for ' + miss.map(g => GOODS[g].name).join(', '), icon: 'want', g: miss } : { t: 'ok', msg: 'Well supplied' };
   }
@@ -1712,7 +1713,7 @@ function dayTick() {
   const bad = [];
   let good = 0, pen = 0;
   for (const b of S.bld) {
-    if (b.kind !== 'town' || !townOpen(b) || !b.served || b.totT < 5) { if (b.kind === 'town') { b.shortT = 0; b.totT = 0; } continue; }
+    if (b.kind !== 'town' || b.site || !townOpen(b) || !b.served || b.totT < 5) { if (b.kind === 'town') { b.shortT = 0; b.totT = 0; } continue; }
     const f = b.shortT / b.totT, worst = Object.keys(b.shortG).sort((x, y) => b.shortG[y] - b.shortG[x])[0];
     b.shortT = 0; b.totT = 0; b.shortG = {};
     if (typeof townNeglect === 'function') townNeglect(b, f); // point 54 (harder.js)
@@ -1733,7 +1734,7 @@ function dayTick() {
   if (seasonIdx() === 2 && (S.day - 1) % SEASON_DAYS === SEASON_DAYS - 1) winterWarning();
 }
 // towns marked `cold` in TOWNS burn extra coal in winter
-const coldTowns = () => S.bld.filter(b => b.kind === 'town' && TOWNS[b.town].cold && townOpen(b));
+const coldTowns = () => S.bld.filter(b => b.kind === 'town' && !b.site && TOWNS[b.town].cold && townOpen(b));
 // coal a cold town can count on: its own stock plus warehouses and stations on its roads
 function frostReserve(f) {
   if (f === undefined) f = coldTowns()[0];
@@ -1850,7 +1851,7 @@ const CHAPTERS = [
       { t: 'Deliver 20 bread to Millbrook', h: 'Connect farm, bakery, depot and Millbrook’s street with roads.', p: () => tg('millbrook', 'bread'), n: 20 },
       { t: 'Deliver 15 bricks', h: 'Clay lies on the river banks. A Brick Kiln fires 2 clay into bricks.', p: () => del('bricks'), n: 15, want: ['bricks'] },
       { t: 'Deliver 15 planks', h: 'Forests grow to the north and west. A Sawmill saws 2 logs into planks.', p: () => del('planks'), n: 15, want: ['planks'] },
-      { t: 'Supply Ashford with 20 goods', h: 'Ashford lies across the river. Bridges span up to 5 tiles.', p: () => tgo('ashford'), n: 20 },
+      { t: 'Supply Ashford with 20 goods', h: 'Ashford lies across the river and is only a town site yet: its planks and bricks count. Bridges span up to 5 tiles.', p: () => tgo('ashford'), n: 20 },
       { t: 'Grow Millbrook to level 3', h: 'Towns grow from steady deliveries. Keep everything they want in stock.', p: () => tl('millbrook') >= 3 ? 1 : 0, n: 1 },
     ] },
   { name: 'Over the Ridge', days: 28, reg: 2,
@@ -1942,6 +1943,11 @@ const CHAPTERS = [
       { t: 'Deliver 20 furniture to Kingsport', h: 'The capital wants furniture from level 3.', p: () => tg('kingsport', 'furniture'), n: 20 },
     ] },
 ];
+// point 118: each chapter's new towns start as town sites; the intro says what founding them takes
+const foundTxt = T => Object.entries(T.found).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
+// and its timer gets FOUND_DAYS more days for the founding (keeps the cozy pace of the chapter)
+const FOUND_DAYS = 6;
+CHAPTERS.forEach(C => { for (const T of TOWNS) if (T.found && T.reg === C.reg) { C.intro += ` ${T.name} is only a town site so far: deliver ${foundTxt(T)} and settlers found it.`; C.days += C.reg === TOWNS[0].reg ? Math.round(FOUND_DAYS / 2) : FOUND_DAYS; } }); // the first chapter's site (Ashford) is close by: half the extra time
 // from chapter 5 on, trains burn coal (point 29)
 CHAPTERS.forEach((C, ci) => { if (ci >= 4) C.fuel = 1; });
 CHAPTERS.forEach((C, ci) => C.goals.forEach(G => { G.r = 150 + 100 * (ci + 1); }));

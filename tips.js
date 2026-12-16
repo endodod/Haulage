@@ -106,7 +106,8 @@ const FIRST_TIPS = [
   { id: 'spec', t: 'Regional specialties', when: () => typeof specActive === 'function' && Object.keys(specActive()).length > 0 && S.bld.some(b => b.kind === 'town' && townOpen(b) && TOWNS[b.town].reg !== 1), text: 'You make a regional specialty (⭐). Sold in a town of another region it pays 40% more.' },
   { id: 'exh', t: 'Grand Exhibition', when: () => typeof exhOpen === 'function' && exhOpen() && !S.exhDone, text: 'Kingsport’s Grand Exhibition is open: deliver several of each of many different goods there for a big reward. Its town panel tracks what’s missing.' },
   { id: 'sick', t: 'A sick town', when: () => anyTown(b => b.sick > 0), text: 'A town has fallen sick and needs remedies. An Apothecary makes them from herbs and honey. If none arrive within 5 days, you lose reputation.' },
-  { id: 'village', t: 'A village site', when: () => S.bld.some(b => b.site), text: 'A village site appeared. Deliver the goods it asks for to found a new town.' },
+  { id: 'village', t: 'A village site', when: () => S.bld.some(b => b.site && TOWNS[b.town].village), text: 'A village site appeared. Deliver the goods it asks for to found a new town.' },
+  { id: 'townsite', t: 'A town site', when: () => S.bld.some(b => b.site && !TOWNS[b.town].village && townOpen(b)), text: 'Only your first town stands at the start. Every other town is a site with a tent: deliver the planks, bricks and other goods it asks for and the settlers found the town. They pay for the goods, and their few workers already staff buildings nearby.' },
   { id: 'night', t: 'Night', when: () => S.chapter >= 5 && typeof isNight === 'function' && isNight(), text: 'Trucks drive slower at night. Deliver lanterns to the town next to a depot and that depot’s trucks keep full speed through the night.' },
 ];
 

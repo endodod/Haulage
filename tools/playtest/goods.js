@@ -15,7 +15,7 @@ const fs = require('fs');
   let fails = 0;
   const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
   // a fresh free-play game with every region open and lots of money
-  const fresh = () => pg.evaluate(() => { const G = H.G; G.newGame('free'); H.openAll(); G.S.money = 1e6; for (const r of RESEARCH) G.S.research[r.id] = 1; return true; });
+  const fresh = () => pg.evaluate(() => { const G = H.G; G.newGame('free'); H.foundAll(); H.openAll(); G.S.money = 1e6; for (const r of RESEARCH) G.S.research[r.id] = 1; return true; });
 
   // ---- 10f. water wells
   await fresh();

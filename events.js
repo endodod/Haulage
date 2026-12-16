@@ -280,7 +280,7 @@ function rivalBuild() {
   const R = S.rival;
   if (R.deps.length >= RIVAL_MAX) return;
   R.gone = R.gone || {};
-  const towns = S.bld.filter(b => b.kind === 'town' && townOpen(b) && b.served && !rivalAt(TOWNS[b.town].id) && !(S.t < (R.gone[TOWNS[b.town].id] || 0)));
+  const towns = S.bld.filter(b => b.kind === 'town' && !b.site && townOpen(b) && b.served && !rivalAt(TOWNS[b.town].id) && !(S.t < (R.gone[TOWNS[b.town].id] || 0)));
   if (!towns.length) return;
   const b = towns[(Math.random() * towns.length) | 0], T = TOWNS[b.town];
   const m = S.money; S.money = 1e12;

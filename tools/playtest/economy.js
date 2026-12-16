@@ -17,6 +17,7 @@ const fs = require('fs');
 
   // ---- 14. saturation
   let r = await pg.evaluate(() => {
+    H.foundAll(); // point 118
     const { G, T, run } = H, S = G.S; S.money = 1e6;
     const mb = T('millbrook'); const pay = () => { const m = S.money; deliver(mb, 'bread', 1, null); return S.money - m; };
     const p0 = pay(); for (let k = 0; k < 6; k++) deliver(mb, 'bread', 10, null);
@@ -125,9 +126,9 @@ const fs = require('fs');
     const near = { staff: f.staff, from: f.wfrom };
     // a farm with no town within reach (put Millbrook and Ashford out of reach by locking them for a moment)
     const towns = S.bld.filter(b => b.kind === 'town');
-    const save = towns.map(t => t.lvl); towns.forEach(t => { t.site = 1; });
+    const ch = S.chapter; S.chapter = 0; // every region closed: no town supplies workers (a town site's settlers would, point 118)
     G.assignWorkers(); const alone = f.staff, mult = staffMult(f);
-    towns.forEach(t => { t.site = 0; }); G.assignWorkers();
+    S.chapter = ch; G.assignWorkers();
     select(f.id); renderInspector(true);
     return { near, alone, mult, panel: document.getElementById('insp').textContent.includes('Workers') };
   });
@@ -151,9 +152,9 @@ const fs = require('fs');
   check('a village site can be founded, grows, and survives save/load', r.site && r.founded && r.houses > 0 && r.lvl >= 2 && r.after && r.after.lvl === r.lvl && r.after.n === r.nT + 1 && !r.after.site, r);
   r = await pg.evaluate(() => {
     const { G } = H;
-    G.newGame(); const n = TOWNS.length, S = G.S;
+    G.newGame(); H.foundAll(); const n = TOWNS.length, S = G.S;
     S.chapter = 8; for (let k = 0; k < 3; k++) H.run(1.1);
-    const sites = S.bld.filter(b => b.site).length;
+    const sites = S.bld.filter(b => b.site && TOWNS[b.town].village).length;
     return { n, sites };
   });
   check('a new game drops old villages; chapter 8 brings a site', r.n === 11 && r.sites === 1, r);
@@ -164,7 +165,7 @@ const fs = require('fs');
 
   // ---- 49. finances that matter later
   r = await pg.evaluate(() => {
-    const { G, nearT, gat, road, run, T } = H; G.newGame(); const S = G.S; S.money = 1e6; S.nextEvent = 1e12;
+    const { G, nearT, gat, road, run, T } = H; G.newGame(); H.foundAll(); const S = G.S; S.money = 1e6; S.nextEvent = 1e12;
     // stepped loan interest
     const i5 = loanInterest(5000), i10 = loanInterest(10000), i20 = loanInterest(20000);
     // upkeep surcharge only past the free size

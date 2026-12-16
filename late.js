@@ -47,7 +47,7 @@ const exhMult = b => S.exhDone && TOWNS[b.town].id === EXH_TOWN ? EXH_PRICE : 1;
 const RELIEF_N = 20, RELIEF_DAYS = 4, RELIEF_REP = 6, RELIEF_FAIL = 3;
 function reliefStart(e) {
   if (!e || !e.reg) return;
-  const T = S.bld.find(b => b.kind === 'town' && townOpen(b) && TOWNS[b.town].reg === e.reg && !TOWNS[b.town].village);
+  const T = S.bld.find(b => b.kind === 'town' && !b.site && townOpen(b) && TOWNS[b.town].reg === e.reg && !TOWNS[b.town].village);
   if (!T) return;
   const id = TOWNS[T.town].id;
   if (S.contracts.some(c => c.relief && c.town === id)) return;

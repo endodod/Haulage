@@ -27,5 +27,7 @@ window.H = (() => {
   const nearT = (k, id, dx, dy) => near(k, T(id).x + dx, T(id).y + dy);
   // open every region (for barrier tests)
   const openAll = () => { for (const r in REGIONS) if (!REGIONS[r].ch) REGIONS[r].ch = 50 + +r; G.S.chapter = 99; };
-  return { G, surveyed, near, nearIn, gat, nearT, openAll, road, run, T, st, upAll, runUp };
+  // point 118: most tests build on standing towns; founding has its own test (founding.js)
+  const foundAll = () => { for (const b of G.S.bld) if (b.kind === 'town' && b.site && !TOWNS[b.town].village) foundVillage(b, true); };
+  return { G, foundAll, surveyed, near, nearIn, gat, nearT, openAll, road, run, T, st, upAll, runUp };
 })();

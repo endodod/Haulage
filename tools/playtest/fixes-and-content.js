@@ -17,7 +17,7 @@ const fs = require('fs');
 
   // ---- 1. two parallel rail lines must not ship goods out and back
   let r = await pg.evaluate(() => {
-    const { G, near, nearIn, nearT, gat, road, run, T } = H, S = G.S;
+    const { G, near, nearIn, nearT, gat, road, run, T } = H, S = G.S; H.foundAll(); // point 118
     S.money = 1e6; S.chapter = 2; S.research = { rail: 1 };
     const mb = T('millbrook'), wh = T('woolhaven');
     const a1 = nearIn('station', 120, 58, 1), b1 = nearIn('station', 140, 58, 2), a2 = nearIn('station', 120, 70, 1), b2 = nearIn('station', 140, 70, 2);
@@ -85,7 +85,7 @@ const fs = require('fs');
   r = await pg.evaluate(() => {
     localStorage.clear();
     const { G, nearT, gat, road, run, T } = H;
-    G.newGame('free', false); const S = G.S;
+    G.newGame('free', false); H.foundAll(); const S = G.S;
     S.nextEvent = 1e12; // random events (rockfalls, storms) made this flaky
     S.money = 1e6; for (const r of ['curing', 'cuisine', 'pottery', 'papermaking', 'lamps', 'glassmaking', 'metallurgy']) S.research[r] = 1;
     const sm = T('saltmere');
@@ -137,7 +137,7 @@ const fs = require('fs');
 
   // ---- 10. rival takes neglected offers
   r = await pg.evaluate(() => {
-    const { G, run } = H; G.enterFreePlay(true); const S = G.S;
+    const { G, run } = H; G.enterFreePlay(true); H.foundAll(); const S = G.S;
     const id = S.nextId++, won0 = S.rival.won || 0;
     S.offers = [{ id, town: 'saltmere', g: 'bread', n: 5, days: 4, reward: 100, exp: S.t + 999, rivalAt: S.t + 2 }];
     run(4);
@@ -149,7 +149,7 @@ const fs = require('fs');
   // ---- 11. stars on chapter completion (campaign)
   r = await pg.evaluate(() => {
     localStorage.clear();
-    const G = window.__game; G.newGame(); const S = G.S;
+    const G = window.__game; G.newGame(); H.foundAll(); const S = G.S;
     S.chs = { spoil0: 0, del0: 0, failed: 0, missed: 0 };
     G.completeChapter();
     return { stars: S.stars[0], chapter: S.chapter };

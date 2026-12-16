@@ -15,7 +15,7 @@ const fs = require('fs');
   const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
 
   const r = await pg.evaluate(() => {
-    const G = H.G; G.newGame(); const S = G.S; S.nextEvent = 1e12;
+    const G = H.G; G.newGame(); H.foundAll(); const S = G.S; S.nextEvent = 1e12;
     const mb = G.townById('millbrook'), T = TOWNS[mb.town], out = {};
     out.max = townMaxLvl(mb); out.kmax = townMaxLvl(G.townById('kingsport'));
     // the user's case: level 4 with only bread, bricks and planks

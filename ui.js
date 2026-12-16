@@ -296,7 +296,7 @@ function renderInspector(force) {
   const K = KINDS[b.kind], st = buildingStatus(b);
   let h = '';
   const name = b.kind === 'town' ? TOWNS[b.town].name : K.name + bNum(b);
-  h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.site ? 'Village site' : b.kind === 'town' ? 'Town · Level ' + b.lvl : isDeco(b.kind) ? 'Decoration' : 'Level ' + b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
+  h += `<div class="ih"><img src="${THUMB[b.kind]}" alt=""><div><div class="n">${name}</div><span class="l">${b.site ? siteName(b) : b.kind === 'town' ? 'Town · Level ' + b.lvl : isDeco(b.kind) ? 'Decoration' : 'Level ' + b.lvl}</span></div><button class="x" data-act="close" title="Close (Esc)">×</button></div>`;
   h += `<div class="st ${st.t}"><i></i>${st.msg}</div>`;
   if (isGather(b.kind)) {
     const sp = LV.speed[b.lvl - 1] * (S.research.tools ? TOOL_BONUS : 1);

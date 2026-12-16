@@ -98,6 +98,7 @@ function startChallenge(id) {
   clearSaves(); newGame('campaign');
   S.chal = id; S.chapter = C.chapter; S.deadline = C.days; S.money = C.money;
   for (const r of C.research || []) S.research[r] = 1;
+  { const t = S.bld.find(b => b.kind === 'town' && b.site && TOWNS[b.town].reg === C.reg); if (t) foundVillage(t, true); } // point 118: a challenge's home town already stands
   C.setup();
   roadsChanged();
   if (typeof select === 'function') { select(null); setMode('select'); FX.length = 0; focusChapter(); }

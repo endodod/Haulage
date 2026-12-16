@@ -273,28 +273,30 @@ const RESEARCH = [
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));
 
 // ---------- towns ----------
+// point 118: only the first town (Millbrook) stands at the start. Every other town begins as a town site and is
+// founded once the goods in `found` are delivered (econ.js); a challenge founds its own starting town instead.
 const TOWNS = [
   { id: 'millbrook', name: 'Millbrook', x: 98, y: 68, reg: 1, pal: ['#e8836a', '#f0b25a', '#e36f6f', '#f39a7b'],
     wants: [['bread'], ['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'pie', 'furniture'], ['bread', 'bricks', 'planks', 'pie', 'furniture', 'tools', 'wine', 'pottery', 'cider']] },
-  { id: 'ashford', name: 'Ashford', x: 72, y: 76, reg: 1, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
+  { id: 'ashford', name: 'Ashford', x: 72, y: 76, reg: 1, found: { planks: 10, bricks: 10 }, pal: ['#5fb0a8', '#7cc0b0', '#e9b25f', '#86b7d6'],
     wants: [['planks'], ['planks', 'bread', 'fish'], ['planks', 'bread', 'fish', 'bricks', 'furniture'], ['planks', 'bread', 'fish', 'bricks', 'furniture', 'pottery', 'paper']] },
-  { id: 'woolhaven', name: 'Woolhaven', x: 156, y: 62, reg: 2, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
+  { id: 'woolhaven', name: 'Woolhaven', x: 156, y: 62, reg: 2, found: { planks: 10, bricks: 10, bread: 5 }, pal: ['#6f9fd8', '#8db4e6', '#e9a56a', '#7fb2b8'],
     wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass'], ['bread', 'bricks', 'planks', 'tools', 'pie', 'glass', 'paper', 'lanterns', 'tea', 'books']] },
-  { id: 'saltmere', name: 'Saltmere', x: 54, y: 136, reg: 4, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
+  { id: 'saltmere', name: 'Saltmere', x: 54, y: 136, reg: 4, found: { planks: 10, bricks: 10, bread: 5 }, pal: ['#4f9fc6', '#f2c063', '#e57f6a', '#8cc7c2'],
     wants: [['bread', 'fish'], ['bread', 'fish', 'bricks', 'glass'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools'], ['bread', 'fish', 'bricks', 'glass', 'pie', 'tools', 'furniture', 'wine', 'saltfish', 'spices']] },
-  { id: 'frostholm', name: 'Frostholm', x: 112, y: 14, reg: 5, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
+  { id: 'frostholm', name: 'Frostholm', x: 112, y: 14, reg: 5, found: { planks: 10, bricks: 5, coal: 10 }, pal: ['#b0645a', '#8f8bc4', '#d99a5b', '#6f9e9a'], cold: 1,
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth'], ['coal', 'bread', 'planks', 'tools', 'cheese', 'cloth', 'lanterns', 'saltfish']] },
-  { id: 'vinerest', name: 'Vinerest', x: 148, y: 135, reg: 9, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
+  { id: 'vinerest', name: 'Vinerest', x: 148, y: 135, reg: 9, found: { planks: 10, bricks: 10, tools: 5 }, pal: ['#a77fc9', '#c595d6', '#f0b46b', '#e88aa6'],
     wants: [['bread', 'cloth'], ['bread', 'cloth', 'bricks', 'furniture'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'shoes'], ['bread', 'cloth', 'bricks', 'furniture', 'pie', 'tools', 'pottery', 'saltfish', 'shoes', 'finecloth']] },
-  { id: 'fernwick', name: 'Fernwick', x: 24, y: 78, reg: 3, pal: ['#6fb08a', '#e9c46a', '#d9826a', '#8fb7d9'],
+  { id: 'fernwick', name: 'Fernwick', x: 24, y: 78, reg: 3, found: { planks: 10, bricks: 10, bread: 5 }, pal: ['#6fb08a', '#e9c46a', '#d9826a', '#8fb7d9'],
     wants: [['bread', 'planks'], ['bread', 'planks', 'fish', 'pottery'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'cider'], ['bread', 'planks', 'fish', 'pottery', 'bricks', 'paper', 'furniture', 'tools', 'cider']] },
-  { id: 'stonebridge', name: 'Stonebridge', x: 208, y: 80, reg: 6, pal: ['#a8988a', '#c9805a', '#7f9fb8', '#d9b45a'],
+  { id: 'stonebridge', name: 'Stonebridge', x: 208, y: 80, reg: 6, found: { planks: 10, bricks: 10, tools: 5 }, pal: ['#a8988a', '#c9805a', '#7f9fb8', '#d9b45a'],
     wants: [['bread', 'bricks'], ['bread', 'bricks', 'planks', 'tools'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'stonework', 'shoes'], ['bread', 'bricks', 'planks', 'tools', 'iron', 'glass', 'lanterns', 'furniture', 'stonework', 'shoes']] },
-  { id: 'honeyford', name: 'Honeyford', x: 210, y: 24, reg: 7, pal: ['#e9b84a', '#e88aa6', '#9ac46a', '#c98fd6'],
+  { id: 'honeyford', name: 'Honeyford', x: 210, y: 24, reg: 7, found: { planks: 10, bricks: 10, bread: 5 }, pal: ['#e9b84a', '#e88aa6', '#9ac46a', '#c98fd6'],
     wants: [['bread', 'cloth'], ['bread', 'cloth', 'planks', 'cheese', 'honey'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'honey', 'candles', 'shoes'], ['bread', 'cloth', 'planks', 'cheese', 'pottery', 'furniture', 'wine', 'paper', 'honey', 'candles', 'shoes', 'finecloth']] },
-  { id: 'silverdale', name: 'Silverdale', x: 30, y: 20, reg: 8, pal: ['#8f9fc4', '#c4c9d6', '#d98f6a', '#6f8f9e'], cold: 1,
+  { id: 'silverdale', name: 'Silverdale', x: 30, y: 20, reg: 8, found: { planks: 10, bricks: 5, coal: 10 }, pal: ['#8f9fc4', '#c4c9d6', '#d98f6a', '#6f8f9e'], cold: 1,
     wants: [['coal', 'bread'], ['coal', 'bread', 'planks', 'tools'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese'], ['coal', 'bread', 'planks', 'tools', 'cloth', 'cheese', 'lanterns', 'saltfish', 'jewellery', 'books']] },
-  { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
+  { id: 'kingsport', name: 'Kingsport', x: 216, y: 134, reg: 10, found: { planks: 15, bricks: 15, glass: 5, tools: 5 }, pal: ['#d9a441', '#c8605a', '#7f8fd6', '#5fae8a'], capital: 1,
     wants: [['bread', 'bricks', 'planks'], ['bread', 'bricks', 'planks', 'glass', 'tools'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'water', 'shoes'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'water', 'stonework', 'candles', 'shoes'], ['bread', 'bricks', 'planks', 'glass', 'tools', 'cheese', 'furniture', 'wine', 'pie', 'lanterns', 'paper', 'saltfish', 'water', 'stonework', 'candles', 'jewellery', 'spices', 'tea', 'shoes', 'finecloth', 'clocks', 'books']] },
 ];
 const LVL_PTS = [40, 140, 360, 700];

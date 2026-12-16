@@ -15,7 +15,7 @@ const fs = require('fs');
   let fails = 0;
   const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
   // random events (a rockfall in the Quarry Hills, a storm) would make the checks flaky: switch them off
-  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); G.S.money = 1e6; G.S.nextEvent = 1e12; });
+  const fresh = () => pg.evaluate(() => { const G = window.__game; G.newGame(); H.foundAll(); G.S.money = 1e6; G.S.nextEvent = 1e12; });
 
   // ---- 32. express goods per depot
   await fresh();
@@ -288,16 +288,16 @@ const fs = require('fs');
 
   // ---- 39. endless free play
   r = await pg.evaluate(() => {
-    const G = window.__game; G.newGame('free'); const S = G.S; S.nextEvent = 1e12;
+    const G = window.__game; G.newGame('free'); H.foundAll(); const S = G.S; S.nextEvent = 1e12;
     const mb = G.townById('millbrook'), T = TOWNS[mb.town], top = T.wants.length;
     mb.lvl = top; mb.pts = 1e6; growHouses(mb); for (const g in GOODS) mb.stock[g] = 5; // point 105: growth needs variety
     deliver(mb, 'bread', 1, null);
     const lvl = mb.lvl, extra = townWants(mb).filter(g => !T.wants[top - 1].includes(g));
     // point 105: a campaign town in chapter 9 grows past its old top too, up to TOWN_MAX
-    G.newGame(); const c = G.townById('millbrook'); G.S.chapter = 9; G.S.nextEvent = 1e12; c.lvl = top; c.pts = 1e6; for (const g in GOODS) c.stock[g] = 5; deliver(c, 'bread', 1, null);
+    G.newGame(); H.foundAll(); const c = G.townById('millbrook'); G.S.chapter = 9; G.S.nextEvent = 1e12; c.lvl = top; c.pts = 1e6; for (const g in GOODS) c.stock[g] = 5; deliver(c, 'bread', 1, null);
     const campLvl = c.lvl, campMax = townMaxLvl(c);
     // free play: village sites keep coming after the first nine
-    G.newGame('free'); G.S.nextEvent = 1e12;
+    G.newGame('free'); H.foundAll(); G.S.nextEvent = 1e12;
     const keys = [];
     for (let k = 0; k < 14; k++) { const b = spawnVillageSite(); if (!b) break; keys.push(TOWNS[b.town].key); foundVillage(b); }
     const v0 = G.townById('v-' + keys[0]);

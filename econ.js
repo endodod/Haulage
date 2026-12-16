@@ -75,8 +75,8 @@ function drawParkTile(g, x0, y0, t) {
 
 // ---------------- 23. workers ----------------
 const WORK_R = 40;
-const workersOf = t => b0(t) ? 0 : 6 + 6 * t.lvl;   // a town's workforce
-const b0 = t => !!t.site || !townOpen(t);
+const workersOf = t => b0(t) ? 0 : t.site ? SETTLERS : 6 + 6 * t.lvl;   // a town's workforce; a town site's settlers already work (point 118)
+const b0 = t => !townOpen(t);
 const jobsOf = b => (isGather(b.kind) ? 2 : 3) + (b.lvl - 1) + (typeof condOn === 'function' && condOn('labour') ? 1 : 0);
 const needsStaff = b => isGather(b.kind) || isMake(b.kind);
 let staffT = 0;
@@ -284,23 +284,42 @@ function spawnVillageSite(key) {
   }
   return null;
 }
-const siteLeft = (b, g) => b.site ? Math.max(0, (VILLAGE_FOUND[g] || 0) - (b.found[g] || 0)) : 0;
-function siteNeeds(b) { return Object.keys(VILLAGE_FOUND).map(g => ({ g, n: siteLeft(b, g), prio: 2 })).filter(t => t.n > 0); }
-function siteDeliver(b, g, n) {
-  add(b.found, g, Math.min(n, siteLeft(b, g)));
-  b.served = 1; add(S.stats.town, TOWNS[b.town].id, n);
-  if (Object.keys(VILLAGE_FOUND).every(x => siteLeft(b, x) <= 0)) foundVillage(b);
+// point 118: what a site needs to be founded: a base town's own list (data.js), else the village list
+const foundOf = b => TOWNS[b.town].found || VILLAGE_FOUND;
+const siteLeft = (b, g) => b.site ? Math.max(0, (foundOf(b)[g] || 0) - (b.found[g] || 0)) : 0;
+const siteMissing = b => Object.keys(foundOf(b)).filter(g => siteLeft(b, g) > 0);
+const siteName = b => TOWNS[b.town].village ? 'Village site' : 'Town site';
+// founding goods come first (prio 3.5, above a short town's 3), so a new region gets going quickly
+function siteNeeds(b) { return Object.keys(foundOf(b)).map(g => ({ g, n: siteLeft(b, g), prio: 3.5 })).filter(t => t.n > 0); }
+// the settlers pay the usual price for their building materials, and the goods count as delivered (chapter goals, statistics)
+function siteDeliver(b, g, n, tr) {
+  const k = Math.min(n, siteLeft(b, g)), tid = TOWNS[b.town].id;
+  add(b.found, g, k);
+  b.served = 1; add(S.stats.town, tid, n); add(S.stats.del, g, k); add(S.stats.tg, tid + ':' + g, k); S.today.del += k; add(S.today.g, g, k); add(S.today.tw, tid, k);
+  const pay = Math.round((PRICE[g] || 0) * k * priceMult());
+  if (pay > 0) { earn(pay); finSale(g, pay); HOOK.float(tr ? tr.x : (b.x + 1) * TS, tr ? tr.y - 10 : b.y * TS, '+' + fmt(pay), '#3f8f4f', 'money'); HOOK.sound('coin'); }
+  if (HOOK.deliver) HOOK.deliver(b, g, k);
+  if (Object.keys(foundOf(b)).every(x => siteLeft(b, x) <= 0)) foundVillage(b);
 }
-function foundVillage(b) {
-  b.site = 0; b.found = null; b.lvl = 1; b.pts = 0; b.got = {};
-  growHouses(b, 1);
-  S.stats.villages = (S.stats.villages || 0) + 1;
-  HOOK.toast(`🏡 <b>${TOWNS[b.town].name} is founded!</b> The new village wants ${VILLAGE_WANTS[0].map(g => GOODS[g].name).join(' and ')}.`, 'goal'); HOOK.sound('level');
-  repChange(3, `${TOWNS[b.town].name} founded`);
+// a founded town starts at level 1 with a head start on level 2 (FOUND_PTS of the way), so chapter goals stay in reach
+const FOUND_PTS = .5, SETTLERS = 12;
+function foundVillage(b, quiet) {
+  const T = TOWNS[b.town];
+  b.site = 0; b.found = null; b.lvl = 1; b.pts = T.village ? 0 : Math.round(lvlPts(1) * FOUND_PTS); b.got = {};
+  growHouses(b, quiet ? 0 : 1);
+  // the settlers bring supplies: every first want starts half stocked, so a new (cold) town isn't short on day one
+  b.stock = {}; for (const g of townWantsAt(T, 1)) b.stock[g] = townCap(b) * .5;
+  if (quiet) return;
+  if (T.village) S.stats.villages = (S.stats.villages || 0) + 1; else S.stats.founded = (S.stats.founded || 0) + 1;
+  HOOK.toast(`🏡 <b>${T.name} is founded!</b> The new ${T.village ? 'village' : 'town'} wants ${townWantsAt(T, 1).map(g => GOODS[g].name).join(' and ')}.`, 'goal'); HOOK.sound('level');
+  repChange(3, `${T.name} founded`);
+  HOOK.changed();
 }
+// point 118: at the start of a game every base town but the first one is a site
+function makeTownSite(b) { b.site = 1; b.found = {}; b.lvl = 1; b.pts = 0; }
 function villageTick() {
   if (!villagesOn() || S.over) return;
-  const open = S.bld.filter(b => b.kind === 'town' && b.site).length;
+  const open = S.bld.filter(b => b.kind === 'town' && b.site && TOWNS[b.town].village).length; // town sites (point 118) don't hold villages back
   if (open || S.villages.length >= villageSites().length) return;
   if (S.day >= (S.nextSite || 0)) { if (spawnVillageSite()) S.nextSite = S.day + 6; else S.nextSite = S.day + 2; }
 }
@@ -370,9 +389,11 @@ function econTownHTML(b) {
   return s;
 }
 function siteHTML(b) {
-  let s = `<div class="sec"><h4>Found a village</h4><p class="muted" style="margin:0 0 6px">Settlers are waiting. Deliver building materials and a new town is founded here.</p>`;
-  s += Object.entries(VILLAGE_FOUND).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.found[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.found[g] || 0)}/${n}</span></div>`).join('');
-  return s + `<p class="muted">Once founded it wants ${VILLAGE_WANTS[0].map(g => GOODS[g].name).join(' and ')}, and grows like any town.</p></div>`;
+  const T = TOWNS[b.town];
+  if (!townOpen(b)) return `<div class="sec"><p class="muted">${REGIONS[T.reg].name} ${opensTxt(T.reg)}. Then settlers wait here for building materials.</p></div>`;
+  let s = `<div class="sec"><h4>Found ${T.village ? 'a village' : T.name}</h4><p class="muted" style="margin:0 0 6px">Settlers are waiting. Deliver building materials and ${T.village ? 'a new town' : T.name} is founded here. They pay the usual price for them.</p>`;
+  s += Object.entries(foundOf(b)).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.found[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.found[g] || 0)}/${n}</span></div>`).join('');
+  return s + `<p class="muted">Once founded it wants ${townWantsAt(T, 1).map(g => GOODS[g].name).join(' and ')}, and grows like any town. Until then its ${SETTLERS} settlers work at buildings within ${WORK_R} tiles.</p></div>`;
 }
 function econBuildingHTML(b) {
   let s = '';
