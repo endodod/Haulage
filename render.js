@@ -1539,6 +1539,7 @@ function drawGhosts(g, t) {
     if (inb(ex, ey)) { tileRect(g, idx(ex, ey), c.entBad ? 'rgba(230,90,80,.35)' : 'rgba(255,255,255,.55)'); drawArrow(g, ex, ey, UIS.dir, c.entBad ? '#d9534f' : '#4d8f5a'); }
   }
   if (typeof drawRangeRings === 'function') drawRangeRings(g, t, m === 'build' && UIS.hover && UIS.place ? { kind: UIS.kind, x: UIS.place.x, y: UIS.place.y } : null); // point 107 (harder.js)
+  if (typeof drawWorkerRings === 'function') drawWorkerRings(g, t, m === 'build' && UIS.hover && UIS.place ? { kind: UIS.kind, x: UIS.place.x, y: UIS.place.y } : null); // point 111 (workers.js)
   if (m === 'road' && UIS.plan) {
     const p = UIS.plan;
     g.save(); g.globalAlpha = .75; g.lineCap = 'round'; g.lineJoin = 'round';

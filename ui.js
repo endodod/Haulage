@@ -470,6 +470,7 @@ function initInspector() {
     const b = BY.get(UIS.sel); if (!b) return;
     const act = a.dataset.act;
     if (act === 'close') select(null);
+    else if (act === 'workers') { e.preventDefault(); statTab = 'wk'; openStats(); return; } // point 111
     else if (act === 'up') { if (upgradeBuilding(b, a.dataset.spec)) HOOK.toast(`${KINDS[b.kind].name} upgraded to level ${b.lvl}`); }
     else if (act === 'demolish') {
       if (!armDemolish) { armDemolish = 1; setTimeout(() => { armDemolish = 0; }, 2500); }
@@ -1205,7 +1206,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); if (typeof initWorkers === 'function') initWorkers(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; try { localStorage.setItem('lh_goalOpen', goalCollapsed ? '0' : '1'); } catch (er) { /* private mode */ } renderGoal(); };
