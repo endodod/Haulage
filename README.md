@@ -8,13 +8,15 @@ No build step and no dependencies: plain JavaScript and Canvas 2D.
 
 ## Run it
 
-Serve the folder with any static file server and open `index.html`:
+On Windows, double-click `start.bat` (it needs Python). On any system:
 
 ```bash
-python3 -m http.server 8765
+python3 serve.py
 ```
 
-Then go to http://localhost:8765/. The game autosaves to `localStorage`.
+The game opens at http://localhost:8765/. To update, run `git pull` and reload the page; the server can keep running.
+
+The game autosaves in the browser (`localStorage`). Saves belong to the browser and the address, so always play in the same browser at http://localhost:8765/ and your progress stays through updates. If an update can't open your save, the save is kept: Menu → **Open rescued save** tries it again after the next update.
 
 ## The campaign
 

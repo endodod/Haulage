@@ -8,7 +8,7 @@ The working list for Little Haulage. When the user says "continue working", take
 - Status markers: `[ ]` open, `[~]` in progress (add the branch name), `[x]` done (add the commit).
 - Points 1 and 2 are small and independent. Points from 3 on come from the 10-chapter plan in `docs/HANDOFF.md` and follow its order, so later points can depend on earlier ones (noted under "Depends on").
 - Two agents must not edit the same point at once. Points that touch the same files (for example `ui.js` keyboard handling) should be merged one after the other, not in parallel.
-- Run the game with `python3 -m http.server 8765` and open `index.html`. Playtests are in `tools/playtest/`. Every point adds or updates a playtest and keeps all existing ones passing.
+- Run the game with `python3 -m http.server 8765` and open `index.html`. Playtests are in `tools/playtest/`. Every point adds or updates a playtest and keeps all existing ones passing. Old saves must keep loading: run `old-saves.js` after any change to the save, to buildings or to the map (default missing fields, never raise `SAVE_V` without a migration).
 - **This file is the single list of everything still to implement.** Any new idea, request or improvement goes in here as a point (or sub-point) before anyone builds it. Every worker reads this file first, before starting new work, takes its next open point from here, and marks it `[~]` / `[x]`. Nothing gets built that isn't listed here, so no idea gets lost.
 - Base branch for new work: `claude/project-thread-55odtt` (points 3–6 done; this file has points 14–45 and the workstreams).
 
@@ -209,11 +209,13 @@ _Done: `REFUND = 1` in `sim.js`. Buildings refund `b.spent`; road tiles refund `
 ## ~~123. Truck routes use every truck of their depot~~ `[x]` (user, 2026-12-16)
 "auto set truck routes to max trucks available per depot and update if depot trucks amount increases." _Done (`routes.js` `rtTrucksFor`): new routes start on **All** (`R.max`): every truck of the depot, and the new ones when the depot is upgraded. Several All routes on one depot share its trucks evenly (after any fixed-number routes). − sets a fixed number, + back up to the total or the **All** button returns to All. Routes list shows "(all)". Test `tools/playtest/routes.js`._
 
-## 124. Progress survives game updates `[~]` (user, 2026-12-16)
+## ~~124. Progress survives game updates~~ `[x]` (user, 2026-12-16)
 "host it locally so new changes dont reset my progress everytime". Saves live in the browser per address, so a new deploy URL starts empty. Also, a save that fails to load is silently replaced by a new game 15 s later.
 - A start script for Windows that always serves the game at http://localhost:8765, so every update uses the same saves, without stale cached files.
 - A save that can't be loaded is kept and can be opened again after a fix, never overwritten.
 - A playtest that loads saves made by older versions, so an update that breaks them is caught before it is merged.
+
+_Done: `start.bat` / `serve.py` (fixed port, `no-store`, 127.0.0.1 redirects to localhost because it has its own saves). `sim.js` `rescueKeep` / `rescueOpen`: a save that fails to load goes to `little-haulage-rescue`, the welcome screen says so, and Menu → Open rescued save swaps it with the current game. Saves from 2026-12-15 on were checked to load in full. Test `tools/playtest/old-saves.js` with real old saves in `tools/playtest/saves/`._
 
 ## ~~68. How to play rework: searchable in-game wiki~~ `[x]` (user request 2026-12-14)
 _Done in `wiki.js`: key `H` (or Menu → Wiki) opens a wiki with a search box and 265 pages in 12 groups: about 70 mechanic articles (everything listed below, plus controls, reputation, difficulty, warehouses, spoiling, cold towns, mail and waste, sickness, the export market) and generated pages for every good (price, makers, users, which towns want it at which level), building (cost, upgrades, upkeep, recipe, rate per day, research), research topic, town (wants per level, landmarks, Show on map) and chapter (goals, new research, its chapter guide). Article bodies are functions that read the game's constants when shown, so numbers follow balance changes. Search matches titles, keywords (good and building names) and full text, every word must match, titles rank first, Enter opens the top hit. Links between pages, Back, Build one / Open research buttons. Every chapter tip and first-time tip has a Read more button to its article (`TIP_WIKI`); the welcome screen links to the wiki (the old Systems guide `GUIDE` was folded in and removed). Test `tools/playtest/wiki.js`._

@@ -10,7 +10,7 @@ function boot() {
   initTips();
   initWiki();
   focusChapter();
-  if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound()); }
+  if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound(), loadFailed); }
   else if (S.over) HOOK.gameOver('reputation hit zero');
   $('loading').remove();
   renderTop(); renderGoal(); renderContracts(); refreshDock();

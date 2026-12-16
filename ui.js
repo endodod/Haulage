@@ -796,9 +796,9 @@ function closeModal() {
 }
 function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidden'); m.dataset.kind = kind; m._h = ''; m.innerHTML = html; }
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
-function openWelcome(oldSave) {
+function openWelcome(oldSave, rescued) {
   const C = CHAPTERS[0];
-  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
+  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}${rescued ? '<div class="sub"><b>Your saved game could not be opened by this version.</b> It is kept safe: after the next update, try Menu → Open rescued save.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
   <div class="steps">
    <div class="step"><b class="n">1</b><div><b>Gather & produce.</b> Place farms, pits and camps on resource patches; workshops turn raw goods into what towns want.</div></div>
    <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, barges, ferries, cable cars and planes.</div></div>
@@ -1272,7 +1272,7 @@ function initUI() {
   $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');
   let armNew = 0, armRetry = 0;
   $('btnLedger').onclick = () => { HOOK.sound('click'); openLedger(); };
-  $('btnMenu').addEventListener('click', () => { $('mRetry').classList.toggle('hidden', isFree()); $('mToFree').classList.toggle('hidden', isFree() || !S.won); });
+  $('btnMenu').addEventListener('click', () => { $('mRetry').classList.toggle('hidden', isFree()); $('mToFree').classList.toggle('hidden', isFree() || !S.won); $('mRescue').classList.toggle('hidden', !rescueGet()); });
   $('menu').onclick = e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'mHelp') { $('menu').classList.add('hidden'); openWiki(); }
@@ -1286,6 +1286,12 @@ function initUI() {
       if (!armRetry) { armRetry = 1; $('mRetry').textContent = 'Click again to restart'; setTimeout(() => { armRetry = 0; $('mRetry').textContent = 'Restart chapter'; }, 2500); return; }
       armRetry = 0; $('mRetry').textContent = 'Restart chapter';
       $('menu').classList.add('hidden'); retryChapter(); FX.length = 0; select(null); setMode('select'); saveGame(); focusChapter(); HOOK.toast(`Restarted chapter ${S.chapter}`, 'big');
+    }
+    else if (id === 'mRescue') {
+      $('menu').classList.add('hidden');
+      const ok = rescueOpen(); FX.length = 0; select(null); setMode('select');
+      if (ok) { focusChapter(); HOOK.toast('<b>Rescued save opened.</b> The game you were in is kept in its place.', 'big'); }
+      else HOOK.toast('This version still can’t open the rescued save. It stays kept.', 'bad');
     }
     else if (id === 'mFree') { $('menu').classList.add('hidden'); openFreeMenu(); }
     else if (id === 'mToFree') { $('menu').classList.add('hidden'); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); }

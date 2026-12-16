@@ -2127,6 +2127,25 @@ function serialize() {
 }
 function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); return true; } catch (e) { return false; } }
 function saveCheckpoint() { try { localStorage.setItem(CKPT_KEY, JSON.stringify(serialize())); } catch (e) { /* ignore */ } }
+// point 124: a save that can't be loaded is kept here instead of being overwritten by the next autosave
+// (Menu -> Open rescued save tries it again after an update). If two saves fail, the longer game is kept.
+const RESCUE_KEY = 'little-haulage-rescue';
+const rescueGet = () => { try { return localStorage.getItem(RESCUE_KEY); } catch (e) { return null; } };
+function rescueKeep(raw) {
+  const age = r => { try { return +JSON.parse(r).t || 0; } catch (e) { return -1; } };
+  const old = rescueGet();
+  try { if (!old || age(raw) >= age(old)) localStorage.setItem(RESCUE_KEY, raw); return true; } catch (e) { return false; }
+}
+// swaps the rescued save with the current game, so neither is lost; false if it still can't be loaded
+function rescueOpen() {
+  let data = null; const cur = JSON.stringify(serialize());
+  try { data = JSON.parse(rescueGet() || 'null'); } catch (e) { data = null; }
+  if (!data || data.v !== SAVE_V) return false;
+  if (!deserialize(data)) { deserialize(JSON.parse(cur)); return false; }
+  try { localStorage.setItem(RESCUE_KEY, cur); } catch (e) { /* ignore */ }
+  saveGame(); saveCheckpoint(); // the old checkpoint belongs to the other game
+  return true;
+}
 function clearSaves() { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(CKPT_KEY); } catch (e) { /* ignore */ } }
 function deserialize(data) {
   try {
@@ -2205,17 +2224,20 @@ function deserialize(data) {
     return true;
   } catch (e) { console.warn('load failed', e); newGame(); return false; }
 }
+let loadFailed = false; // this start found a save it couldn't load
 function loadGame() {
-  let data;
-  try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { data = null; }
-  if (!data || data.v !== SAVE_V) return false;
-  return deserialize(data);
+  let data = null, raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); data = JSON.parse(raw || 'null'); } catch (e) { data = null; }
+  if (data && data.v === SAVE_V && deserialize(data)) return true;
+  if (raw) { rescueKeep(raw); loadFailed = true; }
+  return false;
 }
 function retryChapter() {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(CKPT_KEY) || 'null'); } catch (e) { data = null; }
-  if (!data || data.v !== SAVE_V) { newGame(); return 1; }
-  deserialize(data);
+  const cur = JSON.stringify(serialize());
+  if (!data || data.v !== SAVE_V) { rescueKeep(cur); newGame(); return 1; }
+  if (!deserialize(data)) { rescueKeep(cur); return S.chapter; }
   S.rep = Math.max(S.rep, 40); S.over = 0;
   return S.chapter;
 }
