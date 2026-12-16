@@ -622,33 +622,61 @@ function researchIcons(r) {
   if (g) return `<i class="gd big" data-g="${g}"></i>`;
   return `<span class="ri">${/truck|lorr/i.test(r.name) ? '🚚' : /train|rail/i.test(r.name) ? '🚂' : /ship|ferr|boat|barge/i.test(r.name) ? '⛴' : /plane|air|jet/i.test(r.name) ? '✈' : /road|tunnel|bridge|highway/i.test(r.name) ? '🛣' : '⚙'}</span>`;
 }
+// research buttons: what a card shows for its state (money only changes 'ready' / 'poor')
+function researchBtn(r, st) {
+  if (st.st === 'ready') return `<button class="btn" data-r="${r.id}">Research</button>`;
+  if (st.st === 'poor') return `<button class="btn" disabled>Need ${fmt(r.cost - S.money)} more</button>`;
+  if (st.st === 'locked') return `<button class="btn" disabled>🔒 ${st.why}</button>`;
+  return '';
+}
 function renderResearch(force) {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'research') return;
+  if (force && !m.querySelector('.rsheet')) m._h = ''; // another screen was showing in the modal
   const done = RESEARCH.filter(r => S.research[r.id]).length;
-  let h = `<div class="sheet panel rsheet"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b>${fmt(S.money)}</b> · ${done} of ${RESEARCH.length} done. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div>`;
+  // the layout key leaves out everything that only depends on money, so a delivery (money changes) patches
+  // the open screen in place instead of rebuilding it: rebuilding replayed the pop-in and redrew every card
+  const MONEY = '\u0000$\u0000';
+  let h = `<div class="sheet panel rsheet"><div class="ih"><div><h2>Research</h2><div class="sub">Upgrades for your whole company. You have <b class="rmoney">${MONEY}</b> · ${done} of ${RESEARCH.length} done. New topics open with each chapter.</div></div><button class="x" data-act="close">×</button></div>`;
   h += `<div class="rlegend"><span class="rlg rlg-ready">Ready</span><span class="rlg rlg-poor">Too expensive</span><span class="rlg rlg-locked">Locked</span><span class="rlg rlg-done">Done</span></div>${researchNav()}<div class="rtree"><svg class="rlines"></svg>`;
   CHAPTERS.forEach((C, ci) => {
     if (!RESEARCH.some(r => r.ch === ci + 1)) return;
     const lock = ci + 1 > S.chapter && !isFree(), cur = ci + 1 === S.chapter && !isFree();
     h += `<div class="era ${lock ? 'lockd' : ''} ${cur ? 'cur' : ''}"><h3><b>${ci + 1}</b> ${C.name}${lock ? ' 🔒' : ''}${!isFree() && S.stars[ci] ? ' <span class="stars">' + starsHTML(S.stars[ci]) + '</span>' : ''}</h3>`;
     for (const r of RESEARCH.filter(r => r.ch === ci + 1)) {
-      const st = researchState(r);
-      h += `<div class="rc ${st.st} ${resJust === r.id ? 'just' : ''}" data-rid="${r.id}"${r.needs ? ` data-needs="${r.needs}"` : ''}><span class="badge"></span><div class="rico">${researchIcons(r)}</div><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span class="cost">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
-      if (st.st === 'ready') h += `<button class="btn" data-r="${r.id}">Research</button>`;
-      else if (st.st === 'poor') h += `<button class="btn" disabled>Need ${fmt(r.cost - S.money)} more</button>`;
-      else if (st.st === 'locked') h += `<button class="btn" disabled>🔒 ${st.why}</button>`;
+      const st = researchState(r), buy = st.st === 'ready' || st.st === 'poor';
+      h += `<div class="rc ${buy ? MONEY : st.st} ${resJust === r.id ? 'just' : ''}" data-rid="${r.id}"${r.needs ? ` data-needs="${r.needs}"` : ''}><span class="badge"></span><div class="rico">${researchIcons(r)}</div><div class="n"><span>${r.name}</span>${st.st !== 'done' ? `<span class="cost">${fmt(r.cost)}</span>` : ''}</div><p>${r.desc}</p>`;
+      h += buy ? MONEY : researchBtn(r, st);
       h += `</div>`;
     }
     h += `</div>`;
   });
   h += `</div></div>`;
+  h = h.replace(/<button class="go" data-rjump="ready"[^>]*>[^<]*<\/button>/, MONEY); // "Ready now (n)" depends on money too
   if (m._h !== h) {
     const tree = m.querySelector('.rtree'), sx = tree ? tree.scrollLeft : null, sy = tree ? tree.scrollTop : 0;
-    m.innerHTML = h; m._h = h;
+    m.innerHTML = h.split(MONEY).join(''); m._h = h; m._rs = {};
+    const go = document.createElement('button'); go.className = 'go'; go.dataset.rjump = 'ready';
+    m.querySelector('.rnav .pad').after(go);
     const t2 = m.querySelector('.rtree');
     if (sx != null) { t2.scrollLeft = sx; t2.scrollTop = sy; }
     else { const c = t2.querySelector('.era.cur'); if (c) t2.scrollLeft = Math.max(0, c.offsetLeft - 20); }
     drawResearchLines(); setTimeout(drawResearchLines, 320); // again once the sheet's pop-in animation is over
+  }
+  researchPatch(m);
+}
+// fills in the money-dependent bits; only touches what actually changed
+function researchPatch(m) {
+  const rs = m._rs || (m._rs = {}), set = (k, v, f) => { if (rs[k] !== v) { rs[k] = v; f(v); } };
+  set('$', fmt(S.money), v => { m.querySelector('.rmoney').innerHTML = v; });
+  const ready = RESEARCH.filter(r => researchState(r).st === 'ready').length;
+  set('go', ready, n => { const g = m.querySelector('.rnav [data-rjump="ready"]'); g.disabled = !n; g.textContent = n ? `Ready now (${n})` : 'Nothing ready'; });
+  for (const r of RESEARCH) {
+    const st = researchState(r); if (st.st !== 'ready' && st.st !== 'poor') continue;
+    const card = m.querySelector(`.rc[data-rid="${r.id}"]`); if (!card) continue;
+    set('c' + r.id, researchBtn(r, st), html => {
+      card.classList.toggle('ready', st.st === 'ready'); card.classList.toggle('poor', st.st === 'poor');
+      const old = card.querySelector(':scope > .btn'); if (old) old.outerHTML = html; else card.insertAdjacentHTML('beforeend', html);
+    });
   }
 }
 // point 76: ways to move around the tree: arrow pad, chapter jumps, "ready now", arrow keys / WASD, drag, wheel
