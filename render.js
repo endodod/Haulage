@@ -37,7 +37,7 @@ function shade0(hex, k) {
 }
 // a cute box: footprint x,y,w,d ; H = visible wall height
 function block(g, x, y, w, d, H, roof, wall, gable) {
-  g.fillStyle = 'rgba(70,55,35,.18)'; rr(g, x + 2, y + 4, w + 1, d, 6); g.fill();
+  g.fillStyle = 'rgba(70,55,35,.18)'; rr(g, FLIPX ? x - 3 : x + 2, y + 4, w + 1, d, 6); g.fill();
   g.fillStyle = wall; rr(g, x, y + d - H - 4, w, H + 4, 5); g.fill();
   g.fillStyle = shade(wall, -.12); rr(g, x, y + d - 3, w, 3, 2); g.fill();
   const rh = d - H;
@@ -82,12 +82,16 @@ function drawGatherer(g, b, x0, y0, K, roof, wall, working, t) {
   for (let k = 0; k < 6; k++) { const px = x0 + 40 + (k % 2) * 10, py = y0 + 18 + ((k / 2) | 0) * 12; circ(g, px, py, 4, shade(c, (k % 3) * .1)); }
   for (let k = 0; k < 3; k++) circ(g, x0 + 12 + k * 7, y0 + 50, 3.4, k % 2 ? shade(c, .15) : c);
 }
-// point 95: a mirrored building is drawn flipped left to right (or top to bottom when its entrance faces east or west)
+// point 95: a mirrored building is drawn flipped left to right when its entrance faces north or south, so the
+// door side follows the entrance. 122: never top to bottom (that turned roofs upside down under their walls);
+// with an east or west entrance the mirror only moves the entrance and the drawing stays as it is.
+// FLIPX tells block() to keep its drop shadow on the same side as on unflipped buildings.
+let FLIPX = false;
 function drawBuilding(g, b, t, ghost) {
-  if (!b.mir || b.kind === 'town') return drawBuilding0(g, b, t, ghost);
-  const cx = (b.x + b.w / 2) * TS, cy = (b.y + b.h / 2) * TS, side = b.dir === 1 || b.dir === 3;
-  g.save(); g.translate(cx, cy); g.scale(side ? 1 : -1, side ? -1 : 1); g.translate(-cx, -cy);
-  const r = drawBuilding0(g, b, t, ghost); g.restore(); return r;
+  if (!b.mir || b.kind === 'town' || b.dir === 1 || b.dir === 3) return drawBuilding0(g, b, t, ghost);
+  const cx = (b.x + b.w / 2) * TS;
+  g.save(); g.translate(cx, 0); g.scale(-1, 1); g.translate(-cx, 0); FLIPX = true;
+  try { return drawBuilding0(g, b, t, ghost); } finally { FLIPX = false; g.restore(); }
 }
 function drawBuilding0(g, b, t, ghost) {
   const x0 = b.x * TS, y0 = b.y * TS, W0 = b.w * TS, H0 = b.h * TS;
