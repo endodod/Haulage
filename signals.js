@@ -95,7 +95,7 @@ function mainGuess(i) {
   const x = i % MW, y = (i / MW) | 0, h = d => { const xx = x + DIRS[d][0], yy = y + DIRS[d][1]; return inb(xx, yy) ? TRAFFIC.get(idx(xx, yy)) || 0 : 0; };
   return h(0) + h(2) > h(1) + h(3) ? 0 : 1;
 }
-// point 120: a removed control pays back what it cost (older saves: its price)
+// point 121: a removed control pays back what it cost (older saves: its price)
 const juncPaid = j => j.paid != null ? j.paid : j.t === 'ra' ? RA_COST : j.t === 'pr' ? PR_COST : TL_COST;
 function removeJuncCtl(i) { if (S.junc && S.junc[i]) { const r = refundOf(juncPaid(S.junc[i])); S.money += r; delete S.junc[i]; HOOK.sound('remove'); HOOK.changed(); return r; } return 0; }
 // controls on tiles that are no longer junctions go away (roads.js keeps the junction map)

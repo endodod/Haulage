@@ -1,4 +1,4 @@
-// Point 120: removing anything pays back exactly what was paid for it, and free things pay nothing. Prints PASS/FAIL lines.
+// Point 121: removing anything pays back exactly what was paid for it, and free things pay nothing. Prints PASS/FAIL lines.
 const { chromium } = require('playwright');
 const fs = require('fs');
 let fails = 0;

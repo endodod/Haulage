@@ -112,7 +112,7 @@ function beltLoad(data, idmap) {
   for (const d of data.belts || []) {
     const a = idmap.get(d.a), b = idmap.get(d.b); if (!a || !b) continue;
     const l = buildBelt(a, b, { ok: true, tiles: d.tiles, cost: d.cost || 0 }, true);
-    if (l) l.paid = d.paid != null ? d.paid : d.cost || 0; // point 120: older saves paid the full cost
+    if (l) l.paid = d.paid != null ? d.paid : d.cost || 0; // point 121: older saves paid the full cost
   }
 }
 

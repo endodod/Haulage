@@ -270,7 +270,7 @@ function placeBuilding(kind, x, y, dir, mir) {
   return b;
 }
 function spend(n) { S.money -= n; S.spent += n; }
-// point 120: removing anything gives back all that was paid for it (never more: free things refund nothing)
+// point 121: removing anything gives back all that was paid for it (never more: free things refund nothing)
 const REFUND = 1;
 // a road tile laid for free (town streets, building entrances and exits): removing it later pays nothing
 function freeRoad(i) { if (!S.road[i]) { S.road[i] = 1; (S.roadFree || (S.roadFree = {}))[i] = 1; } }
@@ -1124,7 +1124,7 @@ function removeStop(L, b) {
     if (plan.cost > S.money + Math.min(L.paid || 0, L.legs[k - 1].cost + L.legs[k].cost)) return 'Not enough money to join its neighbours (' + fmt(plan.cost) + ')';
   }
   if (L.loop) setLoop(L, false, true);
-  // point 120: the dropped legs are paid back, the new leg between the neighbours is paid for
+  // point 121: the dropped legs are paid back, the new leg between the neighbours is paid for
   linkRefund(L, k === 0 ? L.legs[0].cost : k === n - 1 ? L.legs[n - 2].cost : L.legs[k - 1].cost + L.legs[k].cost);
   if (plan) { spend(plan.cost); L.paid = (L.paid || 0) + plan.cost; }
   // cargo addressed to this stop and goods queued here stay here
@@ -2167,7 +2167,7 @@ function deserialize(data) {
       if (d.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
       if (d.kind === 'depot' && d.tb) S.trucks.filter(t => t.depot === b.id).forEach((t, k) => { if (d.tb[k] != null) t.born = d.tb[k]; });
     }
-    // point 120: older saves don't know which road tiles came free; town streets and entrances did
+    // point 121: older saves don't know which road tiles came free; town streets and entrances did
     if (data.roadFree === undefined) {
       const F = S.roadFree = {}, mark = i => { if (i >= 0 && S.road[i]) F[i] = 1; };
       for (const b of S.bld) { if (b.kind === 'town') for (let x = b.x - 2; x <= b.x + 3; x++) mark(idx(x, b.y + 3)); if (!noEnt(b.kind)) mark(b.ent); if (hasExit(b)) mark(b.ent2); }
