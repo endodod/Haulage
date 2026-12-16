@@ -1788,7 +1788,21 @@ function drawGhosts(g, t) {
     if (UIS.hover) { const [x, y] = UIS.hover; if (inb(x, y)) { const i = idx(x, y), ok = isJunc(i); tileRect(g, i, ok ? 'rgba(120,200,110,.35)' : 'rgba(230,90,80,.25)', ok ? 'rgba(80,160,70,.95)' : 'rgba(200,60,50,.6)'); } }
   }
   if (m === 'doze') {
-    if (UIS.dozeTiles) tileRegion(g, UIS.dozeTiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
+    if (UIS.dozeSel) { // point 126: the remove box and everything that goes with it
+      const D = UIS.dozeSel, [x0, y0, x1, y1] = D.box, W0 = (x1 - x0 + 1) * TS, H0 = (y1 - y0 + 1) * TS;
+      g.save(); g.fillStyle = 'rgba(230,90,80,.12)'; g.fillRect(x0 * TS, y0 * TS, W0, H0);
+      g.strokeStyle = 'rgba(200,60,50,.95)'; g.lineWidth = 3; g.setLineDash([10, 6]); g.strokeRect(x0 * TS, y0 * TS, W0, H0); g.restore();
+      if (D.roads.length) tileRegion(g, D.roads, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
+      for (const l of D.belts) tileRegion(g, l.tiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
+      for (const b of D.bs) { g.fillStyle = 'rgba(230,90,80,.4)'; rr(g, b.x * TS + 2, b.y * TS + 2, b.w * TS - 4, b.h * TS - 4, 10); g.fill(); g.strokeStyle = 'rgba(200,60,50,.95)'; g.lineWidth = 2.5; g.stroke(); }
+      const n = D.bs.length + D.belts.length + D.roads.length;
+      const txt = n ? `${D.bs.length ? D.bs.length + ' bldg · ' : ''}${D.belts.length ? D.belts.length + ' belt · ' : ''}${D.roads.length ? D.roads.length + ' road · ' : ''}+${fmt(D.est)}` : (D.only ? 'No roads here' : 'Nothing to remove');
+      const fs = 14 / cam.z; g.save(); g.font = `800 ${fs}px Nunito, system-ui, sans-serif`;
+      const tw = g.measureText(txt).width + fs, tx0 = x0 * TS, ty0 = y0 * TS - fs * 1.9;
+      g.fillStyle = 'rgba(40,20,20,.85)'; rr(g, tx0, ty0, tw, fs * 1.6, fs * .4); g.fill();
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, tx0 + fs / 2, ty0 + fs * .8); g.restore();
+    }
+    else if (UIS.dozeTiles) tileRegion(g, UIS.dozeTiles, 'rgba(230,90,80,.4)', 'rgba(200,60,50,.95)');
     else if (UIS.hover) {
       const [x, y] = UIS.hover;
       if (inb(x, y)) {
