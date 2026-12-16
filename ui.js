@@ -214,7 +214,7 @@ function refreshDock() {
 
 // ---------- modes ----------
 function setMode(m, kind, keepCat) {
-  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.copy = null; UIS.dozeTiles = null; UIS.linkPlan = null;
+  UIS.mode = m; UIS.kind = kind || null; UIS.plan = null; UIS.copy = null; UIS.dozeTiles = null; UIS.dozeBox = null; UIS.dozeSel = null; UIS.linkPlan = null;
   if (m !== 'link') { UIS.linkFrom = null; UIS.linkType = null; }
   if (m !== 'belt') { UIS.beltFrom = null; UIS.beltPlan = null; }
   if (m !== 'build' && !keepCat) openCat = null;
@@ -247,7 +247,7 @@ function updateHint() {
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><button class="hbtn${UIS.mir ? ' on' : ''}" data-mir="1" title="Mirror: puts the entrance on the other half of its side">⇋ Mirror <kbd>V</kbd></button><span>Right-click to finish</span>`; }
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
-  else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (full refund)</span><span>Right-click to finish</span>`;
+  else if (m === 'doze') s = `<b>Remove</b><span>Click a road, building or belt · drag a box to clear an area (Shift: roads only) · full refund</span><span>Right-click to finish</span>`;
   else if (m === 'assign') s = `<b>${UIS.assignSide === 'to' ? 'Deliver to' : 'Pick up from'}</b><span>Click buildings to add or take them off this depot's ${UIS.assignSide === 'to' ? 'delivery' : 'pick-up'} list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'route') s = `<b>Truck route</b><span>Click: next stop · Shift+click: add to the last stop · drag a box: area stop · click a depot: its trucks drive it</span><span>Right-click or <kbd>Esc</kbd> when done</span>`; // point 117
   else if (m === 'exit') s = `<b>Exit</b><span>Click a free tile along a side of the workshop: trucks collect its goods there, inputs still arrive at the entrance</span><span>Right-click to cancel</span>`; // point 116
@@ -1002,7 +1002,7 @@ function initInput() {
     if (PTR.size === 2) {
       const [a, b] = [...PTR.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.tz, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, cx: cam.x, cy: cam.y };
-      drag = null; UIS.plan = null; UIS.dozeTiles = null; return;
+      drag = null; UIS.plan = null; UIS.dozeTiles = null; UIS.dozeBox = null; UIS.dozeSel = null; return;
     }
     const [tx, ty] = tileAt(e.clientX, e.clientY);
     drag = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, btn: e.button, moved: false, tx, ty, pan: e.button !== 0 };
@@ -1011,8 +1011,8 @@ function initInput() {
         const s = snapRoad(tx, ty);
         if (s >= 0) { drag.road = s; drag.kind = roadKindFor(e); drag.pan = false; UIS.plan = roadPlan(drag.kind, s, s); }
       } else if (UIS.mode === 'route') { drag.box = true; drag.pan = false; UIS.rbox = null; // point 117: drag an area stop
-      } else if (UIS.mode === 'doze') {
-        if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
+      } else if (UIS.mode === 'doze') { // point 126: drag a box, everything inside goes
+        drag.doze = true; drag.pan = false; drag.only = e.shiftKey; UIS.dozeBox = null; UIS.dozeSel = null;
       }
     }
   });
@@ -1036,7 +1036,11 @@ function initInput() {
         return;
       }
       if (drag.doze) {
-        if (inb(tx, ty)) { const i = idx(tx, ty); if (S.road[i] && !entOf[i]) UIS.dozeTiles.add(i); }
+        if (drag.moved) {
+          const bx = [clamp(drag.tx, 0, MW - 1), clamp(drag.ty, 0, MH - 1), clamp(tx, 0, MW - 1), clamp(ty, 0, MH - 1)];
+          drag.only = drag.only || e.shiftKey;
+          if (!UIS.dozeBox || bx.join() !== UIS.dozeBox.join() || drag.only !== UIS.dozeSel.only) { UIS.dozeBox = bx; UIS.dozeSel = dozeArea(...bx, drag.only); }
+        }
         return;
       }
       if (drag.box) { if (drag.moved) UIS.rbox = [clamp(drag.tx, 0, MW - 1), clamp(drag.ty, 0, MH - 1), clamp(tx, 0, MW - 1), clamp(ty, 0, MH - 1)]; return; }
@@ -1074,9 +1078,10 @@ function initInput() {
       return;
     }
     if (dg.doze) {
-      let r = 0; for (const i of UIS.dozeTiles) r += removeRoad(i);
-      UIS.dozeTiles = null; if (r) { HOOK.sound('remove'); }
-      return;
+      const sel = UIS.dozeSel; UIS.dozeBox = null; UIS.dozeSel = null;
+      if (dg.moved) { if (sel) dozeApply(sel); return; }
+      if (inb(tx, ty)) { const i = idx(tx, ty); if (S.road[i] && !entOf[i] && !S.occ[i]) { if (removeRoad(i) >= 0) HOOK.sound('remove'); return; } }
+      clickTile(tx, ty); return;
     }
     if (dg.box) { const bx = UIS.rbox; UIS.rbox = null; if (dg.moved && bx) { rtMapBox(...bx); return; } }
     if (dg.moved) return;
@@ -1309,3 +1314,36 @@ function startNew(mode, rival) {
 }
 // point 71: road kind buttons in the hint bar
 $('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); refreshDock(); });
+
+// point 126: what a remove box covers. Buildings touching the box (not towns or town sites), belts with a tile
+// in it, and road tiles in it (a building's entrance only when that building goes too). only = roads only.
+function dozeArea(a, b, c, d, only) {
+  const x0 = Math.min(a, c), y0 = Math.min(b, d), x1 = Math.max(a, c), y1 = Math.max(b, d);
+  const bs = only ? [] : S.bld.filter(o => o.kind !== 'town' && o.x <= x1 && o.x + o.w - 1 >= x0 && o.y <= y1 && o.y + o.h - 1 >= y0);
+  const gone = new Set(bs.map(o => o.id)), belts = new Set(), roads = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = idx(x, y);
+    if (!only && S.occ[i] === BELT_OCC) { const l = beltAt(i); if (l) belts.add(l); }
+    if (S.road[i] && (!entOf[i] || gone.has(entOf[i]))) roads.push(i);
+  }
+  for (const o of bs) for (const l of beltsOf(o)) belts.add(l);
+  let est = 0; for (const o of bs) est += refundOf(o.spent); for (const l of belts) est += refundOf(l.paid); for (const i of roads) est += refundOf(roadPaid(i));
+  return { box: [x0, y0, x1, y1], bs, belts: [...belts], roads, only, est };
+}
+function dozeApply(sel) {
+  const snd = HOOK.sound; HOOK.sound = () => {}; // one sound for the whole box, not one per building
+  let r = 0, nb = 0, nl = 0, nr = 0;
+  try {
+    for (const o of sel.bs) if (BY.get(o.id)) { if (UIS.sel === o.id) select(null); r += removeBuilding(o); nb++; }
+    for (const l of sel.belts) if (S.belts.includes(l)) { r += removeBelt(l, true); nl++; }
+    for (const i of sel.roads) if (S.road[i] && !entOf[i]) { r += removeRoad(i); nr++; }
+  } finally { HOOK.sound = snd; }
+  if (!nb && !nl && !nr) return;
+  HOOK.sound('remove');
+  const parts = [];
+  if (nb) parts.push(`${nb} building${nb > 1 ? 's' : ''}`);
+  if (nl) parts.push(`${nl} belt${nl > 1 ? 's' : ''}`);
+  if (nr) parts.push(`${nr} road tile${nr > 1 ? 's' : ''}`);
+  HOOK.toast(`Removed ${parts.join(', ')} · +${fmt(r)}`);
+  refreshDock();
+}
