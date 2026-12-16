@@ -109,7 +109,7 @@ function exitWhy(b, i) {
   if (S.occ[i] || (entOf[i] && i !== b.ent2) || S.rail[i] || (!S.road[i] && (t === WATER || t === MTN || t === CLIFF)) || !tileOpen(i)) return 'The exit needs free ground or a road';
   return '';
 }
-function putExit(b, i) { S.road[i] = S.road[i] || 1; entOf[i] = b.id; b.ent2 = i; b.dir2 = sideOf(b, i); }
+function putExit(b, i) { if (!S.road[i]) freeRoad(i); entOf[i] = b.id; b.ent2 = i; b.dir2 = sideOf(b, i); }
 // trucks on their way to pick up at b take the new way in (or give up the job)
 function exitReroute(b) {
   for (const tr of S.trucks) if (tr.job && tr.job.src === b.id && !tr.job.loaded && tr.state === 'move' && (tr.pending ? tr.pending.goal : tr.goal) === 'src') { if (!rerouteTo(tr, b, 'src', -1)) abortJob(tr); }
@@ -126,7 +126,7 @@ function setExit(b, i) {
 function dropExit(b, quiet) {
   if (!hasExit(b)) return;
   const i = b.ent2; entOf[i] = 0; b.ent2 = -1; delete b.dir2;
-  if (!S.rc[i] && !S.occ[i]) S.road[i] = 0;
+  if (!S.rc[i] && !S.occ[i]) { S.road[i] = 0; if (S.roadFree) delete S.roadFree[i]; }
   if (!quiet) { roadsChanged(); exitReroute(b); }
 }
 function dims(kind) { return kind === 'town' ? [2, 2] : [KINDS[kind].w, KINDS[kind].h]; }
@@ -138,14 +138,14 @@ function newGame(mode, rival) {
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
     hist: [], today: freshToday(), chapSum: [], evlog: [], ow: {},
     money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), rc: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
-    links: [], belts: [], trucks: [], routes: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
+    links: [], belts: [], trucks: [], routes: [], research: {}, roadFree: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
     g1s: 1, chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
   if (S.mode === 'free') { S.chapter = CHAPTERS.length; S.money = 8000; S.deadline = 1e9; }
   BY.clear(); entOf = new Int32Array(MW * MH);
   TOWNS.forEach((T, ti) => {
     const b = addBuilding('town', T.x, T.y, 0, true);
     b.town = ti; b.lvl = 1; b.pts = 0; b.stock = {}; b.lm = null;
-    const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { S.road[idx(x, T.y + 3)] = 1; st.push(idx(x, T.y + 3)); }
+    const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { freeRoad(idx(x, T.y + 3)); st.push(idx(x, T.y + 3)); }
     linkPath(st); linkPath([b.ent, idx(T.x, T.y + 3)]);
     // house plots, nearest first
     const cand = [];
@@ -196,7 +196,7 @@ function addBuilding(kind, x, y, dir, free, mir) {
     ent2: -1, net2: -1, resIn: {}, resOut: {}, store: {}, sendQ: {}, recv: {}, req: {}, link: 0, spent: free ? 0 : KINDS[kind].cost, made: 0, mult: 1, born: S.t, lastSrv: {}, prio: 0, mode: {}, shortT: 0, totT: 0, wShort: 0, wTot: 0, served: 0, got: {}, shortG: {} };
   for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) S.occ[idx(xx, yy)] = b.id;
   if (noEnt(kind)) b.ent = idx(x, y); // tree belts and survey offices have no entrance
-  else { S.road[b.ent] = 1; entOf[b.ent] = b.id; }
+  else { if (!S.road[b.ent]) freeRoad(b.ent); entOf[b.ent] = b.id; }
   if (KINDS[kind] && KINDS[kind].dep && !(KINDS[kind].coastal === 2)) b.mult = depYield(kind, depCount(kind, x, y));
   if (NUMBERED[kind]) b.num = nextNum(kind);
   if (kind === 'depot') { b.color = DEPOT_COLOR; S.depotN++; for (let k = 0; k < LV.trucks[0]; k++) spawnTruck(b); }
@@ -270,20 +270,30 @@ function placeBuilding(kind, x, y, dir, mir) {
   return b;
 }
 function spend(n) { S.money -= n; S.spent += n; }
+// point 120: removing anything gives back all that was paid for it (never more: free things refund nothing)
+const REFUND = 1;
+// a road tile laid for free (town streets, building entrances and exits): removing it later pays nothing
+function freeRoad(i) { if (!S.road[i]) { S.road[i] = 1; (S.roadFree || (S.roadFree = {}))[i] = 1; } }
+// what was paid for a road tile: the tile (unless it came free) plus its highway / four-lane / fast-lane upgrades
+function roadPaid(i) {
+  if (!S.road[i]) return 0;
+  return (S.roadFree && S.roadFree[i] ? 0 : tileCost(i)) + (S.road[i] >= 2 ? HW_TILE : 0) + (S.road[i] === 3 ? LANE4_TILE : 0) + (S.fast && S.fast[i] ? FAST_TILE : 0);
+}
+const refundOf = n => Math.round((n || 0) * REFUND);
 
 function removeBuilding(b) {
   if (!b || b.kind === 'town') return 0;
-  const refund = Math.round(b.spent * .5);
+  let refund = refundOf(b.spent);
   S.money += refund;
-  // links (goods still on the line end up at the far station)
-  if (b.link) { const L = lineOf(b); if (L && L.stops.length > 2) { if (removeStop(L, b)) removeLink(L); } else removeLink(L); }
+  // links (goods still on the line end up at the far station); their refund is counted too
+  if (b.link) { const m0 = S.money, L = lineOf(b); if (L && L.stops.length > 2) { if (removeStop(L, b)) removeLink(L); } else removeLink(L); refund += S.money - m0; }
   const lost = isPort(b.kind) ? Math.floor(sum(b.recv) + sum(b.sendQ)) : b.kind === 'warehouse' ? Math.floor(sum(b.store)) : 0;
   if (lost > 0) { for (const m of isPort(b.kind) ? [b.recv, b.sendQ] : [b.store]) for (const g in m || {}) if (m[g] >= 1) add(S.today.lo, g, Math.floor(m[g])); S.stats.lost = (S.stats.lost || 0) + lost; HOOK.toast(`${lost} stored goods were lost with the ${KINDS[b.kind].name.toLowerCase()}`, 'bad'); }
   // trucks of this depot
   for (const tr of S.trucks.slice()) {
     if (tr.depot === b.id) { cancelJob(tr); rtRelease(tr); if (tr.cargo) loseCargo(tr); S.trucks.splice(S.trucks.indexOf(tr), 1); }
   }
-  for (const l of beltsOf(b)) removeBelt(l, true);
+  for (const l of beltsOf(b)) refund += removeBelt(l, true);
   for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) S.occ[idx(xx, yy)] = 0;
   entOf[b.ent] = 0; if (hasExit(b)) entOf[b.ent2] = 0;
   S.bld.splice(S.bld.indexOf(b), 1); BY.delete(b.id);
@@ -507,7 +517,7 @@ function payToll(n) { S.money -= n; S.spent += n; S.today.toll = (S.today.toll |
 function buildRoad(plan) {
   if (!plan.ok) return false;
   let n = 0;
-  for (const i of plan.tiles) if (!S.road[i]) { S.road[i] = 1; n++; }
+  for (const i of plan.tiles) if (!S.road[i]) { S.road[i] = 1; if (S.roadFree) delete S.roadFree[i]; n++; }
   const nl = linkPath(plan.tiles) + entJoinRoad(plan.tiles);
   if (!n && !nl) return false;
   spend(plan.cost);
@@ -518,12 +528,13 @@ function buildRoad(plan) {
 }
 function removeRoad(i) {
   if (!S.road[i] || entOf[i]) return 0;
-  S.road[i] = 0; unlinkTile(i);
-  const ref = Math.round(tileCost(i) * .5);
+  const ref = refundOf(roadPaid(i));
+  S.road[i] = 0; unlinkTile(i); if (S.roadFree) delete S.roadFree[i];
   S.money += ref;
-  roadsChanged();
+  const m0 = S.money;
+  roadsChanged(); // a junction control on a tile that stops being a junction is refunded too (signals.js)
   checkTrucksAfterRoadChange();
-  return ref;
+  return ref + S.money - m0;
 }
 
 class Heap {
@@ -1035,13 +1046,13 @@ const canLoop = L => !!L && LOOP_TYPES.includes(L.type) && L.stops.length >= 3;
 function setLoop(L, on, free) {
   const v = L.veh;
   const restart = () => { v.at = clamp(v.at || 0, 0, L.stops.length - 1); v.state = 'wait'; v.timer = 1; v.v = 0; v.s = L.stopS[v.at]; v.end = L.loop ? 0 : v.at === L.stops.length - 1 ? 1 : 0; v.face = undefined; };
-  if (!on) { if (!L.loop) return ''; L.loop = false; L.loopLeg = null; linkGeom(L); restart(); return ''; }
+  if (!on) { if (!L.loop) return ''; linkRefund(L, L.loopLeg ? L.loopLeg.cost : 0); L.loop = false; L.loopLeg = null; linkGeom(L); restart(); return ''; }
   if (L.loop) return '';
   if (!canLoop(L)) return 'A loop needs a ferry, plane or airship line with 3 or more stops';
   const a = BY.get(L.stops[L.stops.length - 1]), b = BY.get(L.stops[0]);
   const m = S.money; S.money = 1e12; const plan = planLeg(L.type, a, b); S.money = m;
   if (!plan.ok || !plan.poly) return 'Can’t close the loop: ' + (plan.reason || 'no route');
-  if (!free) { if (plan.cost > S.money) return 'Not enough money to close the loop (' + fmt(plan.cost) + ')'; spend(plan.cost); L.cost += plan.cost; }
+  if (!free) { if (plan.cost > S.money) return 'Not enough money to close the loop (' + fmt(plan.cost) + ')'; spend(plan.cost); L.cost += plan.cost; L.paid = (L.paid || 0) + plan.cost; }
   L.loop = true; L.loopLeg = { tiles: [], poly: plan.poly, cost: plan.cost };
   linkGeom(L); restart();
   return '';
@@ -1072,7 +1083,7 @@ function linkGeom(L) {
 function extendLink(L, end, c, plan, free) {
   if (!plan || !plan.ok || !plan.poly || c.link) return false;
   if (L.loop) setLoop(L, false, true);
-  if (!free) spend(plan.cost);
+  if (!free) { spend(plan.cost); L.paid = (L.paid || 0) + plan.cost; }
   const atFront = L.stops[0] === end.id && L.stops[L.stops.length - 1] !== end.id;
   if (L.type === 'rail') for (const i of plan.tiles || []) S.rail[i]++;
   const v = L.veh;
@@ -1105,15 +1116,17 @@ function removeStop(L, b) {
   const k = L.stops.indexOf(b.id);
   if (k < 0) return 'Not on this line';
   if (L.stops.length <= 2) { removeLink(L); return ''; }
-  if (L.loop) setLoop(L, false, true);
   const n = L.stops.length, v = L.veh;
   let plan = null;
   if (k > 0 && k < n - 1) {
     const m = S.money; S.money = Math.max(S.money, 1e12); plan = planLeg(L.type, BY.get(L.stops[k - 1]), BY.get(L.stops[k + 1])); S.money = m;
     if (!plan.ok) return 'Can’t join its neighbours: ' + plan.reason;
-    if (plan.cost > S.money) return 'Not enough money to join its neighbours (' + fmt(plan.cost) + ')';
-    spend(plan.cost);
+    if (plan.cost > S.money + Math.min(L.paid || 0, L.legs[k - 1].cost + L.legs[k].cost)) return 'Not enough money to join its neighbours (' + fmt(plan.cost) + ')';
   }
+  if (L.loop) setLoop(L, false, true);
+  // point 120: the dropped legs are paid back, the new leg between the neighbours is paid for
+  linkRefund(L, k === 0 ? L.legs[0].cost : k === n - 1 ? L.legs[n - 2].cost : L.legs[k - 1].cost + L.legs[k].cost);
+  if (plan) { spend(plan.cost); L.paid = (L.paid || 0) + plan.cost; }
   // cargo addressed to this stop and goods queued here stay here
   const D = (v.dest || {})[k] || {};
   for (const g in D) { add(b.recv, g, D[g]); add(v.cargo, g, -D[g]); }
@@ -1260,7 +1273,7 @@ function polyAt(p, s) {
 function buildLink(type, a, b, plan, free) {
   if (!plan || !plan.ok || !plan.poly || a.link || b.link || a === b) return null;
   if (!free) spend(plan.cost);
-  const L = { id: S.nextId++, type, a: a.id, b: b.id, stops: [a.id, b.id], legs: [{ tiles: plan.tiles || [], poly: plan.poly, cost: plan.cost }], tiles: [], poly: null, cost: plan.cost,
+  const L = { id: S.nextId++, type, a: a.id, b: b.id, stops: [a.id, b.id], legs: [{ tiles: plan.tiles || [], poly: plan.poly, cost: plan.cost }], tiles: [], poly: null, cost: plan.cost, paid: free ? 0 : plan.cost,
     veh: { s: 0, end: 0, at: 0, state: 'wait', timer: 1, cargo: {}, dest: {}, v: 0, born: S.t, broke: 0 } };
   linkGeom(L);
   L.veh.s = L.stopS[0];
@@ -1270,8 +1283,11 @@ function buildLink(type, a, b, plan, free) {
   if (!free) HOOK.sound('upgrade');
   return L;
 }
+// pay back up to what is left of what the line cost (leg costs are re-planned on load, so cap at what was paid)
+function linkRefund(L, n) { const r = refundOf(Math.min(L.paid || 0, n || 0)); L.paid = Math.max(0, (L.paid || 0) - r); S.money += r; return r; }
 function removeLink(L) {
-  if (!L) return;
+  if (!L) return 0;
+  const ref = linkRefund(L, L.paid || 0);
   // nothing vanishes: cargo on board arrives where it was heading, queued goods become pick-ups
   const P = linkStops(L), v = L.veh, D = vehDest(L);
   for (const j in D) { const p = P[j]; if (p) for (const g in D[j]) add(p.recv, g, D[j][g]); }
@@ -1280,6 +1296,7 @@ function removeLink(L) {
   for (const i of L.tiles) if (S.rail[i]) S.rail[i]--;
   for (const p of P) if (p) { p.link = 0; p.req = {}; }
   S.links.splice(S.links.indexOf(L), 1);
+  return ref;
 }
 // where the cargo on board is going: {stopIndex: {g: n}}; cargo without an address goes to the end of the line ahead
 function vehDest(L) {
@@ -2095,14 +2112,14 @@ function oldSaveFound() {
   } catch (e) { return false; }
 }
 const SCALARS = ['g1s', 'money', 't', 'research', 'spent', 'chapter', 'chT0', 'deadline', 'cdone', 'rep', 'contracts', 'offers', 'nextOffer', 'day', 'season', 'over', 'won', 'upkeepLast', 'log', 'evlog', 'ow', 'roadGoal',
-  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast', 'junc'];
+  'mode', 'rival', 'events', 'nextEvent', 'stars', 'chs', 'hist', 'today', 'chapSum', 'fuelNote', 'fin', 'debt', 'market', 'chains', 'villages', 'nextSite', 'nextImport', 'chal', 'winter', 'roadCap', 'gid', 'cond', 'condOpts', 'fashSe', 'heavyNote', 'wear', 'wearNote', 'banditNote', 'fast', 'junc', 'roadFree'];
 function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, num: b.num || 0, ent2: hasExit(b) ? b.ent2 : undefined, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
-    links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
+    links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, paid: L.paid || 0, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   data.routes = (S.routes || []).map(({ _plan, _planT, _planV, ...r }) => r); // point 117
   worldSave(data); beltSave(data); if (typeof lateSave === 'function') lateSave(data);
@@ -2150,6 +2167,11 @@ function deserialize(data) {
       if (d.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
       if (d.kind === 'depot' && d.tb) S.trucks.filter(t => t.depot === b.id).forEach((t, k) => { if (d.tb[k] != null) t.born = d.tb[k]; });
     }
+    // point 120: older saves don't know which road tiles came free; town streets and entrances did
+    if (data.roadFree === undefined) {
+      const F = S.roadFree = {}, mark = i => { if (i >= 0 && S.road[i]) F[i] = 1; };
+      for (const b of S.bld) { if (b.kind === 'town') for (let x = b.x - 2; x <= b.x + 3; x++) mark(idx(x, b.y + 3)); if (!noEnt(b.kind)) mark(b.ent); if (hasExit(b)) mark(b.ent2); }
+    }
     for (const L of data.links) {
       const st = (L.stops || [L.a, L.b]).map(id => idmap.get(id));
       if (st.length < 2 || st.slice(0, 2).some(x => !x)) continue;
@@ -2160,7 +2182,7 @@ function deserialize(data) {
       if (l && L.loop) setLoop(l, true, true);
       if (l) {
         const n = l.stops.length;
-        l.cost = L.cost; l.veh.cargo = L.cargo || {};
+        l.cost = L.cost; l.paid = L.paid != null ? L.paid : L.cost; l.veh.cargo = L.cargo || {};
         if (L.veh) {
           l.veh.end = L.veh.end ? 1 : 0; l.veh.state = L.veh.state === 'go' ? 'go' : 'wait'; l.veh.timer = L.veh.timer || 1; l.veh.s = clamp(+L.veh.s || 0, 0, l.poly.total); if (L.veh.born != null) l.veh.born = L.veh.born;
           l.veh.at = L.veh.at != null ? clamp(L.veh.at, 0, n - 1) : (l.veh.end ? n - 1 : 0);

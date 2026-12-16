@@ -86,7 +86,7 @@ function buildJuncCtl(i, t) {
   if (t === 'ra') { const why = canRoundabout(i); if (why) return why; }
   if (S.money < cost) return 'Not enough money';
   if (!S.junc) S.junc = {};
-  spend(cost); S.junc[i] = { t, fav: 0, main: t === 'pr' ? mainGuess(i) : 0 };
+  spend(cost); S.junc[i] = { t, paid: cost, fav: 0, main: t === 'pr' ? mainGuess(i) : 0 };
   HOOK.sound('build'); HOOK.changed();
   return '';
 }
@@ -95,9 +95,11 @@ function mainGuess(i) {
   const x = i % MW, y = (i / MW) | 0, h = d => { const xx = x + DIRS[d][0], yy = y + DIRS[d][1]; return inb(xx, yy) ? TRAFFIC.get(idx(xx, yy)) || 0 : 0; };
   return h(0) + h(2) > h(1) + h(3) ? 0 : 1;
 }
-function removeJuncCtl(i) { if (S.junc && S.junc[i]) { delete S.junc[i]; HOOK.sound('remove'); HOOK.changed(); } }
+// point 120: a removed control pays back what it cost (older saves: its price)
+const juncPaid = j => j.paid != null ? j.paid : j.t === 'ra' ? RA_COST : j.t === 'pr' ? PR_COST : TL_COST;
+function removeJuncCtl(i) { if (S.junc && S.junc[i]) { const r = refundOf(juncPaid(S.junc[i])); S.money += r; delete S.junc[i]; HOOK.sound('remove'); HOOK.changed(); return r; } return 0; }
 // controls on tiles that are no longer junctions go away (roads.js keeps the junction map)
-function juncClean() { if (S.junc) for (const k in S.junc) if (!isJunc(+k)) delete S.junc[k]; }
+function juncClean() { if (S.junc) for (const k in S.junc) if (!isJunc(+k)) { S.money += refundOf(juncPaid(S.junc[k])); delete S.junc[k]; } }
 
 // ---------------- drawing ----------------
 function drawJuncCtl(g, t) {
@@ -172,7 +174,7 @@ $('insp').addEventListener('click', e => {
   if (act === 'ra' || act === 'tl' || act === 'pr') { const why = buildJuncCtl(i, act); if (why) err(why); else HOOK.toast(`${act === 'ra' ? 'Roundabout' : act === 'pr' ? 'Priority sign' : 'Traffic lights'} built · ${fmt(act === 'ra' ? RA_COST : act === 'pr' ? PR_COST : TL_COST)}`); }
   else if (act === 'main') { const c = juncCtlAt(i); if (c) c.main = +a.dataset.k; }
   else if (act === 'fav') { const c = juncCtlAt(i); if (c) c.fav = +a.dataset.k; }
-  else if (act === 'rm') removeJuncCtl(i);
+  else if (act === 'rm') { const r = removeJuncCtl(i); HOOK.toast(`Removed · +${fmt(r)}`); }
   $('insp')._h = ''; renderVehInsp();
 });
 

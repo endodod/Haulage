@@ -71,7 +71,7 @@ function buildLanes(plan) {
   if (!S.fast) S.fast = {};
   for (const i of plan.tiles) {
     if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; }
-    if (!S.road[i]) S.road[i] = 1;
+    if (!S.road[i]) { S.road[i] = 1; if (S.roadFree) delete S.roadFree[i]; }
     if (plan.kind === 'lane4') { if (S.road[i] !== 3) { S.road[i] = 3; n++; } }
     else if (plan.unmark) { if (S.fast[i]) { delete S.fast[i]; n++; } }
     else { if (!isHw(i)) S.road[i] = 2; if (!S.fast[i]) { S.fast[i] = 1; n++; } }

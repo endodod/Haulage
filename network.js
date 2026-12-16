@@ -68,7 +68,7 @@ function planBelt(a, b) {
 function buildBelt(a, b, plan, free) {
   if (!plan || !plan.ok) return null;
   if (!free) spend(plan.cost);
-  const l = { id: S.nextId++, a: a.id, b: b.id, tiles: plan.tiles.slice(), cost: plan.cost, prog: 0, moved: -99, g: null };
+  const l = { id: S.nextId++, a: a.id, b: b.id, tiles: plan.tiles.slice(), cost: plan.cost, paid: free ? 0 : plan.cost, prog: 0, moved: -99, g: null };
   for (const i of l.tiles) S.occ[i] = BELT_OCC;
   S.belts.push(l);
   if (!free) HOOK.sound('road');
@@ -78,7 +78,7 @@ function removeBelt(l, refund) {
   if (!l) return 0;
   for (const i of l.tiles) if (S.occ[i] === BELT_OCC) S.occ[i] = 0;
   S.belts.splice(S.belts.indexOf(l), 1);
-  const r = refund ? Math.round(l.cost * .5) : 0;
+  const r = refund ? refundOf(l.paid) : 0;
   S.money += r;
   return r;
 }
@@ -106,12 +106,13 @@ function beltTick(dt) {
   }
 }
 const beltRunning = l => S.t - l.moved < beltTime(BY.get(l.a)) * 1.5;
-function beltSave(data) { data.belts = (S.belts || []).map(l => ({ a: l.a, b: l.b, tiles: l.tiles, cost: l.cost })); }
+function beltSave(data) { data.belts = (S.belts || []).map(l => ({ a: l.a, b: l.b, tiles: l.tiles, cost: l.cost, paid: l.paid || 0 })); }
 function beltLoad(data, idmap) {
   S.belts = [];
   for (const d of data.belts || []) {
     const a = idmap.get(d.a), b = idmap.get(d.b); if (!a || !b) continue;
-    buildBelt(a, b, { ok: true, tiles: d.tiles, cost: d.cost || 0 }, true);
+    const l = buildBelt(a, b, { ok: true, tiles: d.tiles, cost: d.cost || 0 }, true);
+    if (l) l.paid = d.paid != null ? d.paid : d.cost || 0; // point 120: older saves paid the full cost
   }
 }
 
@@ -163,7 +164,7 @@ function planHighway(s, g) {
 function buildHighway(plan) {
   if (!plan || !plan.ok) return false;
   let n = 0;
-  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (S.road[i] < 2) { S.road[i] = 2; n++; } }
+  for (const i of plan.tiles) { if (entOf[i]) { if (!S.road[i]) S.road[i] = 1; continue; } if (!S.road[i] && S.roadFree) delete S.roadFree[i]; if (S.road[i] < 2) { S.road[i] = 2; n++; } }
   const nl = linkPath(plan.tiles) + entJoinRoad(plan.tiles); // unjoined entrances beside the new road join it (as buildRoad)
   if (!n && !nl) return false;
   spend(plan.cost);

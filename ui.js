@@ -247,7 +247,7 @@ function updateHint() {
   if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><button class="hbtn${UIS.mir ? ' on' : ''}" data-mir="1" title="Mirror: puts the entrance on the other half of its side">⇋ Mirror <kbd>V</kbd></button><span>Right-click to finish</span>`; }
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
-  else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
+  else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (full refund)</span><span>Right-click to finish</span>`;
   else if (m === 'assign') s = `<b>${UIS.assignSide === 'to' ? 'Deliver to' : 'Pick up from'}</b><span>Click buildings to add or take them off this depot's ${UIS.assignSide === 'to' ? 'delivery' : 'pick-up'} list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
   else if (m === 'route') s = `<b>Truck route</b><span>Click: next stop · Shift+click: add to the last stop · drag a box: area stop · click a depot: its trucks drive it</span><span>Right-click or <kbd>Esc</kbd> when done</span>`; // point 117
   else if (m === 'exit') s = `<b>Exit</b><span>Click a free tile along a side of the workshop: trucks collect its goods there, inputs still arrive at the entrance</span><span>Right-click to cancel</span>`; // point 116
@@ -384,7 +384,7 @@ function renderInspector(force) {
       h += `<div class="sec"><h4>${multi ? 'The other stops need' : 'The other side needs'}</h4>${req.length ? req.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${b.req[g]}</span></div>`).join('') : '<p class="muted">Nothing right now.</p>'}</div>`;
       if (sq.length) h += `<div class="sec"><h4>Waiting to ship</h4>${sq.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.sendQ[g])}</span></div>`).join('')}</div>`;
       if (rv.length) h += `<div class="sec"><h4>Arrived</h4>${rv.map(g => `<div class="row">${gdot(g)}<span style="flex:1">${GOODS[g].name}</span><span class="v">${Math.floor(b.recv[g])}</span></div>`).join('')}</div>`;
-      h += `<div class="sec"><button class="btn ghost" data-act="unlink">Remove ${LINK_NAMES[lt].toLowerCase()}</button></div>`;
+      h += `<div class="sec"><button class="btn ghost" data-act="unlink">Remove ${LINK_NAMES[lt].toLowerCase()} <small>+${fmt(refundOf(L.paid))}</small></button></div>`;
     } else {
       const txt = { rail: 'Lay rails to another station. Rails tunnel through mountains and bridge short stretches of water, but can’t climb cliffs.', sea: 'Open a ferry route to another harbour. Ferries are slow but carry a lot.', airship: 'Link this mast to another one up to 40 tiles away. Airships float over anything.', river: 'Open a barge line to another river dock on the same waters. Barges are slow and cheap and sail under bridges.', cable: 'String a cable to another cable car station up to 16 tiles away — straight over cliffs.', air: 'Link this airfield to another one. Planes fly anywhere, fast.', pipe: 'Lay a pipeline to another pump. Liquids (' + liquids().map(g => GOODS[g].name.toLowerCase()).join(', ') + ') flow through it non-stop, both ways. Pipes run underground like rails, but can’t cross cliffs or open sea.' }[lt];
       h += `<div class="sec"><p class="muted">${txt} Each side forwards whatever the other side’s network needs.</p>
@@ -466,7 +466,7 @@ function renderInspector(force) {
       if (sp) h += `<div class="up"><p><b>Level 3:</b> ${eff} · upkeep +50% · pick a speciality</p>${Object.entries(sp).map(([k, o]) => `<button class="btn" style="margin-top:4px" data-act="up" data-spec="${k}" ${S.money < c || blk ? 'disabled' : ''}>${o.name}: ${o.desc} <small>${fmt(c)}</small></button>`).join('')}</div>`;
       else h += `<div class="up"><p><b>Level ${b.lvl + 1}:</b> ${eff} · upkeep +50%${blk ? '<br><span class="muted">' + blk + '</span>' : ''}</p><button class="btn" data-act="up" ${S.money < c || blk ? 'disabled' : ''}>Upgrade <small>${fmt(c)}</small></button></div>`;
     } else h += `<div class="up"><p><b>Max level.</b> This one is as good as it gets.</p></div>`;
-    h += `<div class="sec"><button class="btn danger ${armDemolish ? 'armed' : ''}" data-act="demolish">${armDemolish ? 'Click again to demolish' : 'Demolish'} <small>+${fmt(b.spent * .5)}</small></button></div>`;
+    h += `<div class="sec"><button class="btn danger ${armDemolish ? 'armed' : ''}" data-act="demolish">${armDemolish ? 'Click again to demolish' : 'Demolish'} <small>+${fmt(refundOf(b.spent))}</small></button></div>`;
   }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
@@ -508,9 +508,9 @@ function initInspector() {
     else if (act === 'unbelt') { const l = S.belts.find(x => x.id === +a.dataset.id); if (l) { const r = removeBelt(l, true); HOOK.toast(`Belt removed · +${fmt(r)}`); HOOK.sound('remove'); } }
     else if (act === 'loop') { const L = lineOf(b); if (L) { const r = setLoop(L, !L.loop); if (r) err(r); else { HOOK.toast(L.loop ? 'The line now runs in a loop' : 'The line now runs back and forth'); HOOK.sound('click'); } } }
     else if (act === 'extend') { setMode('link'); UIS.linkType = KINDS[b.kind].link; UIS.linkFrom = b.id; UIS.sel = b.id; updateHint(); }
-    else if (act === 'unstop') { const L = S.links.find(l => l.id === b.link), x = BY.get(+a.dataset.id); if (L && x) { const why = removeStop(L, x); if (why) err(why); else { HOOK.toast('Stop removed'); HOOK.sound('remove'); } } }
+    else if (act === 'unstop') { const L = S.links.find(l => l.id === b.link), x = BY.get(+a.dataset.id); if (L && x) { const m0 = S.money, why = removeStop(L, x); if (why) err(why); else { const d = S.money - m0; HOOK.toast(`Stop removed${d ? ' · ' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : ''}`); HOOK.sound('remove'); } } }
     else if (act === 'lm') { if (startLandmark(b)) select(b.id); }
-    else if (act === 'unlink') { removeLink(S.links.find(l => l.id === b.link)); HOOK.sound('remove'); }
+    else if (act === 'unlink') { const r = removeLink(S.links.find(l => l.id === b.link)); HOOK.toast(`${LINK_NAMES[KINDS[b.kind].link] || 'Line'} removed · +${fmt(r || 0)}`); HOOK.sound('remove'); }
     renderInspector(true);
   });
 }

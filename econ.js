@@ -275,7 +275,7 @@ function spawnVillageSite(key) {
     S.villages.push(T); TOWNS.push(T);
     const b = addBuilding('town', T.x, T.y, 0, true);
     b.town = TOWNS.length - 1; b.lvl = 1; b.pts = 0; b.stock = {}; b.lm = null; b.site = 1; b.found = {};
-    const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { S.road[idx(x, T.y + 3)] = 1; st.push(idx(x, T.y + 3)); }
+    const st = []; for (let x = T.x - 2; x <= T.x + 3; x++) { freeRoad(idx(x, T.y + 3)); st.push(idx(x, T.y + 3)); }
     linkPath(st); linkPath([b.ent, idx(T.x, T.y + 3)]); roadsChanged();
     b.plots = villagePlots(b); b.houses = 0;
     HOOK.toast(`🏕 <b>A village site at ${T.name}.</b> Deliver ${Object.entries(VILLAGE_FOUND).map(([g, n]) => n + ' ' + GOODS[g].name.toLowerCase()).join(', ')} and settlers will found a new town.`, 'big');
