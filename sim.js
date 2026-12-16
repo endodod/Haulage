@@ -1725,7 +1725,6 @@ function dayTick() {
   finDay(u, (S.hist[S.hist.length - 1] || {}).int || 0); creditorsDay(); // quarter report, creditors (finance.js)
   chainsDay(); // ice, waste, imports (chains.js)
   if (typeof fashionDay === 'function') fashionDay(); // point 56 (harder.js)
-  timelapseDay(); // a minimap frame for the chapter replay (extras.js)
   S.today = freshToday();
   const bad = [];
   let good = 0, pen = 0;
@@ -1740,14 +1739,8 @@ function dayTick() {
   else if (good) repChange(1, 'All towns well supplied');
   if (good >= 2) repChange(1, 'Happy towns');
   if (S.money < 0) repChange(-1, 'You are in debt'); // gentle (point 12, cozy): debt costs interest and worries creditors past $12k, not a fast slide
-  if (!S.won && !isFree()) {
-    const used = (S.t - S.chT0) / DAY;
-    if (used >= S.deadline && S.chal) { S.over = 1; HOOK.sound('fail'); HOOK.gameOver('the challenge ran out of time'); }
-    else if (used >= S.deadline) {
-      S.deadline += 8; S.chs.missed++;
-      repChange(-10, `Chapter ${S.chapter} deadline missed — 8 more days granted`);
-    }
-  }
+  // point 125: campaign chapters have no time limit (S.deadline is only the Early star's par time); challenges keep theirs
+  if (!S.won && S.chal && (S.t - S.chT0) / DAY >= S.deadline) { S.over = 1; HOOK.sound('fail'); HOOK.gameOver('the challenge ran out of time'); }
   if (seasonIdx() === 2 && (S.day - 1) % SEASON_DAYS === SEASON_DAYS - 1) winterWarning();
 }
 // towns marked `cold` in TOWNS burn extra coal in winter
@@ -2023,12 +2016,12 @@ function checkGoals() {
   });
   if (C.goals.every((_, i) => S.cdone[i])) { if (S.chal) challengeWon(); else completeChapter(); }
 }
-// three stars per chapter: early, no failed contracts, little spoilage
-const STAR_NAMES = ['Early: finished with days to spare', 'Reliable: no failed contracts', 'Fresh: spoilage under 3% of deliveries'];
+// three stars per chapter: early (days to spare on the par time, point 125), no failed contracts, little spoilage
+const STAR_NAMES = ['Early: finished well within the par time', 'Reliable: no failed contracts', 'Fresh: spoilage under 3% of deliveries'];
 const totalDel = () => Object.values(S.stats.del).reduce((a, b) => a + b, 0);
 function chapterStars() {
   const spoilt = S.stats.spoiled - S.chs.spoil0, deliv = totalDel() - (S.chs.del0 || 0);
-  return [!S.chs.missed && chapterDaysLeft() >= curDiff().early, S.chs.failed === 0, spoilt <= Math.max(20, deliv * .03)].map(x => x ? 1 : 0);
+  return [chapterDaysLeft() >= curDiff().early, S.chs.failed === 0, spoilt <= Math.max(20, deliv * .03)].map(x => x ? 1 : 0);
 }
 function completeChapter() {
   const stars = chapterStars(), nst = stars.reduce((a, b) => a + b, 0);

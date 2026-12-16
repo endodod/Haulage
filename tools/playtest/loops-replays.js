@@ -1,4 +1,4 @@
-// Loop lines for ferries/planes/airships, timelapse frames kept across reloads, best time per challenge.
+// Loop lines for ferries/planes/airships, best time per challenge.
 // Prints PASS/FAIL lines and exits non-zero on any failure.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -40,19 +40,6 @@ const fs = require('fs');
   });
   check('loop: a 3-stop air line runs A→B→C→A and never back', r.why === '' && !r.no2 && r.seq.length >= 4 && r.fwd, r);
   check('loop: goods ride over the closing leg (C → A → B) and loops survive a reload', r.got.cBread > 0 && r.got.bPlanks > 0 && r.kept && r.off === '' && r.back, r);
-
-  // ---- timelapse kept across reloads
-  r = await pg.evaluate(() => {
-    const G = H.G; G.newGame(); G.S.nextEvent = 1e12; for (let d = 0; d < 4; d++) H.run(60);
-    const n0 = framesOf(1).length; G.saveGame();
-    return { n0, stored: (JSON.parse(localStorage.getItem('haulage.timelapse') || '{}').frames || []).length };
-  });
-  await pg.reload();
-  await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
-  await lib();
-  await pg.waitForTimeout(300);
-  const r2 = await pg.evaluate(() => ({ n1: framesOf(1).length, day: H.G.S.day }));
-  check('timelapse: frames are stored and still there after a reload', r.n0 >= 3 && r.stored >= 3 && r2.n1 >= r.n0, { r, r2 });
 
   // ---- best time per challenge
   r = await pg.evaluate(() => {

@@ -535,9 +535,11 @@ function renderGoal() {
       return `<div class="gi ${done ? 'done' : ''} ${i === firstOpen ? 'cur' : ''}"><i></i><span class="gt">${G.t}</span>${!done ? `<span class="gp">${Math.floor(p)}/${G.n}</span>` : ''}</div>` + (i === firstOpen && !goalCollapsed ? `<div class="h">${G.h}</div>` : '');
     }).join('') + '</div>' + goalMoreHTML(FREE_GOALS.length);
   } else {
-    const C = chapDef(), left = chapterDaysLeft(), urgent = left < 5;
+    const C = chapDef(), left = chapterDaysLeft(), urgent = S.chal && left < 5;
+    // point 125: chapters have no time limit; the card shows the day and, while it can still be won, the Early star's par time
+    const when = S.chal ? (left > 0 ? Math.ceil(left) + ' days left' : 'overdue') : `day ${Math.floor((S.t - S.chT0) / DAY) + 1}`;
     const doneN = C.goals.filter((_, i) => S.cdone[i]).length;
-    h = `<div class="k"><span>${S.chal ? 'Challenge' : `Chapter ${S.chapter} of ${CHAPTERS.length}`} · ${C.name}</span><span class="${urgent ? 'late' : ''}">${left > 0 ? Math.ceil(left) + ' days left' : 'overdue'}</span></div>`;
+    h = `<div class="k"><span>${S.chal ? 'Challenge' : `Chapter ${S.chapter} of ${CHAPTERS.length}`} · ${C.name}</span><span class="${urgent ? 'late' : ''}" title="${S.chal ? '' : 'No time limit. Finish within ' + Math.max(0, Math.floor(S.deadline - curDiff().early)) + ' days for the Early star.'}">${when}</span></div>`;
     h += `<div class="row" style="margin:4px 0 8px">${bar(doneN / C.goals.length, 'g')}<span class="v">${doneN} / ${C.goals.length}</span></div>`;
     if (typeof condLineHTML === 'function') h += condLineHTML();
     const firstOpen = C.goals.findIndex((_, i) => !S.cdone[i]);
@@ -566,7 +568,7 @@ function placeGoal(el) {
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
 const totalStars = () => S.stars.reduce((a, st) => a + (st ? st.reduce((x, y) => x + y, 0) : 0), 0);
 // point 11: say how much harder this chapter is than the first
-const diffNoteHTML = C => { const d = C.diff; if (!d || d.cons <= 1) return ''; const pc = x => Math.round((x - 1) * 100); return ` Towns now use goods ${pc(d.cons)}% faster, upkeep is ${pc(d.upkeep)}% higher and an early star needs ${d.early} days to spare.`; };
+const diffNoteHTML = C => { const d = C.diff; if (!d || d.cons <= 1) return ''; const pc = x => Math.round((x - 1) * 100); return ` Towns now use goods ${pc(d.cons)}% faster, upkeep is ${pc(d.upkeep)}% higher and the Early star's par time is ${d.early} days shorter.`; };
 const starsHTML = st => st ? st.map((x, i) => `<span class="star ${x ? 'on' : ''}" title="${STAR_NAMES[i]}">★</span>`).join('') : '<span class="muted">—</span>';
 
 // ---------- contracts ----------
@@ -802,7 +804,7 @@ function openWelcome(oldSave, rescued) {
   <div class="steps">
    <div class="step"><b class="n">1</b><div><b>Gather & produce.</b> Place farms, pits and camps on resource patches; workshops turn raw goods into what towns want.</div></div>
    <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, barges, ferries, cable cars and planes.</div></div>
-   <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts, debt and missed chapter deadlines cost reputation. At zero you lose the company.</div></div>
+   <div class="step"><b class="n">3</b><div><b>Keep your reputation.</b> Starved towns, failed contracts and debt cost reputation. At zero you lose the company.</div></div>
    <div class="step"><b class="n">4</b><div><b>Mind the seasons.</b> Every 4th season is winter: farms slow down, trucks crawl, fish and milk spoil if they wait.</div></div>
   </div>
   <button class="btn ghost wikibtn" data-wiki="start">📖 Open the wiki: every mechanic, good and building <kbd>H</kbd></button>
@@ -812,14 +814,14 @@ function openWelcome(oldSave, rescued) {
 }
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
-  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${typeof condChoiceHTML === 'function' ? condChoiceHTML() : ''}${goalListHTML(C)}<div class="sub">You have <b>${C.days} days</b>. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button>${replayButtonHTML(n - 1)}</div>`);
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${typeof condChoiceHTML === 'function' ? condChoiceHTML() : ''}${goalListHTML(C)}<div class="sub">No time limit: take as long as you like. Finish within <b>${C.days - (C.diff ? C.diff.early : 0)} days</b> for the Early star. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
   $('modal')._pan = chapterView(C.reg);
   refreshDock();
 };
 HOOK.gameOver = why => {
   SPEED = 0;
   showModal('over', `<div class="sheet panel welcome"><h2>Your company has folded</h2><div class="sub">Nobody trusts your haulage company anymore. The final straw: <b>${why}</b>.</div>
-  <div class="steps"><div class="step"><b class="n">!</b><div>Reputation drops when towns you supply run short, contracts fail, you fall into debt or miss a chapter deadline. Warehouses and spare trucks help you ride out trouble.</div></div></div>
+  <div class="steps"><div class="step"><b class="n">!</b><div>Reputation drops when towns you supply run short, contracts fail or you fall into debt. Warehouses and spare trucks help you ride out trouble.</div></div></div>
   <div class="r3"><button class="btn" data-act="retry">Retry chapter ${S.chapter}</button><button class="btn ghost" data-act="newc">New campaign</button></div></div>`);
 };
 HOOK.victory = () => {
@@ -842,7 +844,7 @@ function initModal() {
     const a = e.target.closest('[data-act]');
     if (a && a.dataset.act === 'close') return closeModal();
     { const c = e.target.closest('[data-cond]'); if (c && typeof condPick === 'function' && condPick(c.dataset.cond)) { document.querySelectorAll('#modal [data-cond]').forEach(x => x.classList.toggle('on', x === c)); HOOK.sound('click'); return; } }
-    if (a && extrasAct(a)) return; // challenges, replay (extras.js)
+    if (a && extrasAct(a)) return; // challenges (extras.js)
     if (a && a.dataset.act === 'borrow') { borrow(+a.dataset.n); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'repay') { repay(); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
@@ -1270,9 +1272,9 @@ function initUI() {
   $('topL').addEventListener('pointermove', e => showTip(topTip(), e.clientX, e.clientY + 10));
   $('topL').addEventListener('pointerleave', hideTip);
   $('btnMenu').onclick = () => $('menu').classList.toggle('hidden');
-  let armNew = 0, armRetry = 0;
+  let armNew = 0;
   $('btnLedger').onclick = () => { HOOK.sound('click'); openLedger(); };
-  $('btnMenu').addEventListener('click', () => { $('mRetry').classList.toggle('hidden', isFree()); $('mToFree').classList.toggle('hidden', isFree() || !S.won); $('mRescue').classList.toggle('hidden', !rescueGet()); });
+  $('btnMenu').addEventListener('click', () => { $('mToFree').classList.toggle('hidden', isFree() || !S.won); $('mRescue').classList.toggle('hidden', !rescueGet()); });
   $('menu').onclick = e => {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'mHelp') { $('menu').classList.add('hidden'); openWiki(); }
@@ -1281,11 +1283,6 @@ function initUI() {
     else if (id === 'mNew') {
       if (!armNew) { armNew = 1; $('mNew').textContent = 'Click again to restart'; setTimeout(() => { armNew = 0; $('mNew').textContent = 'New campaign'; }, 2500); }
       else { armNew = 0; $('mNew').textContent = 'New campaign'; $('menu').classList.add('hidden'); startNew(); }
-    }
-    else if (id === 'mRetry') {
-      if (!armRetry) { armRetry = 1; $('mRetry').textContent = 'Click again to restart'; setTimeout(() => { armRetry = 0; $('mRetry').textContent = 'Restart chapter'; }, 2500); return; }
-      armRetry = 0; $('mRetry').textContent = 'Restart chapter';
-      $('menu').classList.add('hidden'); retryChapter(); FX.length = 0; select(null); setMode('select'); saveGame(); focusChapter(); HOOK.toast(`Restarted chapter ${S.chapter}`, 'big');
     }
     else if (id === 'mRescue') {
       $('menu').classList.add('hidden');

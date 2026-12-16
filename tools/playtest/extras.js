@@ -1,4 +1,4 @@
-// Second landmarks (38), mayor letters (37), achievements (36), challenges (35), timelapse (43).
+// Second landmarks (38), mayor letters (37), achievements (36), challenges (35), no chapter replay or time limit (125).
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
@@ -47,18 +47,18 @@ const fs = require('fs');
   r = await pg.evaluate(() => { const G = H.G; G.newGame(); achCache = null; for (let k = 0; k < 4; k++) achTick(); return !!achGet().landmark2; });
   check('36: achievements stay after a new game', r);
 
-  // ---- 43. timelapse: frames per day, replay offered at chapter end
+  // ---- 125: no replay button at chapter end, no Restart chapter in the menu, no chapter time limit
   r = await pg.evaluate(() => {
-    const G = H.G, S = G.S; for (let d = 0; d < 5; d++) H.run(60);
-    const n = framesOf(1).length;
+    const G = H.G, S = G.S; S.nextEvent = 1e12; const rep0 = S.rep;
+    S.chT0 = S.t - (S.deadline + 3) * DAY; // well past the old deadline
+    G.dayTick();
+    const late = { over: S.over, missed: S.chs.missed, dl: S.deadline, goal: document.getElementById('goal').textContent, noPen: !S.log.some(l => /deadline/i.test(l.why)) };
     G.completeChapter();
-    const m = document.getElementById('modal'), btn = m.querySelector('[data-act="replay"]');
-    if (btn) btn.click();
-    return { n, btn: !!btn, canvas: !!document.getElementById('tlcv') };
+    const m = document.getElementById('modal');
+    return Object.assign(late, { replay: !!m.querySelector('[data-act="replay"]'), txt: m.textContent, menuRetry: !!document.getElementById('mRetry') });
   });
-  check('43: a minimap frame each day, and the chapter-end screen replays them', r.n >= 4 && r.btn && r.canvas, r);
-  await pg.waitForTimeout(700);
-  await pg.screenshot({ path: 'v_replay.png' });
+  check('125: chapter end has no replay button and the menu has no Restart chapter', !r.replay && !r.menuRetry && /No time limit/.test(r.txt), r);
+  check('125: running past the old deadline costs nothing and the card shows the day, not days left', !r.over && r.missed === 0 && r.noPen && !/days left|overdue/.test(r.goal) && /day \d+/.test(r.goal), r);
   await pg.evaluate(() => closeModal());
 
   // ---- 35. challenges

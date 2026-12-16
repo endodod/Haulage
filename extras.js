@@ -1,5 +1,5 @@
 'use strict';
-// Mayor letters (37), achievements (36), challenge scenarios (35) and the chapter timelapse (43).
+// Mayor letters (37), achievements (36), challenge scenarios (35).
 // Second landmarks (38) live with the first ones in sim.js, data in data.js (LANDMARKS2).
 
 // ---------------- 37. mayor letters ----------------
@@ -127,58 +127,12 @@ function challengesHTML() {
 }
 function welcomeExtrasHTML() { return challengesHTML() + achievementsHTML(); }
 
-// ---------------- 43. timelapse: a minimap frame per day, replayed at chapter end ----------------
-// frames are also kept in their own localStorage key (small JPEGs, not in the save), tagged with the
-// game's id, so a reload keeps the replay; a retried chapter drops the frames from days it rewound
-const TL = { S: null, frames: [] }, TL_MAX = 60, TL_W = 192, TL_H = 128, TL_KEY = 'haulage.timelapse', TL_KEEP = 120;
-function tlSync() {
-  if (TL.S === S) return;
-  TL.S = S; TL.frames = [];
-  if (!S.gid) S.gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  let d = null; try { d = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); } catch (e) { d = null; }
-  if (!d || d.gid !== S.gid || !Array.isArray(d.frames) || typeof Image === 'undefined') return;
-  const cur = S.chal ? 0 : S.chapter;
-  for (const f of d.frames) {
-    if (f.ch > cur || (f.ch === cur && f.day >= S.day)) continue;
-    const img = new Image(); img.src = f.url; TL.frames.push({ ch: f.ch, day: f.day, img, url: f.url });
-  }
-}
-function tlStore() {
-  try { localStorage.setItem(TL_KEY, JSON.stringify({ gid: S.gid, frames: TL.frames.slice(-TL_KEEP).map(f => ({ ch: f.ch, day: f.day, url: f.url })) })); }
-  catch (e) { TL.frames.splice(0, Math.ceil(TL.frames.length / 3)); } // storage full: drop the oldest third, try again next day
-}
-function timelapseDay() {
-  tlSync();
-  if (typeof document === 'undefined' || typeof drawMini !== 'function') return;
-  const src = document.getElementById('minicv'); if (!src) return;
-  try {
-    drawMini();
-    const c = document.createElement('canvas'); c.width = TL_W; c.height = TL_H;
-    c.getContext('2d').drawImage(src, 0, 0, TL_W, TL_H);
-    TL.frames.push({ ch: S.chal ? 0 : S.chapter, day: S.day, img: c, url: c.toDataURL('image/jpeg', .7) });
-    if (TL.frames.length > TL_MAX * 3) TL.frames.shift();
-    tlStore();
-  } catch (e) { /* no minimap yet */ }
-}
-const framesOf = ch => { tlSync(); return TL.frames.filter(f => f.ch === ch).slice(-TL_MAX); };
-function replayButtonHTML(ch) { return framesOf(ch).length >= 2 ? `<button class="btn ghost" data-act="replay" data-ch="${ch}" style="margin-top:6px">▶ Replay chapter ${ch}</button>` : ''; }
-let replayTimer = 0;
-function openReplay(ch) {
-  const fr = framesOf(ch); if (fr.length < 2) return;
-  showModal('replay', `<div class="sheet panel welcome"><div class="kick">Timelapse · chapter ${ch}</div><h2>${CHAPTERS[ch - 1] ? CHAPTERS[ch - 1].name : ''}</h2><canvas id="tlcv" width="${TL_W * 2}" height="${TL_H * 2}" style="width:100%;border-radius:12px;image-rendering:auto"></canvas><div class="sub" id="tlday" style="text-align:center"></div><button class="btn" data-act="close" style="height:44px">Close</button></div>`);
-  let k = 0; clearInterval(replayTimer);
-  replayTimer = setInterval(() => {
-    const c = document.getElementById('tlcv'); if (!c) { clearInterval(replayTimer); return; }
-    const f = fr[k % fr.length]; c.getContext('2d').drawImage(f.img, 0, 0, c.width, c.height);
-    document.getElementById('tlday').textContent = `Day ${f.day}`;
-    k++; if (k >= fr.length + 6) k = 0; // hold the last frame a moment
-  }, 220);
-}
+// point 43 (timelapse replay) was removed in point 125: the replay button sat half hidden at chapter end
+if (typeof localStorage !== 'undefined') try { localStorage.removeItem('haulage.timelapse'); } catch (e) { /* ignore */ }
 
 // ---------------- modal buttons ----------------
 function extrasAct(a) {
   const act = a.dataset.act;
   if (act === 'chal') { const m = document.getElementById('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startChallenge(a.dataset.id); return true; }
-  if (act === 'replay') { openReplay(+a.dataset.ch); return true; }
   return false;
 }
