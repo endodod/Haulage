@@ -21,7 +21,14 @@ function rr(g, x, y, w, h, r) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
+// memoised: buildings, houses and trees ask for the same few shades thousands of times a frame
+const shadeMemo = new Map();
 function shade(hex, k) {
+  const key = hex + k; let v = shadeMemo.get(key);
+  if (v === undefined) { if (shadeMemo.size > 4000) shadeMemo.clear(); shadeMemo.set(key, v = shade0(hex, k)); }
+  return v;
+}
+function shade0(hex, k) {
   let r, g, b;
   if (hex[0] === '#') { const n = parseInt(hex.slice(1), 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
   else { [r, g, b] = hex.match(/[\d.]+/g).map(Number); }
@@ -425,6 +432,14 @@ function drawHouse(g, p, t, lvl) {
   }
   if (sc !== 1) { g.save(); g.translate(cx, cy + d / 2); g.scale(sc, sc); g.translate(-cx, -cy - d / 2); }
   const kind = houseShape(p, lvl || 1), wall = '#fbf3e4';
+  // zoomed out to the icon view a house is a few pixels: shadow, wall and roof as three plain rectangles
+  if (cam.z < ICON_Z && sc === 1) {
+    const tall = kind === 'tall', ww = kind === 'cottage' ? w * .8 : tall ? w * .82 : w, dd = d + (tall ? 4 : 0), top = cy - d / 2 - (tall ? 4 : 0), H = tall ? 11 : 6;
+    g.fillStyle = 'rgba(70,55,35,.18)'; g.fillRect(cx - ww / 2 + 2, top + 4, ww + 1, dd);
+    g.fillStyle = wall; g.fillRect(cx - ww / 2, top + dd - H - 4, ww, H + 4);
+    g.fillStyle = p.c; g.fillRect(cx - ww / 2 - 1.5, top, ww + 3, dd - H);
+    return;
+  }
   if (kind === 'ell') {
     block(g, cx - w / 2, cy - d / 2, w * .62, d, 6, p.c, wall);
     block(g, cx - w / 2 + w * .5, cy - d / 2 + d * .35, w * .5, d * .65, 5, shade(p.c, -.08), wall);
@@ -469,6 +484,31 @@ function drawTree(g, tr, snow) {
   circ(g, tr.x - tr.r * .3, tr.y - tr.r * .35, tr.r * .45, snow ? '#f4f6f6' : shade(c, .22));
 }
 
+// the same trees as drawTree, batched into one path per layer and colour (a handful of fills instead of
+// several per tree); used for the zoomed-out composites, where a tree is a few pixels and the paint order
+// between neighbouring crowns doesn't show
+function drawTreesBatched(g, trees, snowAll) {
+  const L = [new Map(), new Map(), new Map(), new Map()];
+  const P = (l, c) => { let p = L[l].get(c); if (!p) L[l].set(c, p = new Path2D()); return p; };
+  const sh = P(0, 'rgba(60,80,40,.18)');
+  for (const tr of trees) {
+    const snow = snowAll || (tr.pine && tr.snowy);
+    sh.moveTo(tr.x + 2 + tr.r * .95, tr.y + tr.r * .7); sh.ellipse(tr.x + 2, tr.y + tr.r * .7, tr.r * .95, tr.r * .5, 0, 0, 7);
+    if (tr.pine) {
+      const c = tr.s < .5 ? '#4f8f6a' : '#5c9a72', r = tr.r * 1.05;
+      for (let k = 0; k < 2; k++) {
+        const yy = tr.y - k * r * .55, ww = r * (1 - k * .3), p = P(1 + k, k ? shade(c, .12) : c);
+        p.moveTo(tr.x - ww, yy + r * .45); p.quadraticCurveTo(tr.x, yy + r * .7, tr.x + ww, yy + r * .45); p.lineTo(tr.x, yy - r * .9); p.closePath();
+        if (snow) { const q = P(3, 'rgba(255,255,255,.85)'); q.moveTo(tr.x - ww * .35, yy - r * .3); q.lineTo(tr.x, yy - r * .9); q.lineTo(tr.x + ww * .35, yy - r * .3); q.closePath(); }
+      }
+      continue;
+    }
+    const c = treeAutumn && !snow ? (tr.s < .33 ? '#d9893e' : tr.s < .66 ? '#e2ad48' : '#c9663c') : tr.s < .33 ? '#76ad62' : tr.s < .66 ? '#86ba6c' : '#6ba35c';
+    const a = P(1, c); a.moveTo(tr.x + tr.r, tr.y); a.arc(tr.x, tr.y, tr.r, 0, 7);
+    const hx = tr.x - tr.r * .3, hy = tr.y - tr.r * .35, b = P(2, snow ? '#f4f6f6' : shade(c, .22)); b.moveTo(hx + tr.r * .45, hy); b.arc(hx, hy, tr.r * .45, 0, 7);
+  }
+  for (const m of L) for (const [c, p] of m) { g.fillStyle = c; g.fill(p); }
+}
 // upgrade level shows on the lot (45.B3): level 2 adds a fence and a flower bed, level 3 a flagpole
 // and a white-painted fence
 function drawLevelExtras(g, b, x0, y0, W0, H0, t) {
@@ -767,7 +807,9 @@ function planeShape(g) {
 }
 
 // ---------------- roads & rails ----------------
-let roadCache = { v: -1, path: null, hw: null, bridges: [], tunnels: [] };
+// roads are cached as one set of paths per terrain chunk (CHUNK x CHUNK tiles): drawRoads strokes only the
+// visible chunks, and zoomed out (below COMP_Z) they are baked into the terrain composites instead
+let roadCache = { v: -1, ch: new Map(), sig: null };
 function roadConns(i) {
   const x = i % MW, y = (i / MW) | 0, c = [];
   for (let d = 0; d < 4; d++) {
@@ -779,22 +821,21 @@ function roadConns(i) {
   return c;
 }
 function buildRoadCache() {
-  const p = new Path2D(), hwp = new Path2D(), l4p = new Path2D(), fp = new Path2D(), bridges = [], tunnels = [];
-  let hwN = 0, l4N = 0, fN = 0;
+  const ch = new Map(), cols = Math.ceil(MW / CHUNK), rows = Math.ceil(MH / CHUNK);
+  const get = i => { const k = (((i / MW) | 0) / CHUNK | 0) * cols + ((i % MW) / CHUNK | 0); let e = ch.get(k); if (!e) { e = { path: new Path2D(), hw: null, l4: null, fast: null, bridges: [], tunnels: [] }; ch.set(k, e); } return e; };
   for (let i = 0; i < MW * MH; i++) {
     if (!S.road[i]) continue;
     const x = i % MW, y = (i / MW) | 0, cx = (x + .5) * TS, cy = (y + .5) * TS, H = TS / 2;
-    const c = roadConns(i);
+    const c = roadConns(i), e = get(i), p = e.path;
     if (S.road[i] >= 2) {
       // point 71: four-lane roads (3) and fast lanes (S.fast) get their own paths; arms only towards other multi-lane tiles
-      const q = S.road[i] === 3 ? l4p : hwp, cc = c.filter(d => S.road[i + DIRS[d][0] + DIRS[d][1] * MW] >= 2 || entOf[i + DIRS[d][0] + DIRS[d][1] * MW]);
-      if (S.road[i] === 3) l4N++; else hwN++;
+      const q = S.road[i] === 3 ? (e.l4 || (e.l4 = new Path2D())) : (e.hw || (e.hw = new Path2D())), cc = c.filter(d => S.road[i + DIRS[d][0] + DIRS[d][1] * MW] >= 2 || entOf[i + DIRS[d][0] + DIRS[d][1] * MW]);
       const seg = (path, cs) => { if (!cs.length) { path.moveTo(cx - .5, cy); path.lineTo(cx + .5, cy); } for (const d of cs) { path.moveTo(cx, cy); path.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); } };
       seg(q, c);
-      if (S.fast && S.fast[i]) { fN++; seg(fp, cc.filter(d => S.fast[i + DIRS[d][0] + DIRS[d][1] * MW])); }
+      if (S.fast && S.fast[i]) seg(e.fast || (e.fast = new Path2D()), cc.filter(d => S.fast[i + DIRS[d][0] + DIRS[d][1] * MW]));
     }
-    if (W.ter[i] === WATER) bridges.push([i, c]);
-    if (W.ter[i] === MTN) tunnels.push([i, c]);
+    if (W.ter[i] === WATER) e.bridges.push([i, c]);
+    if (W.ter[i] === MTN) e.tunnels.push([i, c]);
     if (!c.length) { p.moveTo(cx - .5, cy); p.lineTo(cx + .5, cy); continue; }
     if (c.length === 2 && (c[0] + c[1]) % 2 === 1) {
       const a = DIRS[c[0]], b = DIRS[c[1]];
@@ -803,10 +844,21 @@ function buildRoadCache() {
     }
     for (const d of c) { p.moveTo(cx, cy); p.lineTo(cx + DIRS[d][0] * H, cy + DIRS[d][1] * H); }
   }
-  roadCache = { v: roadVersion, path: p, hw: hwN ? hwp : null, l4: l4N ? l4p : null, fast: fN ? fp : null, bridges, tunnels };
+  // a signature per chunk of the roads in it and a tile around it, so a composite is only rebuilt where roads changed
+  const sig = new Int32Array(cols * rows);
+  for (let k = 0; k < cols * rows; k++) {
+    const x0 = (k % cols) * CHUNK - 1, y0 = ((k / cols) | 0) * CHUNK - 1; let h = 0;
+    for (let y = Math.max(0, y0); y < Math.min(MH, y0 + CHUNK + 2); y++) for (let x = Math.max(0, x0); x < Math.min(MW, x0 + CHUNK + 2); x++) {
+      const i = y * MW + x; if (!S.road[i]) continue;
+      h = (h * 31 + i * 8 + S.road[i] * 2 + (S.fast && S.fast[i] ? 1 : 0)) | 0; h = (h * 17 + roadConns(i).reduce((m, d) => m | 1 << d, 0)) | 0;
+    }
+    sig[k] = h;
+  }
+  roadCache = { v: roadVersion, ch, sig };
 }
 // ---------------- point 94: bridges ----------------
 // point 57: long bridges are wooden until Stone Bridges; short and researched ones are stone
+let roadZ = 1; // detail zoom for the road drawing below
 const bridgeStone = i => S.research.stonebridge || (typeof isWeakBridge === 'function' && !isWeakBridge(i));
 const isWet = (x, y) => inb(x, y) && W.ter[idx(x, y)] === WATER;
 // the deck runs along one axis (horizontal unless the road only goes north/south); a junction on water is a square platform
@@ -837,7 +889,7 @@ function bridgeDeck(g, i, c) {
   bridgeFrame(g, i, ax, () => {
     g.fillStyle = edge; g.fillRect(-.5, -14, TS + 1, 28);
     g.fillStyle = base; g.fillRect(-.5, -12, TS + 1, 24);
-    if (cam.z > .5) {
+    if (roadZ > .5) {
       g.strokeStyle = line; g.lineWidth = 1;
       g.beginPath();
       if (stone) { g.moveTo(0, 0); g.lineTo(TS, 0); for (const k of [0, 16]) { g.moveTo(k + 4, -12); g.lineTo(k + 4, 0); g.moveTo(k + 12, 0); g.lineTo(k + 12, 12); } } // stone slabs in a running bond
@@ -856,7 +908,7 @@ function bridgeRails(g, i, c) {
       const yy = s * 14.5;
       g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, yy + 1.5); g.lineTo(TS, yy + 1.5); g.stroke();
       g.strokeStyle = rail; g.lineWidth = stone ? 3.4 : 2.4; g.beginPath(); g.moveTo(0, yy); g.lineTo(TS, yy); g.stroke();
-      if (cam.z > .45) { g.fillStyle = post; for (const k of [0, 16]) { g.beginPath(); g.arc(k, yy, stone ? 2 : 1.6, 0, 7); g.fill(); } }
+      if (roadZ > .45) { g.fillStyle = post; for (const k of [0, 16]) { g.beginPath(); g.arc(k, yy, stone ? 2 : 1.6, 0, 7); g.fill(); } }
       // abutments where the bridge meets the bank
       g.fillStyle = post;
       if (!prev) { g.beginPath(); g.arc(1, yy, 3, 0, 7); g.fill(); }
@@ -865,40 +917,57 @@ function bridgeRails(g, i, c) {
   });
 }
 function drawRoads(g) {
+  g.lineCap = 'round'; g.lineJoin = 'round'; // later drawing relies on these
   if (roadCache.v !== roadVersion) buildRoadCache();
+  const cols = Math.ceil(MW / CHUNK), m = 1; // strokes reach a little past their tile
+  // zoomed out, roads are baked into the terrain composites; chunks whose composite isn't built yet draw them live
+  if (compOn) {
+    const ks = new Set(); for (const k of compMissing) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = k % cols + dx, y = ((k / cols) | 0) + dy; if (x >= 0 && y >= 0 && x < cols && y < TERRAIN.rows) ks.add(y * cols + x); }
+    drawRoadChunks(g, [...ks].map(k => roadCache.ch.get(k)).filter(Boolean), cam.z);
+    return;
+  }
+  const cx0 = Math.max(0, Math.floor((VIS.tx0 - m) / CHUNK)), cx1 = Math.floor((VIS.tx1 + m) / CHUNK), cy0 = Math.max(0, Math.floor((VIS.ty0 - m) / CHUNK)), cy1 = Math.floor((VIS.ty1 + m) / CHUNK);
+  const es = []; for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1 && cx < cols; cx++) { const e = roadCache.ch.get(cy * cols + cx); if (e) es.push(e); }
+  drawRoadChunks(g, es, cam.z);
+}
+// one chunk's roads; cz is the zoom that picks the level of detail (the composite's own scale when baked)
+function drawRoadChunks(g, es, cz) {
+  roadZ = cz;
+  // each layer across all the chunks before the next, so the outline of one chunk never covers the fill of its neighbour
+  const st = k => { for (const e of es) if (e[k]) g.stroke(e[k]); }, any = k => es.some(e => e[k]);
+  const each = (k, f) => { for (const e of es) for (const [i, c] of e[k]) f(g, i, c); };
   const paved = S.research.paving;
   // bridges underneath
-  for (const [i, c] of roadCache.bridges) bridgeUnder(g, i, c);
+  each('bridges', bridgeUnder);
   g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; g.stroke(roadCache.path);
-  g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; g.stroke(roadCache.path);
-  if (paved && cam.z > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.stroke(roadCache.path); g.setLineDash([]); }
-  for (const [i, c] of roadCache.bridges) bridgeDeck(g, i, c); // point 94: bridges get their own deck over the road
+  g.strokeStyle = paved ? '#b9b3a7' : '#cdb38a'; g.lineWidth = 24; st('path');
+  g.strokeStyle = paved ? '#f6f3ec' : '#ecdcb6'; g.lineWidth = 19.5; st('path');
+  if (paved && cz > .55) { g.strokeStyle = 'rgba(200,190,170,.7)'; g.lineWidth = 1.2; g.setLineDash([5, 6]); st('path'); g.setLineDash([]); }
+  each('bridges', bridgeDeck); // point 94: bridges get their own deck over the road
   // highways: wider, darker asphalt with a double centre line
-  if (roadCache.hw) {
-    g.strokeStyle = '#8f8a82'; g.lineWidth = 30; g.stroke(roadCache.hw);
-    g.strokeStyle = '#a9a49b'; g.lineWidth = 26; g.stroke(roadCache.hw);
-    if (cam.z > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(roadCache.hw); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; g.stroke(roadCache.hw); }
+  if (any('hw')) {
+    g.strokeStyle = '#8f8a82'; g.lineWidth = 30; st('hw');
+    g.strokeStyle = '#a9a49b'; g.lineWidth = 26; st('hw');
+    if (cz > .45) { g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; st('hw'); g.strokeStyle = '#a9a49b'; g.lineWidth = 1.2; st('hw'); }
   }
   // point 71: four-lane roads: wider still, with dashed lane lines either side of the double centre line
-  if (roadCache.l4) {
-    const l4 = roadCache.l4;
-    g.strokeStyle = '#7f7a72'; g.lineWidth = 36; g.stroke(l4);
-    g.strokeStyle = '#9d988f'; g.lineWidth = 32; g.stroke(l4);
-    if (cam.z > .45) {
-      g.strokeStyle = '#f4f1ea'; g.lineWidth = 17; g.setLineDash([6, 7]); g.stroke(l4); g.setLineDash([]);
-      g.strokeStyle = '#9d988f'; g.lineWidth = 14.5; g.stroke(l4);
-      g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; g.stroke(l4); g.strokeStyle = '#9d988f'; g.lineWidth = 1.2; g.stroke(l4);
+  if (any('l4')) {
+    g.strokeStyle = '#7f7a72'; g.lineWidth = 36; st('l4');
+    g.strokeStyle = '#9d988f'; g.lineWidth = 32; st('l4');
+    if (cz > .45) {
+      g.strokeStyle = '#f4f1ea'; g.lineWidth = 17; g.setLineDash([6, 7]); st('l4'); g.setLineDash([]);
+      g.strokeStyle = '#9d988f'; g.lineWidth = 14.5; st('l4');
+      g.strokeStyle = '#f2d16b'; g.lineWidth = 3.4; st('l4'); g.strokeStyle = '#9d988f'; g.lineWidth = 1.2; st('l4');
     }
   }
   // fast lanes: a green-blue band with chevrons
-  if (roadCache.fast) {
-    g.strokeStyle = 'rgba(70,170,190,.38)'; g.lineWidth = 22; g.stroke(roadCache.fast);
-    if (cam.z > .45) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.setLineDash([3, 9]); g.stroke(roadCache.fast); g.setLineDash([]); }
+  if (any('fast')) {
+    g.strokeStyle = 'rgba(70,170,190,.38)'; g.lineWidth = 22; st('fast');
+    if (cz > .45) { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.setLineDash([3, 9]); st('fast'); g.setLineDash([]); }
   }
-  for (const [i, c] of roadCache.bridges) bridgeRails(g, i, c);
+  each('bridges', bridgeRails);
   // tunnels: shade the road where it runs under the mountain
-  for (const [i, c] of roadCache.tunnels) {
+  for (const e of es) for (const [i, c] of e.tunnels) {
     const x = (i % MW) * TS, y = ((i / MW) | 0) * TS;
     g.fillStyle = 'rgba(110,95,80,.55)'; rr(g, x + 1, y + 1, TS - 2, TS - 2, 8); g.fill();
     for (const d of c) {
@@ -1039,9 +1108,28 @@ function bounceAt(b, t) {
 }
 function drawBuildingAnim(g, b, t) {
   const s = bounceAt(b, t);
+  if (!s && cam.z < COMP_Z && b.id != null) { drawBuildingSprite(g, b, t); return; }
   if (!s) { drawBuilding(g, b, t, false); return; }
   const cx = (b.x + b.w / 2) * TS, by = (b.y + b.h) * TS;
   g.save(); g.translate(cx, by); g.scale(s[0], s[1]); g.translate(-cx, -by); drawBuilding(g, b, t, false); g.restore();
+}
+// zoomed out between the icon view and COMP_Z, each building is drawn from a sprite that is
+// repainted every 6th frame (staggered across buildings), so its little animations still run but the
+// detailed drawing costs a sixth; a change of shape, level, colour or state repaints it at once
+const bSpr = new Map(); let bSprNew = 0;
+function drawBuildingSprite(g, b, t) {
+  const sc = cam.z * DPR <= .5 ? .5 : 1, M = TS * .75, x0 = b.x * TS - M, y0 = b.y * TS - M, w = b.w * TS + 2 * M, h = b.h * TS + 2 * M;
+  const key = b.kind + b.x + ',' + b.y + ',' + b.w + ',' + b.h + ',' + b.dir + (b.mir ? 'm' : '') + b.lvl + (b.color || '') + b.state + (b.lm ? 'L' : '') + sc;
+  let e = bSpr.get(b.id);
+  if (!e && bSprNew++ > 12) { drawBuilding(g, b, t, false); return; } // a dozen new sprites a frame; the rest draw live until their turn
+  if (!e || e.key !== key || (compFrame + b.id) % 6 === 0) {
+    if (!e) { if (bSpr.size > S.bld.length * 2 + 20) bSpr.clear(); e = { c: document.createElement('canvas'), key: '' }; bSpr.set(b.id, e); }
+    const cw = Math.ceil(w * sc), ch = Math.ceil(h * sc), gg = e.c.getContext('2d');
+    if (e.c.width !== cw || e.c.height !== ch) { e.c.width = cw; e.c.height = ch; } else { gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, cw, ch); }
+    gg.setTransform(sc, 0, 0, sc, -x0 * sc, -y0 * sc); gg.lineCap = 'round'; gg.lineJoin = 'round';
+    drawBuilding(gg, b, t, false); e.key = key;
+  }
+  g.drawImage(e.c, x0, y0, w, h);
 }
 HOOK.deliver = (b, g, n) => {
   const c = GOODS[g] ? GOODS[g].c : '#fff', cx = (b.x + 1) * TS, cy = (b.y + .5) * TS;
@@ -1213,6 +1301,7 @@ function drawMask(g, m) {
 // to its chunk gets covered or freed, the overlays change, or the season turns to winter.
 const COMP_Z = .6, COMP_MAX_PX = 16e6; // soft cap: images used this frame are never evicted
 const comps = new Map(); // `${k}:${level}` -> { c, sig, src, px }
+let compBuilds = 0, compBudget = 2, compMissing = new Set(); // rebuilds this frame, the cap, chunks still waiting
 let compPx = 0, treesByChunk = null, compOn = false, compSnow = 0, compFrame = 0, compSeason = 0;
 function treeBlocked(tr) { return S.occ[tr.i] || S.road[tr.i] || S.rail[tr.i]; }
 function chunkTrees(k) {
@@ -1237,8 +1326,18 @@ function compositeChunk(k, l, img) {
   const key = k + ':' + l + (compOn ? 't' : ''), trees = compOn ? chunkTrees(k) : [];
   let sig = ((compOn ? lockCh * 7919 + (typeof fogV === 'number' ? fogV : 0) : 0) * 6 + compSnow + (treeAutumn ? 3 : 0)) * 32 + compSeason;
   for (const tr of trees) if (treeBlocked(tr)) sig = (sig * 31 + tr.i) | 0;
+  if (compOn) { if (roadCache.v !== roadVersion) buildRoadCache(); sig = (sig * 31 + roadCache.sig[k] * 4 + (S.research.paving ? 1 : 0) + (S.research.stonebridge ? 2 : 0)) | 0; }
   let e = comps.get(key);
   if (e && e.sig === sig && e.src === img) { e.f = compFrame; comps.delete(key); comps.set(key, e); return e.c; } // keep in LRU order
+  // a few rebuilds a frame at most (zooming out across a level asks for every visible chunk at once):
+  // until its turn, a chunk shows its old composite or one of another level, else its roads and trees are drawn live
+  if (compOn && compBuilds >= compBudget) {
+    let alt = e && e.src === img ? e : null;
+    for (let d = 1; d < 3 && !alt; d++) for (const ll of [l - d, l + d]) { const a = comps.get(k + ':' + ll + 't'); if (a && !alt) alt = a; }
+    if (alt) { alt.f = compFrame; return alt.c; }
+    compMissing.add(k); return img;
+  }
+  compBuilds++;
   const cx = k % TERRAIN.cols, cy = (k / TERRAIN.cols) | 0, x0 = cx * CHUNK, y0 = cy * CHUNK;
   const tw = Math.min(CHUNK, MW - x0), th = Math.min(CHUNK, MH - y0), res = img.width / tw; // px per tile
   const c = e ? e.c : document.createElement('canvas');
@@ -1253,13 +1352,21 @@ function compositeChunk(k, l, img) {
   if (compSnow === 2) { if (!snowMask) snowMask = makeSnowMask(); g.drawImage(snowMask, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res); }
   if (compOn) for (const m of [lockMask, typeof fogMask !== 'undefined' ? fogMask : null]) if (m) g.drawImage(m, x0 - 1, y0 - 1, tw + 2, th + 2, -res, -res, (tw + 2) * res, (th + 2) * res);
   g.setTransform(res / TS, 0, 0, res / TS, -x0 * res, -y0 * res);
-  for (const tr of trees) if (!treeBlocked(tr)) drawTree(g, tr, compSnow > 0 || (tr.pine && tr.snowy));
+  // roads of this chunk and its neighbours (their strokes reach over the edge), at the composite's own scale
+  if (compOn) {
+    const es = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= TERRAIN.cols || ny >= TERRAIN.rows) continue;
+      const re = roadCache.ch.get(ny * TERRAIN.cols + nx); if (re) es.push(re);
+    }
+    drawRoadChunks(g, es, res / TS);
+  }
+  drawTreesBatched(g, trees.filter(tr => !treeBlocked(tr)), compSnow > 0);
   e = { c, sig, src: img, px: c.width * c.height, f: compFrame }; comps.delete(key); comps.set(key, e); compPx += e.px;
   for (const [kk, ee] of comps) { if (compPx <= COMP_MAX_PX || ee.f === compFrame) break; comps.delete(kk); compPx -= ee.px; }
   return c;
 }
 function drawTrees(g, tx0, ty0, tx1, ty1, snowy) {
-  if (compOn) return; // already in the terrain composites
+  if (compOn) { for (const k of compMissing) for (const tr of chunkTrees(k)) if (!treeBlocked(tr)) drawTree(g, tr, snowy || (tr.pine && tr.snowy)); return; } // the rest is in the terrain composites
   for (const tr of W.trees) {
     const x = tr.x / TS, y = tr.y / TS;
     if (x < tx0 || x > tx1 || y < ty0 || y > ty1) continue;
@@ -1767,7 +1874,7 @@ function render(t, rdt) {
   VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
-  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
+  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compBuilds = 0; bSprNew = 0; compBudget = cam.z !== cam.tz ? 1 : 2; compMissing.clear(); compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
   TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
@@ -1791,7 +1898,7 @@ function render(t, rdt) {
   for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
   const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
-  if (cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);
+  if (compOn || cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);
   for (const tr of S.trucks) {
     if (tr.state === 'home' || tr.x < tx0 * TS || tr.x > tx1 * TS || tr.y < ty0 * TS || tr.y > ty1 * TS) continue;
     const dep = BY.get(tr.depot);
