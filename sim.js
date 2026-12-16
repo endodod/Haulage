@@ -8,7 +8,12 @@ let netsDirty = true, roadVersion = 0, bldVersion = 0;
 const fieldCache = new Map(), FIELD_CACHE_MAX = 120; // distance fields are MW*MH ints each: keep the 120 most recently used
 const HOOK = { toast() {}, float() {}, sound() {}, changed() {}, gameOver() {}, victory() {}, chapter() {} };
 const LANE = 5.5, ACC = 70, BLOCK_T = 2.5, PASS_T = 1.5;
-const DEPOT_COLORS = ['#5b8fd1', '#e0765a', '#58a87a', '#c879c0', '#e3ad3e', '#4fb0b8', '#8f7bd8', '#d9667f'];
+// point 111: every depot has the same colour and every warehouse its own (KINDS roof); they carry numbers (#1, #2 ...) instead
+const DEPOT_COLOR = '#5b8fd1';
+const NUMBERED = { depot: 1, warehouse: 1 };
+// the lowest number no building of this kind uses, so a removed depot's number is reused
+function nextNum(kind) { const used = new Set(S.bld.filter(x => x.kind === kind).map(x => x.num)); let n = 1; while (used.has(n)) n++; return n; }
+const bNum = b => b && b.num ? ' #' + b.num : '';
 
 const townCap = b => 8 + 4 * b.lvl;
 const townCons = b => (.06 + .02 * b.lvl) * curDiff().cons; // towns eat faster in later chapters (point 11)
@@ -145,7 +150,8 @@ function addBuilding(kind, x, y, dir, free, mir) {
   if (noEnt(kind)) b.ent = idx(x, y); // tree belts and survey offices have no entrance
   else { S.road[b.ent] = 1; entOf[b.ent] = b.id; }
   if (KINDS[kind] && KINDS[kind].dep && !(KINDS[kind].coastal === 2)) b.mult = depYield(kind, depCount(kind, x, y));
-  if (kind === 'depot') { b.color = DEPOT_COLORS[S.depotN++ % DEPOT_COLORS.length]; for (let k = 0; k < LV.trucks[0]; k++) spawnTruck(b); }
+  if (NUMBERED[kind]) b.num = nextNum(kind);
+  if (kind === 'depot') { b.color = DEPOT_COLOR; S.depotN++; for (let k = 0; k < LV.trucks[0]; k++) spawnTruck(b); }
   S.bld.push(b); BY.set(b.id, b);
   roadsChanged();
   return b;
@@ -1427,13 +1433,20 @@ function ageTick() {
   for (const tr of S.trucks) {
     if (tr.state !== 'move' || tr.broke > S.t) continue;
     const r = breakRate(vehAge(tr));
-    if (r && Math.random() < r / DAY) { tr.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; HOOK.float(tr.x, tr.y - 12, 'Breakdown!', '#c0392b', 'money'); }
+    if (r && Math.random() < r / DAY) { tr.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; HOOK.float(tr.x, tr.y - 12, 'Breakdown!', '#c0392b', 'money'); breakToast(tr.x / TS, tr.y / TS, BY.get(tr.depot), 'truck'); }
   }
   for (const L of S.links) {
     const v = L.veh; if (v.state !== 'go' || v.broke > S.t || !RENEW_LINK[L.type]) continue;
     const r = breakRate(vehAge(v));
-    if (r && Math.random() < r / DAY) { v.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; }
+    if (r && Math.random() < r / DAY) { v.broke = S.t + BREAK_LEN; S.stats.breakdowns = (S.stats.breakdowns || 0) + 1; const st = linkStops(L)[0]; breakToast(st ? st.x + st.w / 2 : 0, st ? st.y + st.h / 2 : 0, st, (typeof LINK_VEH === 'object' && LINK_VEH[L.type] || 'vehicle').toLowerCase()); }
   }
+}
+// point 110: a breakdown is an important warning: a toast (logged under Losses, jumps to the spot), at most one every 6 game hours
+let breakToastT = -1e9;
+function breakToast(x, y, b, what) {
+  if (S.t >= breakToastT && S.t - breakToastT < DAY / 4) return;
+  breakToastT = S.t; if (HOOK.toastAt) HOOK.toastAt(x, y, b ? b.id : 0); HOOK.sound('hazard');
+  HOOK.toast(`🔧 <b>A ${what}${b && typeof bName === 'function' ? ' from ' + bName(b) : ''} broke down.</b> Vehicles older than ${AGE_OLD} days break down now and then: renew them in the ${what === 'truck' ? 'depot' : 'station'} panel.`, 'bad');
 }
 const renewTruckCost = b => RENEW_TRUCK * S.trucks.filter(t => t.depot === b.id).length;
 function renewTrucks(b) {
@@ -1497,7 +1510,7 @@ function buildingStatus(b) {
   if (b.kind === 'depot') {
     const mine = S.trucks.filter(t => t.depot === b.id), n = mine.filter(t => t.state !== 'home').length;
     if (b.net < 0) return { t: 'bad', msg: 'Connect the entrance to a road', icon: 'link' };
-    if (mine.some(t => t.broke > S.t)) return { t: 'warn', msg: `A truck broke down. Trucks older than ${AGE_OLD} days break down now and then: renew them here.`, icon: 'busy' };
+    { const nb = mine.filter(t => t.broke > S.t).length; if (nb) return { t: 'warn', msg: `${nb > 1 ? nb + ' trucks' : 'A truck'} broke down. Trucks older than ${AGE_OLD} days break down now and then: renew them here.`, icon: 'broke' }; } // point 110
     if (n === mine.length && n > 0) {
       const waiting = S.bld.some(o => o.net === b.net && (isGather(o.kind) || isMake(o.kind)) && o.out >= prodCap(o));
       if (waiting) return { t: 'warn', msg: 'All trucks busy — goods are piling up. Upgrade this depot or build another.', icon: 'busy' };
@@ -1511,7 +1524,7 @@ function buildingStatus(b) {
     if (!b.link) return { t: 'warn', msg: { rail: 'Not linked — build a rail line', sea: 'No ferry route yet', cable: 'No cable line yet', air: 'No flight route yet' }[KINDS[b.kind].link] || `No ${LINK_NAMES[KINDS[b.kind].link].toLowerCase()} yet`, icon: 'link' };
     if (!hasDepot) return { t: 'bad', msg: 'No truck depot on this road network', icon: 'truck' };
     { const L = S.links.find(l => l.id === b.link); if (L && L.veh.nofuel) return { t: 'bad', msg: 'The train is out of coal and crawls at less than half speed. Bring coal to a station on this line.', icon: 'want', g: ['coal'] }; }
-    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'busy' }; }
+    { const L = S.links.find(l => l.id === b.link); if (L && L.veh.broke > S.t) return { t: 'warn', msg: 'Broken down! Old vehicles break down now and then: renew it here.', icon: 'broke' }; }
     if (b.spoilT && S.t - b.spoilT < 4) return { t: 'warn', msg: 'Goods are spoiling while they wait here', icon: 'spoil' };
     const starve = Object.keys(b.req).filter(g => b.req[g] >= 4 && !(b.sendQ[g] >= 1) && S.t - (b.lastSrv[g] != null ? b.lastSrv[g] : b.born) > DAY * .75);
     if (starve.length) return { t: 'warn', msg: 'The other side is waiting for ' + starve.slice(0, 3).map(g => GOODS[g].name).join(', ') + ' — nothing here to send', icon: 'want', g: starve.slice(0, 3) };
@@ -2022,7 +2035,7 @@ function serialize() {
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
   const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
-    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
+    bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, num: b.num || 0, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
   worldSave(data); beltSave(data); if (typeof lateSave === 'function') lateSave(data);
@@ -2064,6 +2077,7 @@ function deserialize(data) {
         }
         b.plots.sort((a, c) => a.d - c.d);
       }
+      if (d.num) b.num = d.num;
       econLoad(b, d); chainsLoad(b, d); if (typeof harderLoad === 'function') harderLoad(b, d);
       if (d.kind === 'depot') while (S.trucks.filter(t => t.depot === b.id).length < LV.trucks[b.lvl - 1]) spawnTruck(b);
       if (d.kind === 'depot' && d.tb) S.trucks.filter(t => t.depot === b.id).forEach((t, k) => { if (d.tb[k] != null) t.born = d.tb[k]; });

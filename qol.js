@@ -82,7 +82,7 @@ function pickVehicle(wx, wy) {
 function selectVehicle(v) { select(null); closeSidePanels(); UIS.veh = v; const el = $('insp'); el.classList.remove('hidden'); el._h = ''; renderVehInsp(); HOOK.sound('click'); }
 const vehTruck = () => UIS.veh && UIS.veh.k === 'truck' && S.trucks.find(t => t.id === UIS.veh.id);
 const vehLink = () => UIS.veh && UIS.veh.k === 'link' && S.links.find(l => l.id === UIS.veh.id);
-const bName = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name + ' near ' + nearTown(x)) : '?';
+const bName = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name + bNum(x) + ' near ' + nearTown(x)) : '?';
 function renderVehInsp() {
   if (UIS.veh && UIS.veh.k === 'junc') return renderJuncInsp($('insp')); // point 70 (signals.js)
   const el = $('insp');
@@ -92,7 +92,7 @@ function renderVehInsp() {
     const dep = BY.get(tr.depot), j = tr.job, src = j && BY.get(j.src), dst = j && BY.get(j.dst);
     let s = 'Parked at its depot';
     if (tr.state !== 'home') s = tr.cargo && dst ? `Carrying ${tr.cargo.n} ${GOODS[tr.cargo.g].name} to ${bName(dst)}` : j && src ? `On the way to pick up ${GOODS[j.g].name} at ${bName(src)}` : 'Driving home';
-    h += `<div class="ih"><div><div class="n">Truck</div><span class="l">${dep ? 'Depot near ' + nearTown(dep) : ''}${dep && dep.reefer ? ' · ❄ refrigerated' : ''}</span></div><button class="x" data-vact="close" title="Close (Esc)">×</button></div>`;
+    h += `<div class="ih"><div><div class="n">Truck</div><span class="l">${dep ? 'Depot' + bNum(dep) + ' near ' + nearTown(dep) : ''}${dep && dep.reefer ? ' · ❄ refrigerated' : ''}</span></div><button class="x" data-vact="close" title="Close (Esc)">×</button></div>`;
     h += `<div class="st ok"><i></i>${s}</div>`;
     if (dep) h += `<div class="sec"><button class="btn ghost" data-vact="depot">Show depot</button></div>`;
   } else if (L) {
@@ -178,15 +178,41 @@ function collectProblems() {
       if (mine.length && mine.every(t => t.state === 'home') && S.t - (b.born || 0) > DAY / 2) { out.push({ id: b.id, sev: 0, ico: '🚚', t: bName(b), m: `All ${mine.length} trucks idle: nothing to haul here` }); continue; }
     }
     if (st.t === 'bad' || st.t === 'warn') {
-      const ico = { link: '🔗', truck: '🚚', busy: '⏳', spoil: '🦠', want: '⏸', full: '📦', cave: '⛏', snow: '❄' }[st.icon] || '⚠';
+      const ico = { link: '🔗', truck: '🚚', busy: '⏳', spoil: '🦠', want: '⏸', full: '📦', cave: '⛏', snow: '❄', broke: '🔧', fire: '🔥' }[st.icon] || '⚠';
       // point 87: unconnected buildings and missing depots are urgent; full storage and seasonal rests are minor
-      const sev = st.t === 'bad' || st.icon === 'link' || st.icon === 'truck' ? 2 : st.icon === 'full' || st.icon === 'snow' || (b.kind === 'depot' && st.msg.startsWith('All trucks busy')) ? 0 : 1; // a full depot is minor (user, 2026-12-15)
+      const sev = st.t === 'bad' || st.icon === 'link' || st.icon === 'truck' || st.icon === 'broke' ? 2 : st.icon === 'full' || st.icon === 'snow' || (b.kind === 'depot' && st.msg.startsWith('All trucks busy')) ? 0 : 1; // a full depot is minor (user, 2026-12-15)
       out.push({ id: b.id, sev, ico, t: bName(b), m: st.msg.replace(/<[^>]+>/g, '') });
     }
   }
   if (typeof harderProblems === 'function') out.push(...harderProblems()); // point 58: worn roads
   if (typeof roadProblems === 'function') out.push(...roadProblems()); // point 69: busy junctions
+  out.push(...hazardProblems());
   return out.sort((a, b) => b.sev - a.sev);
+}
+// point 110: blocked and closed roads are urgent; old trucks that will soon break down need attention
+function hazardProblems() {
+  const out = [], near = (x, y, f) => { let best = null, bd = 1e9; for (const b of S.bld) { if (f && !f(b)) continue; const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } } return best; };
+  const rn = r => REGIONS[r] ? REGIONS[r].name : 'region ' + r;
+  for (const e of S.events) {
+    if (e.type === 'rockfall') {
+      const x = e.i % MW, y = (e.i / MW) | 0, b = near(x, y);
+      out.push({ id: b ? b.id : 0, sev: 2, ico: '🪨', t: `Road blocked · ${rn(W.reg[e.i])}`, m: `Rocks block a road and trucks go round or stop. Clear them with the event button for ${fmt(ROCK_COST)}.`, tile: e.i });
+    } else if (e.type === 'avalanche' || e.type === 'blizzard') {
+      const b = S.bld.find(o => o.kind === 'depot' && bReg(o) === e.reg) || S.bld.find(o => o.kind !== 'town' && bReg(o) === e.reg);
+      const h = Math.max(1, Math.round((e.until - S.t) / DAY * 24));
+      if (b) out.push({ id: b.id, sev: 2, ico: e.type === 'avalanche' ? '🏔' : '🌨', t: `Mountain roads closed · ${rn(e.reg)}`, m: `${EVENT_INFO[e.type].name}: trucks on hill and mountain roads there stop for about ${h} more hour${h > 1 ? 's' : ''}.` });
+    }
+  }
+  // old trucks: one line for the whole fleet, pointing at the depot with the oldest trucks
+  if (typeof vehAge === 'function') {
+    const old = S.trucks.filter(t => vehAge(t) >= AGE_OLD);
+    if (old.length) {
+      const dep = {}; for (const t of old) dep[t.depot] = Math.max(dep[t.depot] || 0, vehAge(t));
+      const ids = Object.keys(dep), worst = BY.get(+ids.sort((a, b) => dep[b] - dep[a])[0]);
+      if (worst) out.push({ id: worst.id, sev: 1, ico: '🔧', t: `${old.length} old truck${old.length > 1 ? 's' : ''}`, m: `Over ${AGE_OLD} days old at ${ids.length} depot${ids.length > 1 ? 's' : ''}: they break down now and then, more often as they age. Renew them in the depot panel.` });
+    }
+  }
+  return out;
 }
 let probOpen = false, probT = 0, probList = [];
 function renderProblems(force) {
@@ -195,6 +221,7 @@ function renderProblems(force) {
   const btn = $('btnProb'); if (!btn) return;
   const n = probList.filter(p => p.sev > 0).length;
   btn.querySelector('.cnt').textContent = n; btn.querySelector('.cnt').classList.toggle('hidden', !n);
+  btn.classList.toggle('urgent', probList.some(p => p.sev >= 2)); // point 110: important warnings pulse
   const el = $('probs');
   if (!probOpen) { el.classList.add('hidden'); el._h = ''; return; }
   el.classList.remove('hidden');
@@ -204,7 +231,7 @@ function renderProblems(force) {
   let shown = 0;
   for (const [sv, name] of PRG) {
     const l = probList.filter(p => p.sev === sv).slice(0, Math.max(0, 40 - shown)); if (!l.length) continue; shown += l.length;
-    h += `<div class="prg s${sv}">${name} · ${probList.filter(p => p.sev === sv).length}</div>` + l.map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
+    h += `<div class="prg s${sv}">${name} · ${probList.filter(p => p.sev === sv).length}</div>` + l.map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"${p.tile != null ? ` data-tile="${p.tile}"` : ''}><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
   }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
@@ -230,7 +257,9 @@ function initQoL() {
   $('btnProb').onclick = toggleProblems;
   $('probs').addEventListener('click', e => {
     const a = e.target.closest('[data-pid]'); if (!a) return;
-    const b = BY.get(+a.dataset.pid); if (!b) return;
+    const b = BY.get(+a.dataset.pid), ti = a.dataset.tile != null ? +a.dataset.tile : -1;
+    if (ti >= 0) { HOOK.sound('click'); glideTo((ti % MW + .5) * TS, (((ti / MW) | 0) + .5) * TS); cam.tz = Math.max(cam.tz, .8); return; } // point 110: road problems jump to the tile
+    if (!b) return;
     HOOK.sound('click'); focusOn(b); cam.tz = Math.max(cam.tz, .8); select(b.id);
   });
 }

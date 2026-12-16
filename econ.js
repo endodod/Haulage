@@ -95,13 +95,14 @@ function assignWorkers() {
   }
   jobs.sort((p, q) => p.d - q.d);
   for (const j of jobs) {
-    let need = jobsOf(j.b), got = 0, from = null;
+    let need = jobsOf(j.b), got = 0, from = null; const by = {};
     for (const [, t] of j.near) {
       const n = Math.min(need - got, left.get(t.id)); if (n <= 0) continue;
       left.set(t.id, left.get(t.id) - n); t.employed += n; got += n; if (!from) from = TOWNS[t.town].id;
+      by[t.id] = n; // point 112: how many come from each town (workers overview)
       if (got >= need) break;
     }
-    j.b.staff = got / need; j.b.wfrom = from; j.b.wgot = got; j.b.wneed = need;
+    j.b.staff = got / need; j.b.wfrom = from; j.b.wgot = got; j.b.wneed = need; j.b.wby = by;
   }
 }
 // unstaffed buildings work at half speed
@@ -365,7 +366,7 @@ function econTownHTML(b) {
   const h = happiness(b), pol = pollutersNear(b), T = TOWNS[b.town];
   let s = `<div class="sec"><h4>Happiness ${happyFace(h)}</h4><div class="row">${bar(h, h >= .5 ? 'g' : '')}<span class="v">${Math.round(h * 100)}%</span></div><p class="muted">Share of its wants in stock (goods you can't make yet don't count). Growth ×${happyMult(b).toFixed(2)}: the more different goods, the faster it grows.</p></div>`;
   if (pol.length) s += `<div class="sec"><h4>Pollution 🏭</h4><p class="muted">${pol.map(o => KINDS[o.kind].name).join(', ')} nearby: growth ×${pollMult(b).toFixed(2)}. A Tree Belt within ${PARK_R} tiles of a smoky building cancels its smoke.</p></div>`;
-  s += `<p class="muted">Workers: ${b.employed || 0} of ${workersOf(b)} employed${T.village ? ' · a village founded by your company' : ''}.</p>`;
+  s += `<p class="muted">Workers: ${b.employed || 0} of ${workersOf(b)} employed${T.village ? ' · a village founded by your company' : ''}. The green circle is its worker range (${WORK_R} tiles). <a href="#" data-act="workers">Workers overview</a></p>`;
   return s;
 }
 function siteHTML(b) {

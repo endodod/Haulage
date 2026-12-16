@@ -56,8 +56,8 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
     const row = g => { const r = t.querySelector(`tr[data-sgood="${g}"]`); return r ? [...r.cells].map(c => c.textContent) : null; };
     return { head: [...t.rows[0].cells].map(c => c.textContent), wheat: row('wheat'), bread: row('bread') }; });
   ok(ft && ft.head.join('|') === 'Good|Made|Into other goods|To towns|Spoiled or lost|Left over', `flow table has its columns (${ft && ft.head.join('|')})`);
-  ok(ft && ft.wheat && +ft.wheat[1] > 0 && +ft.wheat[2] > 0, `wheat row shows made and into other goods per minute (${ft && ft.wheat})`);
-  ok(ft && ft.bread && +ft.bread[1] > 0, `bread row shows made per minute (${ft && ft.bread})`);
+  ok(ft && ft.wheat && +ft.wheat[1] > 0 && +ft.wheat[2] > 0, `wheat row shows made and into other goods per day (${ft && ft.wheat})`);
+  ok(ft && ft.bread && +ft.bread[1] > 0, `bread row shows made per day (${ft && ft.bread})`);
   await pg.click('table.flowt tr[data-sgood="bread"]'); await pg.waitForTimeout(200);
   ok(await ev(() => document.querySelector('[data-sgood="bread"].on') !== null && /Bakery/.test(document.getElementById('modal').textContent)), 'clicking a flow row picks that good');
   await pg.click('[data-sgood="bread"]'); await pg.waitForTimeout(200);
