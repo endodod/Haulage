@@ -58,7 +58,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     const ih = document.getElementById('insp').innerHTML;
     o.panel = /Stops/.test(ih) && /Bakery in an area · 2/.test(ih) && /⬇/.test(ih) && /⬆/.test(ih);
     // every truck of the depot on the route, so free jobs don't muddy the result
-    R.n = S.trucks.filter(t => t.depot === dep.id).length;
+    o.maxDefault = !!R.max && rtTrucksFor(R) === S.trucks.filter(t => t.depot === dep.id).length;
     let firstDrop = null, used = 0, enteredOnce = 0;
     for (let k = 0; k < 30 * 150; k++) {
       G.tick(1 / 30);
@@ -81,7 +81,14 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     o.offPlan = !rtPlan(R)[2].drop.includes('bread') && rtPlan(R)[2].rawDrop.includes('bread');
     delete R.stops[2].noDrop; R._plan = null;
     // fewer trucks: the extras go back to free jobs
-    R.n = 1; H.run(10);
+    // the depot grows: an All route takes the new trucks too
+    G.upgradeBuilding(dep); H.run(5);
+    o.grows = S.trucks.filter(t => t.depot === dep.id).length === LV.trucks[1] && S.trucks.filter(t => t.route === R.id && !t.rquit).length === LV.trucks[1];
+    // two All routes on one depot share its trucks
+    const Rb = newRoute(dep); Rb.stops = [{ t: 'b', ids: [w1.id] }, { t: 'b', ids: [w2.id] }];
+    o.shared = rtTrucksFor(R) + rtTrucksFor(Rb) === LV.trucks[1] && Math.abs(rtTrucksFor(R) - rtTrucksFor(Rb)) <= 1;
+    deleteRoute(Rb);
+    R.max = 0; R.n = 1; H.run(10);
     o.trimmed = S.trucks.filter(t => t.route === R.id && !t.rquit).length === 1;
     // the routes list
     openRoutes(); const mh = document.getElementById('modal').innerHTML;
@@ -124,6 +131,7 @@ const ok = (c, msg, x) => { console.log((c ? 'PASS ' : 'FAIL ') + msg + (x !== u
     ok(r.perOk, 'throughput per day counted', r.per);
     ok(r.text, 'route trucks describe what they do');
     ok(r.offPlan, 'switching a drop off changes the plan');
+    ok(r.maxDefault && r.grows && r.shared, 'routes use all the depot trucks by default, follow its growth, share between All routes', [r.maxDefault, r.grows, r.shared]);
     ok(r.trimmed, 'fewer trucks: the rest go back to free jobs');
     ok(r.list, 'routes list (G)');
     ok(r.saved && r.loaded && r.runsAfterLoad, 'save and load keep the route');

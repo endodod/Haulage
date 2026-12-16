@@ -22,7 +22,7 @@ const rtKName = k => k === 'town' ? 'Town' : KINDS[k].name;
 function newRoute(dep) {
   const L = rtList(), used = new Set(L.map(r => r.col));
   const R = { id: S.nextId++, name: 'Route ' + (L.reduce((m, r) => Math.max(m, +(/\d+$/.exec(r.name) || [0])[0]), 0) + 1), col: RT_COLORS.find(c => !used.has(c)) || RT_COLORS[L.length % RT_COLORS.length],
-    dep: dep ? dep.id : 0, n: dep ? 1 : 0, stops: [], log: [], t0: S.t, empty: {} };
+    dep: dep ? dep.id : 0, n: dep ? 1 : 0, max: 1, stops: [], log: [], t0: S.t, empty: {} };
   L.push(R);
   return R;
 }
@@ -88,6 +88,14 @@ function rtAutoDepot(R, b) {
   if (best) { R.dep = best.id; if (!R.n) R.n = 1; }
 }
 const rtDepTrucks = R => S.trucks.filter(t => t.depot === R.dep).length;
+// how many trucks a route gets: R.max (the default) = every truck of its depot, following the depot as it grows;
+// routes on the same depot set to max share what the fixed-number routes leave over
+function rtTrucksFor(R) {
+  const all = rtDepTrucks(R); if (!R.max) return Math.min(R.n, all);
+  const same = rtList().filter(r => r.dep === R.dep && r.stops.length >= 2), fixed = same.filter(r => !r.max).reduce((a, r) => a + r.n, 0);
+  const mx = same.filter(r => r.max), left = Math.max(0, all - fixed), k = mx.indexOf(R);
+  return k < 0 ? left : Math.floor(left / mx.length) + (k < left % mx.length ? 1 : 0);
+}
 
 // ---- what a building takes and gives
 function rtTakes(b, g) {
@@ -275,7 +283,7 @@ function rtAct(tr) {
 function rtWant(tr) {
   for (const R of rtList()) {
     if (R.dep !== tr.depot || R.stops.length < 2) continue;
-    if (S.trucks.filter(t => t.route === R.id && !t.rquit).length >= Math.min(R.n, rtDepTrucks(R))) continue;
+    if (S.trucks.filter(t => t.route === R.id && !t.rquit).length >= rtTrucksFor(R)) continue;
     rtJoin(tr, R); rtStep(tr); return true;
   }
   return false;
@@ -285,7 +293,8 @@ function rtTick() {
   for (const R of L) {
     const dep = BY.get(R.dep);
     const mine = S.trucks.filter(t => t.route === R.id).sort((a, b) => a.id - b.id);
-    const want = dep && R.stops.length >= 2 ? Math.min(R.n, rtDepTrucks(R)) : 0;
+    const want = dep && R.stops.length >= 2 ? rtTrucksFor(R) : 0;
+    if (R.max) R.n = want;
     mine.forEach((t, k) => { t.rquit = k >= want ? 1 : 0; if (t.rquit && t.state === 'home') rtLeave(t); });
     let have = Math.min(want, mine.length);
     if (dep) for (const t of S.trucks) { if (have >= want) break; if (t.depot !== dep.id || t.route || t.state !== 'home') continue; rtJoin(t, R); have++; }
@@ -344,10 +353,10 @@ function rtInsp(el) {
   const nT = S.trucks.filter(t => t.route === R.id && !t.rquit).length, tot = Object.values(per).reduce((a, b) => a + b, 0);
   let h = `<div class="ih"><div><div class="n"><i class="rsw" style="background:${R.col}"></i>${R.name}</div><span class="l">Truck route · ${R.stops.length} stop${R.stops.length === 1 ? '' : 's'}</span></div><button class="x" data-ract="close" title="Close (Esc)">×</button></div>`;
   const starving = W2.some(w => /^Starving/.test(w));
-  const st = R.stops.length < 2 ? ['warn', 'Add at least two stops'] : !dep ? ['warn', 'Click a depot to send its trucks'] : !R.n ? ['warn', 'No trucks on this route yet'] : starving ? ['warn', `≈ ${Math.round(tot)} goods a day · a stop is starving`] : ['ok', `≈ ${Math.round(tot)} goods a day`];
+  const st = R.stops.length < 2 ? ['warn', 'Add at least two stops'] : !dep ? ['warn', 'Click a depot to send its trucks'] : !rtTrucksFor(R) ? ['warn', 'No trucks on this route yet'] : starving ? ['warn', `≈ ${Math.round(tot)} goods a day · a stop is starving`] : ['ok', `≈ ${Math.round(tot)} goods a day`];
   h += `<div class="st ${st[0]}"><i></i>${st[1]}</div>`;
   if (edit) h += `<div class="sec rhelp"><b>Click</b> a building: next stop. <b>Shift+click</b>: add it to the last stop (a group). <b>Drag a box</b>: an area stop for every building of one kind inside it, also ones built there later. <b>Click a depot</b>: its trucks drive this route.</div>`;
-  h += `<div class="sec"><h4>Trucks</h4>${dep ? `<div class="row rtn"><button class="btn ghost" data-ract="n-" ${R.n <= 0 ? 'disabled' : ''}>−</button><b>${R.n}</b><button class="btn ghost" data-ract="n+" ${R.n >= rtDepTrucks(R) ? 'disabled' : ''}>+</button><span class="muted">of ${rtDepTrucks(R)} at <a href="#" data-ract="dep">Depot${bNum(dep)}</a></span></div><p class="muted" style="margin:4px 0 0">${nT} driving it now, ${truckCap(dep)} crates each. The depot’s other trucks keep taking jobs on their own.</p>` : `<p class="muted">No depot yet. ${edit ? 'Click a depot on the map.' : 'Edit the stops and click a depot.'}</p>`}</div>`;
+  h += `<div class="sec"><h4>Trucks</h4>${dep ? `<div class="row rtn"><button class="btn ghost" data-ract="n-" ${rtTrucksFor(R) <= 0 ? 'disabled' : ''}>−</button><b>${rtTrucksFor(R)}</b><button class="btn ghost" data-ract="n+" ${R.max ? 'disabled' : ''}>+</button><button class="btn${R.max ? '' : ' ghost'}" data-ract="nmax" title="Every truck of the depot, also new ones when it grows">All</button><span class="muted">of ${rtDepTrucks(R)} at <a href="#" data-ract="dep">Depot${bNum(dep)}</a></span></div><p class="muted" style="margin:4px 0 0">${nT} driving it now, ${truckCap(dep)} crates each. ${R.max ? 'Uses all the depot’s trucks and takes new ones when the depot is upgraded' + (rtList().filter(r => r.dep === R.dep && r.max && r.stops.length >= 2).length > 1 ? ', shared evenly with its other routes set to All' : '') + '. Press − to set a number.' : 'The depot’s other trucks keep taking jobs on their own.'}</p>` : `<p class="muted">No depot yet. ${edit ? 'Click a depot on the map.' : 'Edit the stops and click a depot.'}</p>`}</div>`;
   h += `<div class="sec"><h4>Stops · loops back to 1</h4>`;
   if (!R.stops.length) h += `<p class="muted">No stops yet.${edit ? '' : ' Press <b>Edit stops</b>.'}</p>`;
   R.stops.forEach((s, i) => {
@@ -370,8 +379,9 @@ function rtClick(e) {
   const R = rtById(UIS.veh.id); if (!R) return;
   const act = a.dataset.ract, i = +a.dataset.i, s = R.stops[i];
   if (act === 'close') { if (UIS.mode === 'route') setMode('select'); UIS.veh = null; $('insp').classList.add('hidden'); $('insp')._h = ''; return; }
-  if (act === 'n+') R.n = Math.min(rtDepTrucks(R), R.n + 1);
-  else if (act === 'n-') R.n = Math.max(0, R.n - 1);
+  if (act === 'n+') { R.n = Math.min(rtDepTrucks(R), R.n + 1); if (R.n >= rtDepTrucks(R)) R.max = 1; }
+  else if (act === 'n-') { R.n = Math.max(0, rtTrucksFor(R) - 1); R.max = 0; }
+  else if (act === 'nmax') { R.max = R.max ? 0 : 1; R.n = rtTrucksFor(R); }
   else if (act === 'dep') { const d = BY.get(R.dep); if (d) { if (UIS.mode === 'route') setMode('select'); focusOn(d); select(d.id); return; } }
   else if (act === 'up' && i > 0) { [R.stops[i - 1], R.stops[i]] = [R.stops[i], R.stops[i - 1]]; }
   else if (act === 'down' && i < R.stops.length - 1) { [R.stops[i + 1], R.stops[i]] = [R.stops[i], R.stops[i + 1]]; }
@@ -393,7 +403,7 @@ function rtMapClick(b, shift) {
   if (!R) { setMode('select'); return; }
   if (!b) return;
   if (b.kind === 'depot') {
-    R.dep = b.id; R.n = Math.max(1, Math.min(R.n || 1, rtDepTrucks(R)));
+    R.dep = b.id; R.n = R.max ? rtTrucksFor(R) : Math.max(1, Math.min(R.n || 1, rtDepTrucks(R)));
     for (const t of S.trucks) if (t.route === R.id && t.depot !== b.id) rtLeave(t);
     HOOK.toast(`Depot${bNum(b)} now runs ${R.name}`); HOOK.sound('click');
   } else if (!rtCargoBld(b)) { err('Trucks have nothing to drop or pick up there'); return; }
@@ -422,7 +432,7 @@ function renderRoutesList() {
   if (!L.length) h += '<p class="muted">No routes yet.</p>';
   else h += `<table class="fleet"><tr><th></th><th>Route</th><th>Stops</th><th>Trucks</th><th>Per day</th><th></th><th></th></tr>` + L.map(R => {
     const W2 = rtWarns(R), per = rtPerDay(R), tot = Math.round(Object.values(per).reduce((a, b) => a + b, 0)), dep = BY.get(R.dep), bad = W2.filter(w => /^Starving/.test(w)).length;
-    return `<tr><td><i class="fsw" style="background:${R.col}"></i></td><td><b>${R.name}</b>${dep ? `<br><small class="muted">Depot${bNum(dep)} near ${nearTown(dep)}</small>` : '<br><small class="muted">no depot</small>'}</td><td>${R.stops.map(rtStopName).join(' → ') || '<span class="muted">none</span>'}</td><td>${S.trucks.filter(t => t.route === R.id && !t.rquit).length} / ${R.n}</td><td>${tot}</td><td>${bad ? `<span class="fst over">${bad} starving</span>` : W2.some(Boolean) ? '<span class="fst idle">Check</span>' : '<span class="fst ok">OK</span>'}</td><td><button class="btn ghost" data-act="rgo" data-id="${R.id}">Open</button></td></tr>`;
+    return `<tr><td><i class="fsw" style="background:${R.col}"></i></td><td><b>${R.name}</b>${dep ? `<br><small class="muted">Depot${bNum(dep)} near ${nearTown(dep)}</small>` : '<br><small class="muted">no depot</small>'}</td><td>${R.stops.map(rtStopName).join(' → ') || '<span class="muted">none</span>'}</td><td>${S.trucks.filter(t => t.route === R.id && !t.rquit).length} / ${rtTrucksFor(R)}${R.max ? ' (all)' : ''}</td><td>${tot}</td><td>${bad ? `<span class="fst over">${bad} starving</span>` : W2.some(Boolean) ? '<span class="fst idle">Check</span>' : '<span class="fst ok">OK</span>'}</td><td><button class="btn ghost" data-act="rgo" data-id="${R.id}">Open</button></td></tr>`;
   }).join('') + '</table>';
   h += `<div class="row" style="margin-top:10px"><button class="btn" data-act="rnew">New route</button></div>`;
   if (m._h === h) return;
