@@ -268,6 +268,15 @@ const RESEARCH = [
   { id: 'remedies', ch: 7, name: 'Herbal Remedies', cost: 2400, needs: 'apiary', desc: 'Unlocks the Herb Garden and the Apothecary. From now on towns can fall sick and need remedies.' },
   { id: 'books', ch: 8, name: 'Bookbinding', cost: 2600, needs: 'tanning', desc: 'Unlocks the Bookbinder.' },
   { id: 'clocks', ch: 9, name: 'Clockmaking', cost: 3000, desc: 'Unlocks the Clockmaker.' },
+  // point 128: one topic per recurring problem, so a late-game company runs with no upkeep chores (CURE in sim.js)
+  { id: 'shoring', ch: 2, name: 'Pit Props', cost: 1200, desc: 'Timber props in every mine, pit and quarry: no more cave-ins.' },
+  { id: 'levees', ch: 3, name: 'Levees', cost: 1600, desc: 'Spring floods no longer stop river docks.' },
+  { id: 'servicing', ch: 4, name: 'Fleet Servicing', cost: 3000, desc: 'Depots and stations service their own vehicles: trucks, trains, ships and aircraft stay at full health and never break down.' },
+  { id: 'asphalt', ch: 5, name: 'Asphalt Roads', cost: 3200, needs: 'paving', desc: 'Roads never wear out, and worn roads are good as new. No Road Crews needed.' },
+  { id: 'mtndef', ch: 6, name: 'Mountain Defences', cost: 2800, desc: 'Rock nets and snow sheds: no more rockfalls, and avalanches and blizzards no longer close mountain roads or cable cars.' },
+  { id: 'firewatch', ch: 7, name: 'Fire Watch', cost: 2400, desc: 'Lookouts put out sparks early: no more wildfires.' },
+  { id: 'patrols', ch: 8, name: 'Road Patrols', cost: 3400, desc: 'Mounted patrols ride every road: bandits are gone for good. No Watch Posts needed.' },
+  { id: 'weather', ch: 9, name: 'Weather Charts', cost: 2600, desc: 'Ships sail around bad weather: storms at sea and spring tides no longer slow them down.' },
   { id: 'waterworks', ch: 10, name: 'Waterworks', cost: 2000, desc: 'Unlocks the Water Well. Kingsport drinks a lot of water.' },
 ];
 const RBYID = Object.fromEntries(RESEARCH.map(r => [r.id, r]));

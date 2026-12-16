@@ -135,6 +135,7 @@ let wearT = 0, wornSet = new Set();
 function wearTick(dt) {
   if (!S.wear) { S.wear = {}; wornSet.clear(); }
   wearT += dt; if (wearT < 1) return; const step = wearT; wearT = 0;
+  if (S.research.asphalt) { for (const k in S.wear) delete S.wear[k]; wornSet.clear(); return; } // point 128
   if (wearOn()) for (const tr of S.trucks) {
     if (tr.state !== 'move' || !tr.v) continue;
     const x = Math.floor(tr.x / TS), y = Math.floor(tr.y / TS); if (!inb(x, y)) continue;
@@ -191,7 +192,7 @@ function drawRoadCrew(g, b, t, x0, y0) {
 const BAND_FROM_CH = 7, BAND_TOWN = 20, BAND_WATCH = 12, BAND_RATE = .6; // robberies per truck per day spent on remote roads
 KINDS.watch = { name: 'Watch Post', cat: 'logi', w: 1, h: 1, cost: 250, roof: '#7d6a58', desc: `Guards roads within ${BAND_WATCH} tiles from bandits (from chapter 7, roads far from towns aren't safe).` };
 UPKEEP.watch = 3;
-const banditsOn = () => isFree() || S.chapter >= BAND_FROM_CH;
+const banditsOn = () => !S.research.patrols && (isFree() || S.chapter >= BAND_FROM_CH); // point 128: Road Patrols end bandits
 let safeCache = { v: -1, t: null };
 function safeTiles() {
   const v = bldVersion * 7919 + S.bld.length;
