@@ -75,8 +75,8 @@ function drawParkTile(g, x0, y0, t) {
 
 // ---------------- 23. workers ----------------
 const WORK_R = 40;
-const workersOf = t => b0(t) ? 0 : t.site ? SETTLERS : 6 + 6 * t.lvl;   // a town's workforce; a town site's settlers already work (point 119)
-const b0 = t => !townOpen(t);
+const workersOf = t => b0(t) ? 0 : 6 + 6 * t.lvl;   // a town's workforce
+const b0 = t => !!t.site || !townOpen(t); // a town site (camp) gives no workers until it is founded (point 120)
 const jobsOf = b => (isGather(b.kind) ? 2 : 3) + (b.lvl - 1) + (typeof condOn === 'function' && condOn('labour') ? 1 : 0);
 const needsStaff = b => isGather(b.kind) || isMake(b.kind);
 let staffT = 0;
@@ -302,7 +302,7 @@ function siteDeliver(b, g, n, tr) {
   if (Object.keys(foundOf(b)).every(x => siteLeft(b, x) <= 0)) foundVillage(b);
 }
 // a founded town starts at level 1 with a head start on level 2 (FOUND_PTS of the way), so chapter goals stay in reach
-const FOUND_PTS = .5, SETTLERS = 12;
+const FOUND_PTS = .5;
 function foundVillage(b, quiet) {
   const T = TOWNS[b.town];
   b.site = 0; b.found = null; b.lvl = 1; b.pts = T.village ? 0 : Math.round(lvlPts(1) * FOUND_PTS); b.got = {};
@@ -393,7 +393,7 @@ function siteHTML(b) {
   if (!townOpen(b)) return `<div class="sec"><p class="muted">${REGIONS[T.reg].name} ${opensTxt(T.reg)}. Then settlers wait here for building materials.</p></div>`;
   let s = `<div class="sec"><h4>Found ${T.village ? 'a village' : T.name}</h4><p class="muted" style="margin:0 0 6px">Settlers are waiting. Deliver building materials and ${T.village ? 'a new town' : T.name} is founded here. They pay the usual price for them.</p>`;
   s += Object.entries(foundOf(b)).map(([g, n]) => `<div class="row">${gdot(g)}<span style="width:74px">${GOODS[g].name}</span>${bar((b.found[g] || 0) / n, 'g')}<span class="v">${Math.floor(b.found[g] || 0)}/${n}</span></div>`).join('');
-  return s + `<p class="muted">Once founded it wants ${townWantsAt(T, 1).map(g => GOODS[g].name).join(' and ')}, and grows like any town. Until then its ${SETTLERS} settlers work at buildings within ${WORK_R} tiles.</p></div>`;
+  return s + `<p class="muted">Once founded it wants ${townWantsAt(T, 1).map(g => GOODS[g].name).join(' and ')}, and grows like any town. The camp gives no workers yet: buildings near it that no town reaches work at half speed until it is founded.</p></div>`;
 }
 function econBuildingHTML(b) {
   let s = '';
