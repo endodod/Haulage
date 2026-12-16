@@ -1,5 +1,5 @@
 // Point 119: only the first town stands at the start; every other town is a town site that is founded
-// by delivering goods (TOWNS[].found). Sites pay the usual price, count for goals, and their settlers work nearby.
+// by delivering goods (TOWNS[].found). Sites pay the usual price and count for goals; a site gives no workers until founded (point 120).
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
@@ -22,7 +22,7 @@ const fs = require('fs');
     out.allFound = TOWNS.slice(1).every(T => T.found && Object.keys(T.found).every(g => GOODS[g]));
     const as = G.townById('ashford');
     out.wants = townWants(as).length; out.need = townNeedList(as).map(t => t.g + t.n).join(',');
-    out.workers = workersOf(as); out.settlersN = SETTLERS; out.lockedWorkers = workersOf(G.townById('woolhaven'));
+    out.workers = workersOf(as); out.lockedWorkers = workersOf(G.townById('woolhaven'));
     out.status = G.buildingStatus(as).msg; out.lockStatus = G.buildingStatus(G.townById('woolhaven')).t;
     const m0 = S.money, d0 = S.stats.del.planks || 0;
     deliver(as, 'planks', 10, null);
@@ -40,10 +40,10 @@ const fs = require('fs');
     out.chal = { kp: !!G.townById('kingsport').site, mb: !!G.townById('millbrook').site, as: !!G.townById('ashford').site };
     // free play: still only the first town
     G.newGame('free'); out.free = S.bld === G.S.bld ? -1 : G.S.bld.filter(b => b.kind === 'town' && b.site).length;
-    // settlers staff a gatherer near a site in an open region (chapter 2: Woolhaven)
+    // a site gives no workers: a gatherer near Woolhaven's camp (chapter 2) is unstaffed (point 120)
     G.newGame(); G.S.nextEvent = 1e12; G.S.chapter = 2; H.surveyed();
     const mine = H.gat('lumber', 'woolhaven'); G.assignWorkers();
-    out.settlers = mine ? { got: mine.wgot, need: mine.wneed, from: mine.wfrom } : 'NOPLACE';
+    out.settlers = mine ? { got: mine.wgot, need: mine.wneed, from: mine.wfrom, mult: staffMult(mine) } : 'NOPLACE';
     // the wiki article exists and renders
     out.wiki = typeof WBYID !== 'undefined' && !!WBYID.founding;
     return out;
@@ -51,7 +51,7 @@ const fs = require('fs');
   check('only Millbrook stands; the 10 other towns are sites', r.mb && r.sites.length === 10 && !r.sites.includes('millbrook'), r.sites);
   check('every other town has a founding list of real goods', r.allFound);
   check('a site wants nothing but asks for its founding goods', r.wants === 0 && r.need === 'planks10,bricks10', r);
-  check('an open site has settlers; a locked one has none', r.workers === r.settlersN && r.workers > 0 && r.lockedWorkers === 0, r);
+  check('a site gives no workers until founded (open or locked)', r.workers === 0 && r.lockedWorkers === 0, r);
   check('status says what the site waits for; locked site shows lock', /Town site: waiting for Planks, Bricks/.test(r.status) && r.lockStatus === 'lock', r);
   check('site deliveries pay and count as delivered', r.paid > 0 && r.del === 10 && r.tgo === 10, r);
   check('partly supplied site still waits for the rest', r.stillSite && r.need2 === 'bricks10', r);
@@ -59,7 +59,7 @@ const fs = require('fs');
   check('save and load keep sites and founded towns', r.loaded.site === 1 && r.loaded.planks === 7 && r.loaded.ash === 0, r.loaded);
   check('a challenge starts with its home town founded', !r.chal.kp && !r.chal.mb && r.chal.as, r.chal);
   check('free play also starts with only the first town', r.free === 10, r.free);
-  check('settlers staff a gatherer near the site', r.settlers.got > 0, r.settlers);
+  check('a gatherer near a site that no town reaches is unstaffed (half speed)', r.settlers.got === 0 && r.settlers.mult === .5, r.settlers);
   check('wiki has a Founding towns article', r.wiki);
   check('no page errors', errs.length === 0, errs);
   await br.close();
