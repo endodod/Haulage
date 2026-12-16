@@ -1778,6 +1778,7 @@ function drawGhosts(g, t) {
       }
       g.restore();
     } }
+  rtDraw(g, t); // truck routes (point 117)
   // point 116: entrance (in) and exit (out) arrows on workshops with a separate exit, and where an exit can go
   if (cam.z >= .45) for (const b of S.bld) if (hasExit(b) && (UIS.sel === b.id || cam.z >= .8)) {
     g.save(); g.globalAlpha = UIS.sel === b.id ? .95 : .6;

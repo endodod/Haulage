@@ -138,7 +138,7 @@ function newGame(mode, rival) {
   S = { mode: mode || 'campaign', rival: rival ? { on: 1, won: 0 } : null, events: [], nextEvent: DAY * 4, stars: [], chs: { spoil0: 0, failed: 0, missed: 0 },
     hist: [], today: freshToday(), chapSum: [], evlog: [], ow: {},
     money: 3000, t: 0, bld: [], nextId: 1, road: new Uint8Array(MW * MH), rc: new Uint8Array(MW * MH), occ: new Int32Array(MW * MH), rail: new Uint8Array(MW * MH),
-    links: [], belts: [], trucks: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
+    links: [], belts: [], trucks: [], routes: [], research: {}, stats: freshStats(), income: [], spent: 0, depotN: 0,
     g1s: 1, chapter: 1, chT0: 0, deadline: CHAPTERS[0].days, cdone: [], rep: 60, contracts: [], offers: [], nextOffer: DAY * 2, day: 1, over: 0, won: 0, upkeepLast: 0, log: [], season: 0 };
   if (S.mode === 'free') { S.chapter = CHAPTERS.length; S.money = 8000; S.deadline = 1e9; }
   BY.clear(); entOf = new Int32Array(MW * MH);
@@ -280,7 +280,7 @@ function removeBuilding(b) {
   if (lost > 0) { for (const m of isPort(b.kind) ? [b.recv, b.sendQ] : [b.store]) for (const g in m || {}) if (m[g] >= 1) add(S.today.lo, g, Math.floor(m[g])); S.stats.lost = (S.stats.lost || 0) + lost; HOOK.toast(`${lost} stored goods were lost with the ${KINDS[b.kind].name.toLowerCase()}`, 'bad'); }
   // trucks of this depot
   for (const tr of S.trucks.slice()) {
-    if (tr.depot === b.id) { cancelJob(tr); if (tr.cargo) loseCargo(tr); S.trucks.splice(S.trucks.indexOf(tr), 1); }
+    if (tr.depot === b.id) { cancelJob(tr); rtRelease(tr); if (tr.cargo) loseCargo(tr); S.trucks.splice(S.trucks.indexOf(tr), 1); }
   }
   for (const l of beltsOf(b)) removeBelt(l, true);
   for (let yy = b.y; yy < b.y + b.h; yy++) for (let xx = b.x; xx < b.x + b.w; xx++) S.occ[idx(xx, yy)] = 0;
@@ -772,7 +772,7 @@ function goHome(tr) {
   if (!tiles) { poof(tr); return; }
   setPath(tr, lanePath(tiles, tr.hd, false, (dep.dir + 2) % 4), 'home');
 }
-function poof(tr) { HOOK.float(tr.x, tr.y, '', null, 'puff'); cancelJob(tr); loseCargo(tr); tr.state = 'home'; tr.path = null; const dep = BY.get(tr.depot); if (dep) { tr.tile = dep.ent; tr.hd = dep.dir; } }
+function poof(tr) { HOOK.float(tr.x, tr.y, '', null, 'puff'); cancelJob(tr); if (tr.rres) rtRelease(tr); loseCargo(tr); tr.state = 'home'; tr.path = null; const dep = BY.get(tr.depot); if (dep) { tr.tile = dep.ent; tr.hd = dep.dir; } }
 
 function nextTileIndex(tr) {
   const p = tr.path; if (!p) return -1;
@@ -785,7 +785,7 @@ function rerouteTo(tr, target, goal, endDir) {
   if (k < 1) return false;
   const p = tr.path, t0 = p.tiles[k];
   if (!S.road[t0]) return false;
-  const tiles = pathTiles(t0, target, goal === 'src' ? 'out' : 'in'); if (!tiles) return false;
+  const tiles = pathTiles(t0, target, goal === 'src' ? 'out' : goal === 'rt' ? tr.rside : 'in'); if (!tiles) return false; // 'rt': a truck route stop (point 117)
   const np = lanePath(tiles, dirOf(p.tiles[k - 1], t0), true, endDir);
   tr.pending = { path: np, at: p.entryS[k], goal };
   return true;
@@ -797,6 +797,7 @@ function checkTrucksAfterRoadChange() {
     for (let k = 0; k < p.tiles.length; k++) if (p.entryS[k] >= tr.s - TS && (!S.road[p.tiles[k]] || (k + 1 < p.tiles.length && p.tiles[k + 1] !== p.tiles[k] && !canGo(p.tiles[k], p.tiles[k + 1], dirOf(p.tiles[k], p.tiles[k + 1]))))) { broken = true; break; }
     if (!broken && !tr.pending) continue;
     let goal = tr.pending ? tr.pending.goal : tr.goal;
+    if (goal === 'rt') { const tgt = BY.get(tr.rt); if (tgt && rerouteTo(tr, tgt, 'rt', -1)) continue; if (!broken) continue; tr.goal = 'abort'; } // truck routes (point 117)
     if (!tr.job && goal !== 'home') goal = 'home';
     const home = goal === 'home' || goal === 'abort';
     const tgt = home ? BY.get(tr.depot) : BY.get(goal === 'src' ? tr.job.src : tr.job.dst);
@@ -810,7 +811,8 @@ function updateTruck(tr, dt) {
   if (tr.state === 'home') return;
   if (tr.state === 'load' || tr.state === 'unload') {
     tr.timer -= dt; if (tr.timer > 0) return;
-    if (tr.state === 'load') doLoad(tr); else doUnload(tr);
+    if (tr.goal === 'rt') rtAct(tr); // truck routes (point 117, routes.js)
+    else if (tr.state === 'load') doLoad(tr); else doUnload(tr);
     return;
   }
   // move
@@ -874,7 +876,8 @@ function arrive(tr) {
   const p = tr.path;
   tr.tile = p.tiles[p.tiles.length - 1]; tr.hd = p.endHeading; tr.v = 0;
   if (tr.goal === 'home') { tr.state = 'home'; tr.path = null; return; }
-  if (tr.goal === 'abort' || !tr.job) { cancelJob(tr); if (tr.cargo && redirectCargo(tr)) return; loseCargo(tr); goHome(tr); return; }
+  if (tr.goal === 'rt') return rtArrive(tr); // truck routes (point 117)
+  if (tr.goal === 'abort' || !tr.job) { cancelJob(tr); if (tr.rres) rtRelease(tr); if (tr.cargo && redirectCargo(tr)) return; loseCargo(tr); goHome(tr); return; }
   const b = BY.get(tr.goal === 'src' ? tr.job.src : tr.job.dst);
   if (!b) { abortJob(tr); return; }
   tr.state = tr.goal === 'src' ? 'load' : 'unload'; { const d = BY.get(tr.depot); tr.timer = .7 * (d ? DEP_LV.load[d.lvl - 1] || 1 : 1); }
@@ -907,6 +910,7 @@ function doUnload(tr) {
   afterDrop(tr);
 }
 function afterDrop(tr) {
+  if (rtWant(tr)) return; // a route of this depot is short of trucks (point 117)
   const dep = BY.get(tr.depot);
   const job = dep ? findJob(tr.tile, comp[tr.tile], dep) : null;
   if (job && dep && comp[tr.tile] === dep.net && startJob(tr, job, tr.tile, false)) return;
@@ -2040,10 +2044,11 @@ function tick(dt) {
   dispatchT -= dt;
   if (dispatchT <= 0) {
     dispatchT = .35;
+    rtTick(); // truck routes take their trucks first (point 117, routes.js)
     for (const b of S.bld) {
       if (b.kind !== 'depot' || b.net < 0) continue;
       for (const tr of S.trucks) {
-        if (tr.depot !== b.id || tr.state !== 'home') continue;
+        if (tr.depot !== b.id || tr.state !== 'home' || tr.route) continue;
         const job = findJob(b.ent, b.net, b);
         if (!job) break;
         tr.tile = b.ent; tr.hd = b.dir;
@@ -2051,7 +2056,7 @@ function tick(dt) {
       }
     }
     for (const tr of S.trucks) {
-      if (tr.state !== 'move' || tr.goal !== 'home' || tr.pending) continue;
+      if (tr.state !== 'move' || tr.goal !== 'home' || tr.pending || tr.route) continue;
       const k = nextTileIndex(tr); if (k < 1) continue;
       const t0 = tr.path.tiles[k]; const dep = BY.get(tr.depot);
       if (!dep || comp[t0] !== dep.net) continue;
@@ -2093,6 +2098,7 @@ function serialize() {
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, num: b.num || 0, ent2: hasExit(b) ? b.ent2 : undefined, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
+  data.routes = (S.routes || []).map(({ _plan, _planT, _planV, ...r }) => r); // point 117
   worldSave(data); beltSave(data); if (typeof lateSave === 'function') lateSave(data);
   return data;
 }
@@ -2157,6 +2163,9 @@ function deserialize(data) {
         }
       }
     }
+    S.routes = (data.routes || []).map(r => ({ ...r, log: r.log || [], empty: {}, dep: (idmap.get(r.dep) || {}).id || 0, // point 117: building ids change on load
+      stops: (r.stops || []).map(s => s.t === 'b' ? { ...s, ids: s.ids.map(id => idmap.get(id)).filter(Boolean).map(b => b.id) } : s).filter(s => s.t !== 'b' || s.ids.length) }));
+    for (const r of S.routes) S.nextId = Math.max(S.nextId, r.id + 1);
     beltLoad(data, idmap); if (typeof lateLoad === 'function') lateLoad(data);
     for (const b of S.bld) if (b.kind === 'town') growHouses(b);
     // offers/contracts keep their saved ids; make sure new ones can't collide with them

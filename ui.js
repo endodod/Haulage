@@ -222,7 +222,8 @@ function setMode(m, kind, keepCat) {
   if (m === 'road' || m === 'jctl') openCat = 'road'; // point 95
   if (m !== 'assign') UIS.assignDep = null;
   if (m !== 'exit') UIS.exitFor = null;
-  if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign' && m !== 'exit') select(null);
+  UIS.rbox = null;
+  if (m !== 'select' && m !== 'link' && m !== 'belt' && m !== 'assign' && m !== 'exit' && m !== 'route') select(null);
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
@@ -248,6 +249,7 @@ function updateHint() {
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Drag over roads · click a building (50% refund)</span><span>Right-click to finish</span>`;
   else if (m === 'assign') s = `<b>${UIS.assignSide === 'to' ? 'Deliver to' : 'Pick up from'}</b><span>Click buildings to add or take them off this depot's ${UIS.assignSide === 'to' ? 'delivery' : 'pick-up'} list</span><span>Right-click or <kbd>Esc</kbd> when done</span>`;
+  else if (m === 'route') s = `<b>Truck route</b><span>Click: next stop · Shift+click: add to the last stop · drag a box: area stop · click a depot: its trucks drive it</span><span>Right-click or <kbd>Esc</kbd> when done</span>`; // point 117
   else if (m === 'exit') s = `<b>Exit</b><span>Click a free tile along a side of the workshop: trucks collect its goods there, inputs still arrive at the entrance</span><span>Right-click to cancel</span>`; // point 116
   else if (m === 'belt') s = `<b>Conveyor belt</b><span>Click the building it should feed (up to ${BELT_MAX} tiles, straight or L-shaped)</span><span>Right-click to cancel</span>`;
   else if (m === 'link') s = `<b>${LINK_NAMES[UIS.linkType]}</b><span>Click another ${LINK_END[UIS.linkType]} to ${lineOf(BY.get(UIS.linkFrom)) ? 'add it as the next stop' : 'link it'}</span><span>Right-click to ${lineOf(BY.get(UIS.linkFrom)) ? 'finish' : 'cancel'}</span>`;
@@ -319,7 +321,8 @@ function renderInspector(force) {
       if (t.state !== 'home') {
         const j = t.job, src = j && BY.get(j.src), dst = j && BY.get(j.dst);
         const nm = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name) : '?';
-        if (t.cargo && dst) s = `${gdot(t.cargo.g)}${t.cargo.n} ${GOODS[t.cargo.g].name} → ${nm(dst)}`;
+        if (t.route) s = rtTruckText(t) || s; // point 117
+        else if (t.cargo && dst) s = `${gdot(t.cargo.g)}${t.cargo.n} ${GOODS[t.cargo.g].name} → ${nm(dst)}`;
         else if (j && src) s = `Picking up ${GOODS[j.g].name} at ${nm(src)}`;
         else s = 'Driving home';
       }
@@ -343,6 +346,8 @@ function renderInspector(force) {
       { // point 92: two service lists, pick up from / deliver to
         const side = (sd, title, none, some) => { const n = svcCount(b, sd), on = UIS.mode === 'assign' && UIS.assignSide === sd;
           return `<div class="svc ${sd}"><b>${title}</b> <span class="muted">${n ? some(n) : none}</span><div class="row" style="gap:6px;margin-top:4px"><button class="btn${on ? '' : ' ghost'}" data-act="assign" data-side="${sd}">${on ? 'Done choosing' : n ? 'Change' : 'Choose buildings'}</button>${n ? `<button class="btn ghost" data-act="unassign" data-side="${sd}">All</button>` : ''}</div></div>`; };
+        { const RS = rtList().filter(r => r.dep === b.id); // point 117
+          h += `<div class="sec"><h4>Truck routes</h4>${RS.length ? RS.map(r => `<div class="row"><i class="rsw" style="background:${r.col}"></i><a href="#" data-act="rtopen" data-id="${r.id}" style="flex:1">${r.name}</a><span class="muted">${r.n} truck${r.n === 1 ? '' : 's'}</span></div>`).join('') : '<p class="muted" style="margin:0 0 6px">Send some trucks round a fixed loop, e.g. Farm → Bakeries → Warehouse.</p>'}<button class="btn ghost" data-act="rtnew">New route from this depot</button></div>`; }
         h += `<div class="sec"><h4>Service area</h4>`
           + side('from', '⬆ Pick up from', 'every building', n => `only ${n} chosen (solid outline)`)
           + side('to', '⬇ Deliver to', 'every building', n => `only ${n} chosen (dashed outline)`) + `</div>`; }
@@ -491,6 +496,8 @@ function initInspector() {
     else if (act === 'skip') { b.skip = b.skip || {}; if (b.skip[a.dataset.g]) delete b.skip[a.dataset.g]; else { b.skip[a.dataset.g] = 1; if (b.express === a.dataset.g) b.express = null; } if (!Object.keys(b.skip).length) b.skip = null; HOOK.sound('click'); }
     else if (act === 'assign') { const sd = a.dataset.side === 'to' ? 'to' : 'from'; if (UIS.mode === 'assign' && UIS.assignSide === sd) { setMode('select'); select(b.id); } else { UIS.assignSide = sd; setMode('assign'); UIS.assignDep = b.id; select(b.id); updateHint(); } HOOK.sound('click'); }
     else if (act === 'unassign') { b[a.dataset.side === 'to' ? 'to' : 'from'] = null; if (UIS.mode === 'assign') { setMode('select'); select(b.id); } HOOK.sound('click'); }
+    else if (act === 'rtnew') { e.preventDefault(); startNewRoute(b); return; } // point 117
+    else if (act === 'rtopen') { e.preventDefault(); const R = rtById(+a.dataset.id); if (R) openRouteEditor(R, false); return; }
     else if (act === 'hub') { b.hub = b.hub ? 0 : 1; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
     else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
@@ -1001,6 +1008,7 @@ function initInput() {
       if (UIS.mode === 'road') {
         const s = snapRoad(tx, ty);
         if (s >= 0) { drag.road = s; drag.kind = roadKindFor(e); drag.pan = false; UIS.plan = roadPlan(drag.kind, s, s); }
+      } else if (UIS.mode === 'route') { drag.box = true; drag.pan = false; UIS.rbox = null; // point 117: drag an area stop
       } else if (UIS.mode === 'doze') {
         if (inb(tx, ty) && S.road[idx(tx, ty)] && !entOf[idx(tx, ty)] && !S.occ[idx(tx, ty)]) { drag.doze = true; UIS.dozeTiles = new Set([idx(tx, ty)]); }
       }
@@ -1029,6 +1037,7 @@ function initInput() {
         if (inb(tx, ty)) { const i = idx(tx, ty); if (S.road[i] && !entOf[i]) UIS.dozeTiles.add(i); }
         return;
       }
+      if (drag.box) { if (drag.moved) UIS.rbox = [clamp(drag.tx, 0, MW - 1), clamp(drag.ty, 0, MH - 1), clamp(tx, 0, MW - 1), clamp(ty, 0, MH - 1)]; return; }
       if (drag.moved || drag.pan) {
         cam.x = drag.cx - (e.clientX - drag.sx) / cam.z; cam.y = drag.cy - (e.clientY - drag.sy) / cam.z; cam.ax = null; cam.gx = null; clampCam();
         cv.style.cursor = 'grabbing';
@@ -1067,7 +1076,9 @@ function initInput() {
       UIS.dozeTiles = null; if (r) { HOOK.sound('remove'); }
       return;
     }
+    if (dg.box) { const bx = UIS.rbox; UIS.rbox = null; if (dg.moved && bx) { rtMapBox(...bx); return; } }
     if (dg.moved) return;
+    UIS.shift = e.shiftKey;
     if (UIS.mode === 'select' && !photoOn) { const [wx, wy] = s2w(e.clientX, e.clientY), v = pickVehicle(wx, wy); if (v) { selectVehicle(v); return; } }
     if (UIS.mode === 'jctl') { jctlClick(tx, ty); return; } // point 95
     clickTile(tx, ty);
@@ -1100,6 +1111,7 @@ function initInput() {
     else if (k === 't') openStats();
     else if (k === 'o') toggleSupply();
     else if (k === 'm') toggleMapView();
+    else if (k === 'g') { if ($('modal').dataset.kind === 'routes') closeModal(); else openRoutes(); } // point 117
     else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
     else if (k === 'h') openWiki();
@@ -1153,6 +1165,7 @@ function clickTile(tx, ty) {
     if (b && b !== d) { if (!onNet(b, d.net)) { err('That building is not on this depot\'s roads'); return; } toggleServe(d, b, UIS.assignSide); HOOK.sound('click'); select(d.id); renderInspector(true); }
     return;
   }
+  if (m === 'route') { rtMapClick(bAt(tx, ty) || (inb(tx, ty) && entOf[idx(tx, ty)] ? BY.get(entOf[idx(tx, ty)]) : null) || (inb(tx, ty) && S.occ[idx(tx, ty)] === -1 ? S.bld.find(o => o.kind === 'town' && W.town[idx(tx, ty)] === o.town) : null), UIS.shift); return; } // point 117
   if (m === 'exit') { // point 116
     const b = BY.get(UIS.exitFor); if (!b) return setMode('select');
     if (bAt(tx, ty) === b) return; // a click on the workshop itself does nothing
@@ -1250,7 +1263,7 @@ function hoverTip(e, tx, ty) {
 }
 
 function initUI() {
-  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); if (typeof initWorkers === 'function') initWorkers(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics();
+  makeThumbs(); buildDock(); initInspector(); initModal(); initMini(); initInput(); initStats(); if (typeof initWorkers === 'function') initWorkers(); initEventLog(); initResearchNav(); initQoL(); initPolish(); initLogistics(); initRoutes();
   $('speed').onclick = e => { const b = e.target.closest('button'); if (b) { setSpeed(+b.dataset.s); HOOK.sound('click'); } };
   $('btnResearch').onclick = () => { HOOK.sound('click'); openResearch(); };
   $('goal').onclick = e => { if (worldClick(e)) return; goalCollapsed = !goalCollapsed; try { localStorage.setItem('lh_goalOpen', goalCollapsed ? '0' : '1'); } catch (er) { /* private mode */ } renderGoal(); };
@@ -1279,6 +1292,7 @@ function initUI() {
     else if (id === 'mLedger') { $('menu').classList.add('hidden'); openLedger(); }
     else if (id === 'mStats') { $('menu').classList.add('hidden'); openStats(); }
     else if (id === 'mFleet') { $('menu').classList.add('hidden'); openFleet(); }
+    else if (id === 'mRoutes') { $('menu').classList.add('hidden'); openRoutes(); }
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); placeGoal($('goal')); });

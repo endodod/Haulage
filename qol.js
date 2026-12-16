@@ -85,13 +85,15 @@ const vehLink = () => UIS.veh && UIS.veh.k === 'link' && S.links.find(l => l.id 
 const bName = x => x ? (x.kind === 'town' ? TOWNS[x.town].name : KINDS[x.kind].name + bNum(x) + ' near ' + nearTown(x)) : '?';
 function renderVehInsp() {
   if (UIS.veh && UIS.veh.k === 'junc') return renderJuncInsp($('insp')); // point 70 (signals.js)
+  if (UIS.veh && UIS.veh.k === 'route') return rtInsp($('insp')); // point 117 (routes.js)
   const el = $('insp');
   let h = '';
   const tr = vehTruck(), L = vehLink();
   if (tr) {
     const dep = BY.get(tr.depot), j = tr.job, src = j && BY.get(j.src), dst = j && BY.get(j.dst);
     let s = 'Parked at its depot';
-    if (tr.state !== 'home') s = tr.cargo && dst ? `Carrying ${tr.cargo.n} ${GOODS[tr.cargo.g].name} to ${bName(dst)}` : j && src ? `On the way to pick up ${GOODS[j.g].name} at ${bName(src)}` : 'Driving home';
+    if (tr.route) s = rtTruckText(tr) || s; // point 117
+    else if (tr.state !== 'home') s = tr.cargo && dst ? `Carrying ${tr.cargo.n} ${GOODS[tr.cargo.g].name} to ${bName(dst)}` : j && src ? `On the way to pick up ${GOODS[j.g].name} at ${bName(src)}` : 'Driving home';
     h += `<div class="ih"><div><div class="n">Truck</div><span class="l">${dep ? 'Depot' + bNum(dep) + ' near ' + nearTown(dep) : ''}${dep && dep.reefer ? ' · ❄ refrigerated' : ''}</span></div><button class="x" data-vact="close" title="Close (Esc)">×</button></div>`;
     h += `<div class="st ok"><i></i>${s}</div>`;
     if (dep) h += `<div class="sec"><button class="btn ghost" data-vact="depot">Show depot</button></div>`;
