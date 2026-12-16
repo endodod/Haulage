@@ -17,7 +17,7 @@ function statDays() {
   return D;
 }
 const dayLbl = d => d.live ? 'Today so far' : 'Day ' + d.d;
-// point 126: Ledger and statistics are one screen. L opens the Ledger tab, T the statistics tab used last.
+// point 129: Ledger and statistics are one screen. L opens the Ledger tab, T the statistics tab used last.
 function openStats(tab) {
   const m = $('modal'); if (isBlocking()) return;
   statTab = tab || statLast; if (statTab !== 'led') statLast = statTab;
@@ -65,7 +65,7 @@ function renderStats() {
   let h = `<div class="sheet panel ledger stats"><div class="ih"><div><h2>Ledger and statistics</h2><div class="sub">Day ${dayNum()} · ${fmt(S.money)} in the bank · upkeep ${fmt(upkeepPerDay())}/day · ${D.length} day${D.length === 1 ? '' : 's'} shown</div></div><button class="x" data-act="close">×</button></div>`;
   h += `<div class="seg3 stab">${[['led', 'Ledger'], ['all', 'Overview'], ['res', 'Per resource'], ['wk', 'Workers']].map(([k, t]) => `<button data-stab="${k}" class="${statTab === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   h += `<div class="seg3 srange">${STAT_RANGES.map(([k, t]) => `<button data-srange="${k}" class="${statRange === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  if (statTab === 'led') { h += ledgerHTML(D) + `</div>`; liveSheet(m, h); return; } // point 126 (ui.js)
+  if (statTab === 'led') { h += ledgerHTML(D) + `</div>`; liveSheet(m, h); return; } // point 129 (ui.js)
   if (statTab === 'res') { h += resStats(D) + `</div>`; liveSheet(m, h); return; }
   if (statTab === 'wk') { h = h.replace(/<div class="seg3 srange">.*?<\/div>/, '') + workersHTML() + `</div>`; liveSheet(m, h); return; } // point 112 (workers.js)
   h += `<div class="lg">`;

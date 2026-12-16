@@ -41,7 +41,7 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   ok(await ev(() => document.querySelector('[data-srange="7"]').classList.contains('on')), 'range switch works');
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(100);
   ok(await ev(() => document.getElementById('modal').classList.contains('hidden')), 'Esc closes it');
-  // point 126: ledger and statistics are one screen; L and the top bar button open the Ledger tab, T the last statistics tab
+  // point 129: ledger and statistics are one screen; L and the top bar button open the Ledger tab, T the last statistics tab
   await pg.click('#btnLedger'); await pg.waitForTimeout(200);
   const lg = await ev(() => ({ on: (document.querySelector('[data-stab].on') || {}).textContent, txt: document.getElementById('modal').textContent, tabs: [...document.querySelectorAll('[data-stab]')].map(b => b.textContent) }));
   ok(await kind() === 'stats' && lg.on === 'Ledger', `ledger button opens the merged screen on its Ledger tab (${lg.on})`);

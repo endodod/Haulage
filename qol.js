@@ -211,7 +211,7 @@ function hazardProblems() {
     if (old.length) {
       const dep = {}; for (const t of old) dep[t.depot] = Math.max(dep[t.depot] || 0, vehAge(t));
       const ids = Object.keys(dep), worst = BY.get(+ids.sort((a, b) => dep[b] - dep[a])[0]);
-      if (worst) out.push({ id: worst.id, sev: 1, ico: '🔧', t: `${old.length} old truck${old.length > 1 ? 's' : ''}`, m: `Over ${AGE_OLD} days old at ${ids.length} depot${ids.length > 1 ? 's' : ''}: they break down now and then, more often as they age. Renew them in the depot panel.` });
+      if (worst) out.push({ id: worst.id, sev: 1, ico: '🔧', t: `${old.length} old truck${old.length > 1 ? 's' : ''}`, m: `Over ${AGE_OLD} days old at ${ids.length} depot${ids.length > 1 ? 's' : ''}: they break down now and then, more often as they age. Repair them in the fleet panel (F) or the depot panel.` });
     }
   }
   return out;
