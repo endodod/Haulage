@@ -240,6 +240,12 @@ function drawNight(g, tx0, ty0, tx1, ty1, t) {
       if (!p.on) continue;
       const x = (p.x + .5) * TS, y = (p.y + .55) * TS, f = .6 + .4 * Math.sin(t * 2 + p.s * 9);
       glow(g, x, y, TS * .7, .5 * n * f);
+      // 118.4: warm lit windows on every house front
+      if (cam.z > .45) {
+        const w = 18 + p.s * 5, wy = (p.y + .5) * TS + (17 + p.s * 3) / 2 - 7, on = hash2(p.x + S.day, p.y) < .8;
+        g.fillStyle = `rgba(255,196,110,${.85 * n * (.85 + .15 * f)})`;
+        if (on) { g.fillRect(x - w / 2 + 2.5, wy, 5, 4); g.fillRect(x + w / 2 - 7.5, wy, 5, 4); }
+      }
     }
     if (lit) for (let k = 0; k < 6; k++) {
       const a = k / 6 * Math.PI * 2, x = (b.x + 1 + Math.cos(a) * 3.2) * TS, y = (b.y + 1.5 + Math.sin(a) * 3.2) * TS;

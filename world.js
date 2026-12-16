@@ -157,7 +157,26 @@ function makeTerrain() {
     const a = arr[y0 * MW + x0], b = arr[y0 * MW + x1], cc = arr[y1 * MW + x0], d = arr[y1 * MW + x1];
     return (a * (1 - fx) + b * fx) * (1 - fy) + (cc * (1 - fx) + d * fx) * fy;
   };
-  const N3 = makeNoise(51), N4 = makeNoise(77);
+  const N3 = makeNoise(51), N4 = makeNoise(77), N5 = makeNoise(203);
+  // 118.1: how wooded each tile is, so the ground under forests can be darker and cooler
+  const treeV = new Float32Array(N);
+  for (const tr of W.trees || []) if (tr.i >= 0 && tr.i < N) treeV[tr.i] = Math.min(1, treeV[tr.i] + .5);
+  // per tile: how much of the richer green (mwV), the golden grass (mgV) and the forest floor (treeV) to mix in;
+  // one shared bilinear lookup per pixel (S3) keeps painting cheap
+  const mwV = new Float32Array(N), mgV = new Float32Array(N);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const i = y * MW + x; mwV[i] = smooth(.32, .68, N5((x + .5) * .09, (y + .5) * .09)) * .55; mgV[i] = smooth(.56, .74, N5((x + .5) * .17 + 70, (y + .5) * .17 + 70)) * .45; treeV[i] = treeV[i] > .05 ? smooth(.05, .8, treeV[i]) * .5 : 0; }
+  const M3 = [0, 0, 0];
+  const S3 = (u, v) => {
+    u -= .5; v -= .5;
+    let x0 = Math.floor(u), y0 = Math.floor(v); let fx = u - x0, fy = v - y0;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const x1 = clamp(x0 + 1, 0, MW - 1), y1 = clamp(y0 + 1, 0, MH - 1); x0 = clamp(x0, 0, MW - 1); y0 = clamp(y0, 0, MH - 1);
+    const a = y0 * MW + x0, b = y0 * MW + x1, c = y1 * MW + x0, d = y1 * MW + x1, wa = (1 - fx) * (1 - fy), wb = fx * (1 - fy), wc = (1 - fx) * fy, wd = fx * fy;
+    M3[0] = mwV[a] * wa + mwV[b] * wb + mwV[c] * wc + mwV[d] * wd;
+    M3[1] = mgV[a] * wa + mgV[b] * wb + mgV[c] * wc + mgV[d] * wd;
+    M3[2] = treeV[a] * wa + treeV[b] * wb + treeV[c] * wc + treeV[d] * wd;
+    return M3;
+  };
   const OUT = [0, 0, 0];
   // colour of terrain pixel (px, py), in PXT units
   function shadePx(px, py) {
@@ -190,6 +209,11 @@ function makeTerrain() {
     } else {
       const gn = fbm(N4, u * .35, v * .35, 2);
       r = lerp(190, 214, gn); gg = lerp(219, 234, gn); b = lerp(144, 168, gn);
+      // 118.1: slow meadow patches, richer green in some, warm golden grass in others, a cooler floor under forests
+      const [mw, mg, fk] = S3(u, v);
+      r = lerp(r, 168, mw); gg = lerp(gg, 212, mw); b = lerp(b, 118, mw);
+      r = lerp(r, 226, mg); gg = lerp(gg, 226, mg); b = lerp(b, 142, mg);
+      if (fk > .001) { r = lerp(r, 140, fk); gg = lerp(gg, 186, fk); b = lerp(b, 112, fk); }
       const U = S(upV, u, v);
       if (U > .01) { r = lerp(r, 214 + gn * 14, U); gg = lerp(gg, 228 + gn * 10, U); b = lerp(b, 206 + gn * 12, U); if (U > .5 && hash2(px >> 1, py >> 1) < .03) { r = 250; gg = 252; b = 252; } }
       const H = S(hillV, uu, vv), hv = smooth(.45, .6, H) * .55;
