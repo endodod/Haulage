@@ -1507,6 +1507,11 @@ const breakFrom = () => AGE_OLD - (typeof condOn === 'function' && condOn('worn'
 // breakdowns per day of driving: none before 30 days, then slowly more often
 const breakRate = age => { const old = breakFrom(); return age < old ? 0 : Math.min(2, .4 + .04 * (age - old)); };
 function ageTick() {
+  if (S.research.servicing) { // point 128: serviced vehicles stay new and never break down
+    for (const tr of S.trucks) { tr.born = S.t; if (tr.broke > S.t) tr.broke = 0; }
+    for (const L of S.links) if (L.veh) { L.veh.born = S.t; if (L.veh.broke > S.t) L.veh.broke = 0; }
+    return;
+  }
   for (const tr of S.trucks) {
     if (tr.state !== 'move' || tr.broke > S.t) continue;
     const r = breakRate(vehAge(tr));
@@ -1527,7 +1532,7 @@ function breakToast(x, y, b, what) {
 }
 // point 127: a vehicle's health, 1 when new. It falls to 0.5 by the age breakdowns start (none above half),
 // then to 0 when breakdowns are at their most often. Shown in the fleet panel with a Repair button (= renew).
-const vehHealth = o => { const a = vehAge(o), old = breakFrom(); return a < old ? 1 - .5 * a / old : Math.max(0, .5 - .5 * (a - old) / BREAK_SPAN); };
+const vehHealth = o => { if (S.research.servicing) return 1; const a = vehAge(o), old = breakFrom(); return a < old ? 1 - .5 * a / old : Math.max(0, .5 - .5 * (a - old) / BREAK_SPAN); };
 const depotHealth = b => { const t = S.trucks.filter(x => x.depot === b.id); return t.length ? t.reduce((a, x) => a + vehHealth(x), 0) / t.length : 1; };
 // repairing pays for the wear only: a worn-out truck costs RENEW_TRUCK, a half-worn one half that, a new one nothing
 const renewTruckCost = b => Math.round(RENEW_TRUCK * S.trucks.filter(t => t.depot === b.id).reduce((a, t) => a + 1 - vehHealth(t), 0));
@@ -1656,6 +1661,9 @@ const EVENT_INFO = {
   harvest: { name: 'Bumper harvest', icon: '🌾' },
   cavein: { name: 'Cave-in', icon: '⛏' },
 };
+// point 128: research that ends a recurring event for good (see RESEARCH in data.js)
+const CURE = { cavein: 'shoring', flood: 'levees', rockfall: 'mtndef', avalanche: 'mtndef', blizzard: 'mtndef', wildfire: 'firewatch', storm: 'weather', tides: 'weather' };
+const cured = type => !!(CURE[type] && S.research[CURE[type]]);
 const eventOn = type => S.events.some(e => e.type === type);
 // point 85: how much of a wanted good a town eats per game day right now (same factors as the town update)
 const townEatDay = (b, g) => { const T = TOWNS[b.town]; return townCons(b) * DAY * (T.cold && g === 'coal' && isWinter() ? 2.5 * curDiff().coal : 1) * (festival(T.id, g) ? 3 : 1); };
@@ -1677,7 +1685,7 @@ function makeEvent(force) {
   if (S.links.some(L => L.type === 'sea')) cand.push({ type: 'storm', len: .6 }, { type: 'storm', len: .6 });
   if (!isWinter() && S.bld.some(b => KINDS[b.kind] && KINDS[b.kind].seasonal && b.kind !== 'dairy')) cand.push({ type: 'harvest', len: 1 }, { type: 'harvest', len: 1 });
   for (const b of S.bld) if (['mine', 'colliery', 'quarry', 'claypit', 'saltworks'].includes(b.kind)) cand.push({ type: 'cavein', x: b.x, y: b.y, len: .5 });
-  const pick = cand.filter(c => !S.events.some(e => e.type === c.type) && (!force || c.type === force));
+  const pick = cand.filter(c => !cured(c.type) && !S.events.some(e => e.type === c.type) && (!force || c.type === force));
   if (!pick.length) return null;
   const e = pick[(Math.random() * pick.length) | 0];
   e.until = S.t + DAY * e.len; delete e.len;
@@ -1688,7 +1696,11 @@ function makeEvent(force) {
   return e;
 }
 function eventTick() {
-  for (let i = S.events.length - 1; i >= 0; i--) if (S.t >= S.events[i].until) S.events.splice(i, 1);
+  for (let i = S.events.length - 1; i >= 0; i--) {
+    const e = S.events[i];
+    if (cured(e.type)) { if (e.type === 'rockfall' && inb(e.i % MW, (e.i / MW) | 0)) { S.road[e.i] = 1; roadsChanged(); } S.events.splice(i, 1); continue; } // point 128
+    if (S.t >= e.until) S.events.splice(i, 1);
+  }
   if (S.t >= S.nextEvent) { S.nextEvent = S.t + DAY * (2.5 + Math.random() * 2.5) / curDiff().events * (typeof condOn === 'function' && condOn('restless') ? .5 : 1); if (S.bld.some(b => b.kind === 'town' && b.served)) makeEvent(); }
 }
 
