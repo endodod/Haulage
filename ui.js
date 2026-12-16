@@ -552,17 +552,36 @@ const diffNoteHTML = C => { const d = C.diff; if (!d || d.cons <= 1) return ''; 
 const starsHTML = st => st ? st.map((x, i) => `<span class="star ${x ? 'on' : ''}" title="${STAR_NAMES[i]}">★</span>`).join('') : '<span class="muted">—</span>';
 
 // ---------- contracts ----------
+// point 114: the card starts collapsed (one short row per contract or offer); the header expands all,
+// a click on a short row expands just that one. The header choice is kept in localStorage (lh_conOpen).
+let conAll = (() => { try { return localStorage.getItem('lh_conOpen') === '1'; } catch (e) { return false; } })();
+const conOpen = new Set();
 function renderContracts() {
   const el = $('contracts');
   if (!S.offers.length && !S.contracts.length) { if (!el.classList.contains('hidden')) { el.classList.add('hidden'); el._h = ''; } return; }
   el.classList.remove('hidden');
-  let h = '<h4>Contracts</h4>';
+  const live = new Set([...S.contracts, ...S.offers].map(c => c.id));
+  for (const id of conOpen) if (!live.has(id)) conOpen.delete(id);
+  const nA = S.contracts.length, nO = S.offers.length;
+  const sum = [nA ? `${nA} active` : '', nO ? `${nO} offer${nO > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+  let h = `<h4 data-ctog title="${conAll ? 'Show less' : 'Show every contract in full'}"><span>Contracts</span><span class="cs">${sum}</span><span class="tg">${conAll ? 'Less ▴' : 'All ▾'}</span></h4>`;
+  const full = c => conAll || conOpen.has(c.id);
+  const fold = c => conAll ? '' : `<span class="fold" data-cx="${c.id}" title="Show less">▴</span>`;
+  const tags = c => (c.relief ? '🚑' : '') + (c.chain ? '📜' : '');
   for (const c of S.contracts) {
-    const left = (c.due - S.t) / DAY;
-    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span></div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h'} left</span><span class="rw">+${fmt(c.reward)} · +${c.relief ? RELIEF_REP : 5} rep</span></div>${c.relief ? '<div class="fine">🚑 Relief load after a disaster</div>' : ''}${c.chain ? `<div class="fine">📜 ${chainLabel(c)}</div>` : ''}${S.rival && c.rvRate ? `<div class="row rv"><span class="rn">${RIVAL}</span>${bar((c.rv || 0) / c.n)}<span class="v">${Math.floor(c.rv || 0)}/${c.n}</span></div>` : ''}</div>`;
+    const left = (c.due - S.t) / DAY, lt = left > 1 ? Math.ceil(left) + ' days' : Math.max(0, Math.round(left * 24)) + ' h';
+    if (!full(c)) {
+      h += `<div class="ct mini" data-cx="${c.id}" title="Click for details"><div class="r1">${gdot(c.g)}<b>${c.got}/${c.n} ${GOODS[c.g].name}</b>${tags(c)}<span class="to">→ ${townName(c.town)}</span><span class="tl ${left < 1 ? 'late' : ''}">${lt}</span><span class="ex">▾</span></div>${bar(c.got / c.n, 'g')}</div>`;
+      continue;
+    }
+    h += `<div class="ct"><div class="r1">${gdot(c.g)}<b>${c.n} ${GOODS[c.g].name}</b><span class="to">→ ${townName(c.town)}</span>${fold(c)}</div><div class="row">${bar(c.got / c.n, 'g')}<span class="v">${c.got}/${c.n}</span></div><div class="r2"><span class="${left < 1 ? 'late' : ''}">${lt} left</span><span class="rw">+${fmt(c.reward)} · +${c.relief ? RELIEF_REP : 5} rep</span></div>${c.relief ? '<div class="fine">🚑 Relief load after a disaster</div>' : ''}${c.chain ? `<div class="fine">📜 ${chainLabel(c)}</div>` : ''}${S.rival && c.rvRate ? `<div class="row rv"><span class="rn">${RIVAL}</span>${bar((c.rv || 0) / c.n)}<span class="v">${Math.floor(c.rv || 0)}/${c.n}</span></div>` : ''}</div>`;
   }
   for (const o of S.offers) {
-    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span></div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div>${o.chain ? `<div class="fine">📜 ${chainLabel(o)}</div>` : ''}<div class="fine">Failing costs 7 reputation.${S.rival && o.rivalAt ? ` ${RIVAL} will grab it in ${Math.max(1, Math.round((o.rivalAt - S.t) / DAY * 24))} h.` : ''}</div></div>`;
+    if (!full(o)) {
+      h += `<div class="ct offer mini" data-cx="${o.id}" title="Click for details"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b>${tags(o)}<span class="to">→ ${townName(o.town)}</span><span class="rw">+${fmt(o.reward)}</span><button class="btn sm" data-acc="${o.id}" title="Accept (${o.days} days)">✓</button><button class="btn ghost sm" data-dec="${o.id}" title="Decline">✕</button></div></div>`;
+      continue;
+    }
+    h += `<div class="ct offer"><div class="r1">${gdot(o.g)}<b>${o.n} ${GOODS[o.g].name}</b><span class="to">→ ${townName(o.town)}</span>${fold(o)}</div><div class="r2"><span>within ${o.days} days</span><span class="rw">+${fmt(o.reward)}</span></div><div class="r3"><button class="btn" data-acc="${o.id}">Accept</button><button class="btn ghost" data-dec="${o.id}">Decline</button></div>${o.chain ? `<div class="fine">📜 ${chainLabel(o)}</div>` : ''}<div class="fine">Failing costs 7 reputation.${S.rival && o.rivalAt ? ` ${RIVAL} will grab it in ${Math.max(1, Math.round((o.rivalAt - S.t) / DAY * 24))} h.` : ''}</div></div>`;
   }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
@@ -815,7 +834,11 @@ function initModal() {
   });
   $('contracts').addEventListener('click', e => {
     const a = e.target.closest('[data-acc]'), d = e.target.closest('[data-dec]');
-    if (a) acceptOffer(+a.dataset.acc); else if (d) declineOffer(+d.dataset.dec);
+    const tg = e.target.closest('[data-ctog]'), cx = e.target.closest('[data-cx]');
+    if (a) { const id = +a.dataset.acc; acceptOffer(id); if (!a.closest('.mini')) conOpen.add(id); else conOpen.delete(id); }
+    else if (d) declineOffer(+d.dataset.dec);
+    else if (tg) { conAll = !conAll; conOpen.clear(); try { localStorage.setItem('lh_conOpen', conAll ? '1' : '0'); } catch (er) { /* private mode */ } }
+    else if (cx) { const id = +cx.dataset.cx; if (conOpen.has(id)) conOpen.delete(id); else conOpen.add(id); }
     $('contracts')._h = ''; renderContracts();
   });
 }

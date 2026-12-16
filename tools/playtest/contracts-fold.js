@@ -1,0 +1,43 @@
+// Point 114: contracts card collapses to short rows and expands (all, or one at a time).
+const { chromium } = require('playwright');
+(async () => {
+  const br = await chromium.launch();
+  const pg = await br.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = [];
+  pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  await pg.goto('http://localhost:8765/index.html');
+  await pg.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 30000 });
+  await pg.evaluate(() => { localStorage.removeItem('lh_conOpen'); TIPS_ST.off = true; window.__game.setSpeed(0); closeModal(); });
+  let fails = 0;
+  const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? ' · ' + JSON.stringify(info) : '')); if (!ok) fails++; };
+  const st = () => pg.evaluate(() => { const el = document.getElementById('contracts'); return { mini: el.querySelectorAll('.ct.mini').length, full: el.querySelectorAll('.ct:not(.mini)').length, h: el.getBoundingClientRect().height, head: el.querySelector('h4').textContent }; });
+  // two offers, accept one so there is one contract and one offer
+  await pg.evaluate(() => { const G = window.__game, S = G.S; S.offers.length = 0; S.contracts.length = 0; const t = { town: TOWNS[0].id };
+    S.offers.push({ id: 9001, town: t.town, g: 'bread', n: 20, days: 5, reward: 300, exp: S.t + 1e6, rivalAt: 0 }, { id: 9002, town: t.town, g: 'bread', n: 30, days: 6, reward: 500, exp: S.t + 1e6, rivalAt: 0 });
+    renderContracts(); });
+  let s = await st();
+  check('starts collapsed: offers are short rows', s.mini === 2 && s.full === 0, s);
+  await pg.click('#contracts .mini [data-acc="9001"]'); await pg.waitForTimeout(100);
+  s = await st();
+  check('accept from a short row works and stays short', s.mini === 2 && s.full === 0 && /1 active · 1 offer/.test(s.head), s);
+  const hMini = s.h;
+  await pg.click('#contracts .ct.mini[data-cx="9001"] .to'); await pg.waitForTimeout(100);
+  s = await st();
+  check('a click on a short row expands just that one', s.mini === 1 && s.full === 1, s);
+  await pg.click('#contracts .ct [data-cx="9001"].fold'); await pg.waitForTimeout(100);
+  s = await st();
+  check('▴ folds it back', s.mini === 2 && s.full === 0, s);
+  await pg.click('#contracts h4'); await pg.waitForTimeout(100);
+  s = await st();
+  check('header expands all, card gets taller', s.mini === 0 && s.full === 2 && s.h > hMini && /Less/.test(s.head), s);
+  check('choice kept in localStorage', await pg.evaluate(() => localStorage.getItem('lh_conOpen')) === '1');
+  await pg.click('#contracts [data-dec="9002"]'); await pg.waitForTimeout(100);
+  s = await st();
+  check('decline from the full card', s.full === 1 && /1 active$/.test(s.head.replace(/Less.*/, '').trim()), s);
+  await pg.click('#contracts h4'); await pg.waitForTimeout(100);
+  s = await st();
+  check('header collapses again', s.mini === 1 && s.full === 0, s);
+  await pg.screenshot({ path: '/tmp/contracts-mini.png', clip: { x: 900, y: 60, width: 380, height: 200 } });
+  check('no page errors', errs.length === 0, errs);
+  await br.close(); process.exit(fails ? 1 : 0);
+})();
