@@ -1502,8 +1502,10 @@ function refitReefer(b) {
 const AGE_OLD = 30, BREAK_LEN = DAY / 24 * 3, RENEW_TRUCK = 60;
 const RENEW_LINK = { rail: 300, river: 250, sea: 400, cable: 200, airship: 350, air: 500, pipe: 0 };
 const vehAge = o => Math.max(0, (S.t - (o.born || 0)) / DAY);
+// age breakdowns start at (10 days sooner with the Worn fleet hardship); they reach their top rate BREAK_SPAN days later
+const breakFrom = () => AGE_OLD - (typeof condOn === 'function' && condOn('worn') ? 10 : 0), BREAK_SPAN = 40;
 // breakdowns per day of driving: none before 30 days, then slowly more often
-const breakRate = age => { const old = AGE_OLD - (typeof condOn === 'function' && condOn('worn') ? 10 : 0); return age < old ? 0 : Math.min(2, .4 + .04 * (age - old)); };
+const breakRate = age => { const old = breakFrom(); return age < old ? 0 : Math.min(2, .4 + .04 * (age - old)); };
 function ageTick() {
   for (const tr of S.trucks) {
     if (tr.state !== 'move' || tr.broke > S.t) continue;
@@ -1521,11 +1523,16 @@ let breakToastT = -1e9;
 function breakToast(x, y, b, what) {
   if (S.t >= breakToastT && S.t - breakToastT < DAY / 4) return;
   breakToastT = S.t; if (HOOK.toastAt) HOOK.toastAt(x, y, b ? b.id : 0); HOOK.sound('hazard');
-  HOOK.toast(`🔧 <b>A ${what}${b && typeof bName === 'function' ? ' from ' + bName(b) : ''} broke down.</b> Vehicles older than ${AGE_OLD} days break down now and then: renew them in the ${what === 'truck' ? 'depot' : 'station'} panel.`, 'bad');
+  HOOK.toast(`🔧 <b>A ${what}${b && typeof bName === 'function' ? ' from ' + bName(b) : ''} broke down.</b> Vehicles older than ${AGE_OLD} days break down now and then: ${what === 'truck' ? 'repair them in the fleet panel (F) or the depot panel' : 'renew them in the station panel'}.`, 'bad');
 }
-const renewTruckCost = b => RENEW_TRUCK * S.trucks.filter(t => t.depot === b.id).length;
+// point 127: a vehicle's health, 1 when new. It falls to 0.5 by the age breakdowns start (none above half),
+// then to 0 when breakdowns are at their most often. Shown in the fleet panel with a Repair button (= renew).
+const vehHealth = o => { const a = vehAge(o), old = breakFrom(); return a < old ? 1 - .5 * a / old : Math.max(0, .5 - .5 * (a - old) / BREAK_SPAN); };
+const depotHealth = b => { const t = S.trucks.filter(x => x.depot === b.id); return t.length ? t.reduce((a, x) => a + vehHealth(x), 0) / t.length : 1; };
+// repairing pays for the wear only: a worn-out truck costs RENEW_TRUCK, a half-worn one half that, a new one nothing
+const renewTruckCost = b => Math.round(RENEW_TRUCK * S.trucks.filter(t => t.depot === b.id).reduce((a, t) => a + 1 - vehHealth(t), 0));
 function renewTrucks(b) {
-  const c = renewTruckCost(b); if (!b || b.kind !== 'depot' || S.money < c) return false;
+  const c = renewTruckCost(b); if (!b || b.kind !== 'depot' || c <= 0 || S.money < c) return false;
   spend(c); for (const t of S.trucks) if (t.depot === b.id) { t.born = S.t; t.broke = 0; }
   return true;
 }

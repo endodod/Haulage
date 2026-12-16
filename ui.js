@@ -330,7 +330,8 @@ function renderInspector(force) {
       return `<div class="tl"><span class="sw" style="background:${b.color}"></span>${s}</div>`;
     }).join('') + `</div></div>`;
     { const age = trs.length ? Math.max(...trs.map(vehAge)) : 0, c = renewTruckCost(b);
-      h += `<div class="sec"><h4>Fleet age · ${Math.floor(age)} days</h4><p class="muted" style="margin:0 0 6px">${age >= AGE_OLD ? 'Old trucks break down now and then, more often as they age.' : `Trucks start breaking down after ${AGE_OLD} days.`}</p><button class="btn ${age >= AGE_OLD ? '' : 'ghost'}" data-act="renew" ${S.money < c ? 'disabled' : ''}>Renew all trucks · ${fmt(c)}</button></div>`; }
+      const hp = depotHealth(b), worn = hp < .5;
+      h += `<div class="sec"><h4>Fleet health · ${Math.round(hp * 100)}% · ${Math.floor(age)} days</h4><p class="muted" style="margin:0 0 6px">${worn ? 'Worn trucks break down now and then, more often as they age.' : `Trucks start breaking down below 50% health (after ${breakFrom()} days).`}</p><button class="btn ${worn ? '' : 'ghost'}" data-act="renew" ${S.money < c || c <= 0 ? 'disabled' : ''}>Repair all trucks · ${fmt(c)}</button></div>`; }
     if (b.net < 0) h += `<p class="muted">Connect the entrance to a road.</p>`;
     else {
       const seen = new Set();
@@ -500,7 +501,7 @@ function initInspector() {
     else if (act === 'rtopen') { e.preventDefault(); const R = rtById(+a.dataset.id); if (R) openRouteEditor(R, false); return; }
     else if (act === 'hub') { b.hub = b.hub ? 0 : 1; HOOK.sound('click'); }
     else if (act === 'express') { b.express = b.express === a.dataset.g ? null : a.dataset.g; HOOK.sound('click'); }
-    else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks renewed', 'big'); HOOK.sound('upgrade'); } }
+    else if (act === 'renew') { if (renewTrucks(b)) { HOOK.toast('Trucks repaired', 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'renewveh') { const L = S.links.find(l => l.id === b.link); if (L && renewLinkVeh(L)) { HOOK.toast(`${LINK_VEH[L.type]} renewed`, 'big'); HOOK.sound('upgrade'); } }
     else if (act === 'exit') { if (UIS.mode === 'exit' && UIS.exitFor === b.id) setMode('select'); else { setMode('exit'); UIS.exitFor = b.id; } select(b.id); HOOK.sound('click'); return; }
     else if (act === 'unexit') { dropExit(b); HOOK.toast('Back to one shared entrance'); HOOK.sound('remove'); if (UIS.mode === 'exit') setMode('select'); select(b.id); return; }

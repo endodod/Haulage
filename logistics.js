@@ -60,19 +60,21 @@ function fleetRows() {
     const trucks = S.trucks.filter(t => t.depot === d.id), home = trucks.filter(t => t.state === 'home').length, u = d.util || 0;
     const work = d.net >= 0 && !!findJob(d.ent, d.net, d);
     const st = u > .9 && work && home === 0 ? 'over' : u < .15 && !work ? 'idle' : 'ok';
-    return { d, n: trucks.length, home, u, st, from: svcCount(d, 'from'), to: svcCount(d, 'to') };
+    return { d, n: trucks.length, home, u, st, from: svcCount(d, 'from'), to: svcCount(d, 'to'), hp: depotHealth(d), broke: trucks.filter(t => t.broke > S.t).length, cost: renewTruckCost(d) };
   }).sort((a, b) => (b.st === 'over') - (a.st === 'over') || b.u - a.u);
 }
 function openFleet() {
   const m = $('modal'); if (isBlocking()) return; m.classList.remove('hidden'); m.dataset.kind = 'fleet'; m._h = ''; renderFleet();
 }
+// point 127: fleet health (average of the depot's trucks) as a coloured bar; below 50% trucks start breaking down
+const healthCell = r => !r.n ? '<small>–</small>' : `<span class="fhp ${r.hp >= .5 ? 'ok' : r.hp >= .25 ? 'warn' : 'bad'}" title="Below 50% trucks break down now and then"><i style="width:${Math.round(r.hp * 100)}%"></i></span><small>${Math.round(r.hp * 100)}%${r.broke ? ' · 🔧' + r.broke : ''}</small>`;
 function renderFleet() {
   const m = $('modal'); if (m.classList.contains('hidden') || m.dataset.kind !== 'fleet') return;
   const R = fleetRows(), nT = R.reduce((a, r) => a + r.n, 0), avg = R.length ? R.reduce((a, r) => a + r.u * r.n, 0) / Math.max(1, nT) : 0;
   const lab = { over: '<span class="fst over">Overloaded</span>', idle: '<span class="fst idle">Idle</span>', ok: '<span class="fst ok">OK</span>' };
   let h = `<div class="ih"><div><h2>Fleet</h2><div class="sub">${R.length} depots · ${nT} trucks · ${Math.round(avg * 100)}% busy on average. <b>Overloaded</b>: every truck is out and work is waiting (upgrade it or add a depot). <b>Idle</b>: nothing to haul.</div></div><button class="x" data-act="close">×</button></div>`;
   if (!R.length) h += '<p class="muted">No truck depots yet.</p>';
-  else h += `<table class="fleet"><tr><th></th><th>Depot</th><th>Trucks</th><th>Busy</th><th>Serves</th><th></th><th></th></tr>` + R.map(r => `<tr><td><i class="fsw" style="background:${r.d.color || '#888'}"></i></td><td><b>Depot${bNum(r.d)}</b> near ${nearTown(r.d)}${r.d.express ? ' · ⚡' + GOODS[r.d.express].name : ''}</td><td>${r.n - r.home}/${r.n} out</td><td style="min-width:120px">${bar(r.u, r.st === 'over' ? 'b' : 'g')}<small>${Math.round(r.u * 100)}%</small></td><td>${r.from || r.to ? `${r.from || 'all'} → ${r.to || 'all'}` : 'all'}</td><td>${lab[r.st]}</td><td><button class="btn ghost" data-act="fgo" data-id="${r.d.id}">Show</button></td></tr>`).join('') + '</table>';
+  else h += `<table class="fleet"><tr><th></th><th>Depot</th><th>Trucks</th><th>Busy</th><th>Serves</th><th>Health</th><th></th><th></th><th></th></tr>` + R.map(r => `<tr><td><i class="fsw" style="background:${r.d.color || '#888'}"></i></td><td><b>Depot${bNum(r.d)}</b> near ${nearTown(r.d)}${r.d.express ? ' · ⚡' + GOODS[r.d.express].name : ''}</td><td>${r.n - r.home}/${r.n} out</td><td style="min-width:120px">${bar(r.u, r.st === 'over' ? 'b' : 'g')}<small>${Math.round(r.u * 100)}%</small></td><td>${r.from || r.to ? `${r.from || 'all'} → ${r.to || 'all'}` : 'all'}</td><td>${healthCell(r)}</td><td>${lab[r.st]}</td><td>${r.n ? `<button class="btn ${r.hp < .5 ? '' : 'ghost'}" data-act="frep" data-id="${r.d.id}" ${r.cost <= 0 || S.money < r.cost ? 'disabled' : ''} title="Repair every truck of this depot">🔧 Repair${r.cost > 0 ? ' · ' + fmt(r.cost) : ''}</button>` : ''}</td><td><button class="btn ghost" data-act="fgo" data-id="${r.d.id}">Show</button></td></tr>`).join('') + '</table>';
   // Only the sheet's contents change on live refresh: the sheet element itself stays, so its pop-in
   // animation plays once on open instead of restarting every UI tick (and the scroll position is kept).
   if (m._h === h) return;
@@ -83,6 +85,8 @@ function renderFleet() {
 }
 function initLogistics() {
   $('modal').addEventListener('click', e => {
+    const rp = e.target.closest('[data-act="frep"]');
+    if (rp) { const d = BY.get(+rp.dataset.id); if (d && renewTrucks(d)) { HOOK.toast(`Trucks of ${bName(d)} repaired`, 'big'); HOOK.sound('upgrade'); HOOK.changed(); } $('modal')._h = ''; renderFleet(); return; }
     const a = e.target.closest('[data-act="fgo"]'); if (!a) return;
     const d = BY.get(+a.dataset.id); if (!d) return;
     closeModal(); focusOn(d); select(d.id);
