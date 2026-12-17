@@ -132,6 +132,16 @@ function setTheme(t) {
 }
 function cycleTheme() { setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]); }
 
+// point 132: compact UI mode (smaller panels, buttons and text); kept in localStorage
+let COMPACT = (() => { try { return localStorage.getItem('lh_compact') === '1'; } catch (e) { return false; } })();
+function setCompact(on) {
+  COMPACT = !!on;
+  document.body.classList.toggle('compact', COMPACT);
+  try { localStorage.setItem('lh_compact', COMPACT ? '1' : '0'); } catch (e) { /* private mode */ }
+  const b = $('mCompact'); if (b) b.innerHTML = `Compact UI: ${COMPACT ? 'On' : 'Off'}`;
+  const g = $('goal'); if (g && typeof placeGoal === 'function') { g._px = ''; placeGoal(g); }
+}
+
 function initPolish() {
   initGoodIcons();
   let t0 = 0; try { t0 = localStorage.getItem('lh_theme'); } catch (e) { /* none */ }
@@ -139,15 +149,21 @@ function initPolish() {
   if (menu && !$('mTheme')) {
     const b = document.createElement('button'); b.id = 'mTheme';
     b.onclick = e => { e.stopPropagation(); cycleTheme(); };
-    menu.insertBefore(b, $('mSave'));
+    menu.insertBefore(b, $('mSetEnd'));
   }
   // point 130: low performance mode toggle, under the theme button
   if (menu && !$('mLowFx')) {
     const b = document.createElement('button'); b.id = 'mLowFx'; b.title = 'Fewer effects and a sharper frame budget for slow computers';
     b.onclick = e => { e.stopPropagation(); setLowFx(!LOWFX); HOOK.toast(LOWFX ? 'Low performance mode on: fewer effects, 30 frames a second' : 'Low performance mode off'); };
-    menu.insertBefore(b, $('mSave'));
+    menu.insertBefore(b, $('mSetEnd'));
     b.innerHTML = `Low performance mode: ${LOWFX ? 'On' : 'Off'}`;
   }
+  if (menu && !$('mCompact')) {
+    const b = document.createElement('button'); b.id = 'mCompact'; b.title = 'Smaller panels, buttons and text, so more of the map shows';
+    b.onclick = e => { e.stopPropagation(); setCompact(!COMPACT); };
+    menu.insertBefore(b, $('mSetEnd'));
+  }
+  setCompact(COMPACT);
   setTheme(t0 || 'light');
   let last = performance.now();
   const loop = now => { const dt = Math.min(.1, (now - last) / 1000); last = now; moneyStep(dt); applyToolCursor($('cv')); requestAnimationFrame(loop); };
