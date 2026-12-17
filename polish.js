@@ -132,7 +132,7 @@ function setTheme(t) {
 }
 function cycleTheme() { setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]); }
 
-// point 132: compact UI mode (smaller panels, buttons and text); kept in localStorage
+// point 133: compact UI mode (smaller panels, buttons and text); kept in localStorage
 let COMPACT = (() => { try { return localStorage.getItem('lh_compact') === '1'; } catch (e) { return false; } })();
 function setCompact(on) {
   COMPACT = !!on;

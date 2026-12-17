@@ -1,4 +1,4 @@
-// point 132: compact UI mode toggle (Menu → Settings) and the sorted menu with section titles
+// point 133: compact UI mode toggle (Menu → Settings) and the sorted menu with section titles
 const { chromium } = require('playwright');
 (async () => {
   const br = await chromium.launch();

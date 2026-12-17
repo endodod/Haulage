@@ -272,6 +272,7 @@ a.wl:hover{border-bottom-style:solid}
 .starrow{display:flex;gap:8px;margin:6px 0 12px}.starrow div{flex:1;background:var(--panel2);border-radius:12px;padding:8px;font-size:12px;font-weight:700;color:var(--muted);text-align:center}
 .starrow div b{display:block;font-size:24px;color:#d8ccb6}.starrow div.on b{color:#f0b429}.starrow div.on{color:var(--ink)}
 .ledger{width:min(860px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto}
+.ledger.stats{height:min(820px,calc(100vh - 40px));overflow-x:hidden;scrollbar-gutter:stable}
 .lg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
 #btnProb{position:relative}#btnProb.urgent{color:var(--bad);animation:probPulse 1.6s ease-in-out infinite}@keyframes probPulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,0)}50%{box-shadow:0 0 0 5px rgba(192,57,43,.28)}}#btnProb .cnt{position:absolute;top:6px;right:5px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font:900 11px Nunito,sans-serif;display:grid;place-items:center;padding:0 4px;font-style:normal}
 #probs{position:fixed;top:74px;right:14px;width:300px;max-height:calc(100vh - 200px);overflow-y:auto;padding:10px;z-index:9}
@@ -384,7 +385,7 @@ table.fleet small{color:var(--muted);font-weight:800}
 .fhp.ok i{background:var(--good)}.fhp.warn i{background:#e0a23c}.fhp.bad i{background:#c0392b}
 body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{background:#2f3d31}
 
-/* point 132: compact UI mode (Menu → Settings → Compact UI): smaller panels, buttons and text, more map */
+/* point 133: compact UI mode (Menu → Settings → Compact UI): smaller panels, buttons and text, more map */
 body.compact{--r:14px}
 body.compact #topL{top:8px;left:8px;height:42px;gap:10px;padding:5px 12px 5px 6px}
 body.compact #logo{width:30px;height:30px;border-radius:10px}

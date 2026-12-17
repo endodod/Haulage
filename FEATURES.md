@@ -245,10 +245,13 @@ _Done: one sheet "Ledger and statistics" (modal kind `stats`) with tabs Ledger /
 ## ~~131. Intro card: bottom hotkey row faded out~~ `[x]` (user, 2026-12-17)
 "fix bottom row getting less visible" · "also add a challenges title above them" (meant: controls)
 _Done: the sticky "Let's go" button's upward fade (box-shadow in index.html) reached over the last hotkey row; fade shortened and `.welcome .keys` got more bottom margin. Added a "Controls" heading (`.keyhd`) above the hotkey rows on the welcome card (ui.js openWelcome). "but a challenges title is needed aswell": the existing Challenges heading below the button was hidden by its downward cover; `.chalhd` now sits 38 px below the button._
-## ~~132. Compact UI mode~~ `[x]` (user, 2026-12-17)
+## ~~132. Ledger and statistics screen keeps one size on every tab~~ `[x]` (user, 2026-12-17)
+"fix that ledger and statistics screen always stays same size when switching tabs"
+_Done: the sheet (`.ledger.stats` in index.html) has a fixed height, min(820 px, screen height − 40 px), so short tabs (Per resource, Workers) no longer shrink it and long ones scroll inside; the scrollbar gutter is kept so the width doesn't jump either. Switching tabs or range now swaps the content in place instead of re-creating the sheet (stats.js `initStats`), so the pop-in animation no longer replays, and a new tab starts scrolled to the top. Test `tools/playtest/stats-size.js` (3 screen sizes)._
+## ~~133. Compact UI mode~~ `[x]` (user, 2026-12-17)
 "also add a compact UI mode"
 _Done: Menu → Settings → **Compact UI: On/Off** (`setCompact` in polish.js, `body.compact` CSS block in index.html, kept in localStorage `lh_compact`). Shrinks the top bar (52 → 42 px), goals card, dock (76 → 56 px), building cards, inspector, contracts, problems list, menu, minimap (192 → 144 px wide), toasts, tip card and sheet padding. `placeGoal` follows the top bar's height. Wiki article `compact`. Test `tools/playtest/compact.js`._
-## ~~133. Sorted burger menu with section titles~~ `[x]` (user, 2026-12-17)
+## ~~134. Sorted burger menu with section titles~~ `[x]` (user, 2026-12-17)
 "then sort burger menu and add small titles such as settings gameplay and help"
 _Done: the menu (`#menu` in index.html) has small titles **Gameplay** (Ledger, Fleet, Truck routes), **Game** (Save, Continue in free play, Rescued save, New campaign, Free play), **Settings** (Sound and volumes, Theme, Low performance mode, Compact UI) and **Help** (Wiki, Chapter guide, Tips). Settings buttons added from JS go before `#mSetEnd`. The menu scrolls if the window is short. Tested in `tools/playtest/compact.js`._
 ## ~~68. How to play rework: searchable in-game wiki~~ `[x]` (user request 2026-12-14)
