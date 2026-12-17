@@ -36,7 +36,7 @@ const URL = 'http://localhost:8765/index.html', KEY = 'little-haulage-v4', RESCU
     const said = await pg.evaluate(() => document.getElementById('modal').textContent.includes('could not be opened'));
     await pg.evaluate(() => window.__game.saveGame());
     ok(await get(pg, RESCUE) === raw && said, `${name} save: kept after an autosave, and the welcome screen says so`);
-    await pg.keyboard.press('Escape'); await pg.click('#btnMenu'); await pg.click('#mRescue');
+    await pg.keyboard.press('Escape'); if (await pg.evaluate(() => document.getElementById('menu').classList.contains('hidden'))) await pg.click('#btnMenu'); await pg.click('#mRescue');
     ok(await get(pg, RESCUE) === raw && (await game(pg)).day === 1, `${name} save: a failed retry keeps it and the current game`);
     if (name === 'broken') { // the update that fixes it: the same save, now loadable
       await pg.evaluate(([k, s]) => localStorage.setItem(k, s), [RESCUE, good]);

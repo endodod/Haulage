@@ -53,7 +53,7 @@ wadd('controls', 'Controls and keys', 'Basics', () => wtable(['Key', 'Does'], [
   ['Drag / WASD / arrows', 'Pan the map'], ['Wheel, + and −', 'Zoom'], ['Q', `Road mode (${wl('roads', 'roads')})`], ['Shift / Ctrl / Ctrl+Shift-drag', `${wl('lanes', 'Highway, four-lane road, fast lane')} in road mode`], ['Alt-drag', wl('oneway', 'One-way road')],
   ['1 / 2 / 3', 'Gather, Produce and Logistics menus'], ['R / Shift+R', 'Rotate the building you place'], ['C', 'Copy the building under the cursor'], ['X', 'Remove tool'],
   ['U', wl('research', 'Research')], ['L', wl('ledger', 'Ledger and statistics, Ledger tab')], ['T', wl('ledger', 'Ledger and statistics, last statistics tab')], ['E', 'Event log'], ['K', wl('warnings', 'Warnings screen')], ['O', 'Supply view'], ['M', 'Map views (traffic, pollution, regions…)'], ['F', wl('fleet', 'Fleet panel')], ['G', wl('routes', 'Truck routes')], ['P', 'Photo mode'],
-  ['H', 'This wiki'], ['Space', 'Pause'], ['Esc / right-click', 'Cancel, close'],
+  ['H', 'This wiki'], ['Space', 'Pause'], ['Esc / right-click', 'Cancel, close (Esc with nothing open: menu)'],
 ]), 'keys hotkeys shortcuts keyboard mouse');
 
 wadd('reputation', 'Reputation', 'Basics', () => `${wP('Reputation (top bar) is how much the realm trusts your company. At zero the company folds and you retry the chapter from its start.')}

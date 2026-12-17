@@ -802,7 +802,9 @@ function closeTopUI() {
   else if (UIS.mode === 'build') { setMode('select'); openCat = null; refreshDock(); } // the whole build selection closes at once
   else if (UIS.mode !== 'select') setMode('select');
   else if (openCat) { openCat = null; refreshDock(); }
-  else select(null);
+  else if (UIS.sel || UIS.veh) select(null);
+  else return false; // nothing was open
+  return true;
 }
 function closeModal() {
   const m = $('modal');
@@ -1118,7 +1120,7 @@ function initInput() {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
-    if (k === 'escape') closeTopUI();
+    if (k === 'escape') { if (!closeTopUI() && $('modal').classList.contains('hidden')) $('btnMenu').click(); } // point 135: Esc with nothing open opens the menu
     else if (k === 'h' && $('modal').dataset.kind === 'wiki' && !$('modal').classList.contains('hidden')) closeModal();
     else if (k === 'k' && $('modal').dataset.kind === 'probs' && !$('modal').classList.contains('hidden')) toggleProblems();
     else if (!$('modal').classList.contains('hidden')) return;
