@@ -930,6 +930,7 @@ function drawMini() {
 }
 
 // ---------- top bar ----------
+const CLOCK_PARTS = ['morning', 'midday', 'afternoon', 'evening', 'rush hour'];
 function renderTop() {
   if (typeof moneyTo === 'function') moneyTo(S.money); else $('money').textContent = fmt(S.money);
   $('money').classList.toggle('neg', S.money < 0);
@@ -937,7 +938,11 @@ function renderTop() {
   const ie = $('income'); ie.textContent = `+${fmt(inc)} / day`; ie.classList.toggle('pos', inc > 0); // point 108: 60 game seconds = 1 day
   const part = (S.t % DAY) / DAY;
   $('day').textContent = 'Day ' + dayNum();
-  $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening') + (typeof rushNow === 'function' && rushNow() ? ' · rush hour' : '');
+  // point 136: the label keeps one width; hidden copies of every possible text share its grid cell, so the widest sets the size
+  const ck = $('clock');
+  if (!ck._v) { ck.innerHTML = '<span class="cv"></span>' + SEASONS.flatMap(se => CLOCK_PARTS.map(p => `<span class="cg" aria-hidden="true">${se} · ${p}</span>`)).join(''); ck._v = ck.firstChild; }
+  const ct = SEASONS[seasonIdx()] + ' · ' + (typeof rushNow === 'function' && rushNow() ? 'rush hour' : part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening');
+  if (ck._v.textContent !== ct) ck._v.textContent = ct;
   $('clock').classList.toggle('winter', isWinter());
   const r = Math.round(S.rep), re = $('rep');
   re.textContent = r; re.style.color = r < 25 ? 'var(--bad)' : r < 45 ? 'var(--warn)' : 'var(--good)';
