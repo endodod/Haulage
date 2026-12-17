@@ -826,7 +826,7 @@ function openWelcome(oldSave, rescued) {
   </div>
   <button class="btn ghost wikibtn" data-wiki="start">📖 Open the wiki: every mechanic, good and building <kbd>H</kbd></button>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="sub keyhd"><b>Challenges</b></div>
+  <div class="sub keyhd"><b>Controls</b></div>
   <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>E</kbd> event log</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> wiki</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
