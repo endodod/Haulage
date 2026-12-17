@@ -16,6 +16,8 @@ function boot() {
   renderTop(); renderGoal(); renderContracts(); refreshDock();
   let last = performance.now(), uiT = 0, miniT = 0, saveT = 0, ledT = 0;
   function frame(now) {
+    // low performance mode (point 130): at most 30 frames a second; the skipped time carries over to the next frame
+    if (LOWFX && now - last < 30) { requestAnimationFrame(frame); return; }
     const rdt = Math.min(.1, (now - last) / 1000); last = now;
     stepCam(rdt);
     const sdt = rdt * SPEED;
@@ -23,9 +25,9 @@ function boot() {
     while (rem > 1e-6) { const st = Math.min(rem, 1 / 30); tick(st); rem -= st; }
     updateFX(rdt); emitSmoke(sdt); tipsTick(rdt);
     render(now / 1000, rdt);
-    uiT -= rdt; if (uiT <= 0) { uiT = .2; renderTop(); renderGoal(); renderContracts(); renderInspector(); renderResearch(); renderProblems(); refreshDock(); renderFleet(); renderRoutesList(); }
+    uiT -= rdt; if (uiT <= 0) { uiT = LOWFX ? .4 : .2; renderTop(); renderGoal(); renderContracts(); renderInspector(); renderResearch(); renderProblems(); refreshDock(); renderFleet(); renderRoutesList(); }
     ledT -= rdt; if (ledT <= 0) { ledT = 1; renderStats(); }
-    miniT -= rdt; if (miniT <= 0) { miniT = .25; drawMini(); }
+    miniT -= rdt; if (miniT <= 0) { miniT = LOWFX ? .5 : .25; drawMini(); }
     saveT -= rdt; if (saveT <= 0) { saveT = 15; saveGame(); }
     requestAnimationFrame(frame);
   }

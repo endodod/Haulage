@@ -8,8 +8,21 @@ let TERRAIN = null;
 const FX = []; // particles
 const UIS = { linkType: null, mode: 'select', kind: null, dir: 0, hover: null, plan: null, sel: null, linkFrom: null, linkPlan: null, dozeTiles: null, hoverB: null };
 
+// point 130: low performance mode (menu toggle, kept in localStorage lh_lowfx). It draws at one canvas pixel per
+// screen pixel, redraws at most 30 times a second, bakes terrain, roads and trees into the chunk composites at every
+// zoom, draws buildings from sprites, and leaves out the purely decorative effects (water glints, shore foam, cloud
+// shadows, mist, critters, gardens, building shadows, falling snow, leaves and rain, dust and smoke)
+let LOWFX = (() => { try { return localStorage.getItem('lh_lowfx') === '1'; } catch (e) { return false; } })();
+const compZ = () => LOWFX ? 9 : COMP_Z;
+function setLowFx(on) {
+  LOWFX = !!on;
+  try { localStorage.setItem('lh_lowfx', LOWFX ? '1' : '0'); } catch (e) { /* private mode */ }
+  resize(); bSpr.clear(); FX.length = 0;
+  if (drawVignette.el) drawVignette.el.style.display = LOWFX ? 'none' : '';
+  const b = document.getElementById('mLowFx'); if (b) b.innerHTML = `Low performance mode: ${LOWFX ? 'On' : 'Off'}`;
+}
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = LOWFX ? 1 : Math.min(2, window.devicePixelRatio || 1);
   VW = window.innerWidth; VH = window.innerHeight;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
 }
@@ -1198,7 +1211,7 @@ function bounceAt(b, t) {
 }
 function drawBuildingAnim(g, b, t) {
   const s = bounceAt(b, t);
-  if (!s && cam.z < COMP_Z && b.id != null) { drawBuildingSprite(g, b, t); return; }
+  if (!s && cam.z < compZ() && b.id != null) { drawBuildingSprite(g, b, t); return; }
   if (!s) { drawBuilding(g, b, t, false); return; }
   const cx = (b.x + b.w / 2) * TS, by = (b.y + b.h) * TS;
   g.save(); g.translate(cx, by); g.scale(s[0], s[1]); g.translate(-cx, -by); drawBuilding(g, b, t, false); g.restore();
@@ -1208,7 +1221,7 @@ function drawBuildingAnim(g, b, t) {
 // detailed drawing costs a sixth; a change of shape, level, colour or state repaints it at once
 const bSpr = new Map(); let bSprNew = 0;
 function drawBuildingSprite(g, b, t) {
-  const sc = cam.z * DPR <= .5 ? .5 : 1, M = TS * .75, x0 = b.x * TS - M, y0 = b.y * TS - M, w = b.w * TS + 2 * M, h = b.h * TS + 2 * M;
+  const zd = cam.z * DPR, sc = zd <= .5 ? .5 : zd <= 1 || !LOWFX ? 1 : zd <= 1.5 ? 1.5 : 2, M = TS * .75, x0 = b.x * TS - M, y0 = b.y * TS - M, w = b.w * TS + 2 * M, h = b.h * TS + 2 * M;
   const key = b.kind + b.x + ',' + b.y + ',' + b.w + ',' + b.h + ',' + b.dir + (b.mir ? 'm' : '') + b.lvl + (b.color || '') + b.state + (b.lm ? 'L' : '') + sc;
   let e = bSpr.get(b.id);
   if (!e && bSprNew++ > 12) { drawBuilding(g, b, t, false); return; } // a dozen new sprites a frame; the rest draw live until their turn
@@ -1239,6 +1252,7 @@ function drawFXText() {
 }
 let smokeT = 0;
 function emitSmoke(dt) {
+  if (LOWFX) return;
   smokeT -= dt; if (smokeT > 0) return; smokeT = .25;
   for (const b of S.bld) {
     if (b.state !== 'work') continue;
@@ -2030,7 +2044,7 @@ function drawVignette() {
   if (drawVignette.el) return;
   const el = document.createElement('div'); el.id = 'vignette';
   el.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(50,38,25,0) 58%, rgba(50,38,25,.2) 100%)';
-  cv.insertAdjacentElement('afterend', el); drawVignette.el = el;
+  cv.insertAdjacentElement('afterend', el); drawVignette.el = el; if (LOWFX) el.style.display = 'none';
 }
 // debug readout (F3): frame rate, time spent in render(), zoom
 const PERF = { on: false, fps: 60, ms: 0 };
@@ -2057,14 +2071,13 @@ function render(t, rdt) {
   VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
-  { const w = winterAmt(); compOn = cam.z < COMP_Z; compFrame++; compBuilds = 0; bSprNew = 0; compBudget = cam.z !== cam.tz ? 1 : 2; compMissing.clear(); compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
+  { const w = winterAmt(); compOn = cam.z < compZ(); compFrame++; compBuilds = 0; bSprNew = 0; compBudget = cam.z !== cam.tz ? 1 : 2; compMissing.clear(); compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
   TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   drawOverlays(ctx);
   drawFog(ctx);
-  drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1);
-  drawShoreFoam(ctx, t);
+  if (!LOWFX) { drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1); drawShoreFoam(ctx, t); }
   drawSeaRoutes(ctx, t);
   drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
@@ -2074,12 +2087,12 @@ function render(t, rdt) {
   if (typeof drawWear === 'function') drawWear(ctx); // point 58
   drawBelts(ctx, t);
   watchBuildings(t);
-  if (cam.z >= ICON_Z) drawBuildingShadows(ctx, vis);
+  if (cam.z >= ICON_Z && !LOWFX) drawBuildingShadows(ctx, vis);
   if (cam.z < ICON_Z) drawBuildingIcons(ctx, vis); else for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
   drawRival(ctx, t, vis);
   for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) {
     // 118.4: the next free plots past the last house (the town's edge) are gardens
-    let gl = cam.z >= ICON_Z && townOpen(b) ? 10 : 0;
+    let gl = cam.z >= ICON_Z && !LOWFX && townOpen(b) ? 10 : 0;
     for (const p of b.plots) {
       if (S.road[p.i] || (b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) continue;
       if (p.on) { if (S.occ[p.i] === -1) drawHouse(ctx, p, t, b.lvl); }
@@ -2095,9 +2108,9 @@ function render(t, rdt) {
     const dep = BY.get(tr.depot);
     drawTruckShape(ctx, tr.x, tr.y, tr.ang, dep ? dep.color : '#888', tr.cargo, 1.15, tr.alpha, { reefer: dep && dep.reefer, long: truckLong(), lean: tr.lean });
     // a dust puff when pulling away on a dirt road, not on highways (45.C2)
-    if ((tr.pv || 0) < 2 && tr.v >= 2 && tr.alpha > .5) { const i = idx(Math.floor(tr.x / TS), Math.floor(tr.y / TS)); if (S.road[i] === 1 && !isWinter()) for (let k = 0; k < 3; k++) addFX({ type: 'dust', x: tr.x - Math.cos(tr.ang) * 9 + (Math.random() - .5) * 4, y: tr.y - Math.sin(tr.ang) * 9 + (Math.random() - .5) * 4, vx: -Math.cos(tr.ang) * 6 + (Math.random() - .5) * 4, vy: -Math.sin(tr.ang) * 6 - 3, r: 2 + Math.random(), life: .9 }); }
+    if (!LOWFX && (tr.pv || 0) < 2 && tr.v >= 2 && tr.alpha > .5) { const i = idx(Math.floor(tr.x / TS), Math.floor(tr.y / TS)); if (S.road[i] === 1 && !isWinter()) for (let k = 0; k < 3; k++) addFX({ type: 'dust', x: tr.x - Math.cos(tr.ang) * 9 + (Math.random() - .5) * 4, y: tr.y - Math.sin(tr.ang) * 9 + (Math.random() - .5) * 4, vx: -Math.cos(tr.ang) * 6 + (Math.random() - .5) * 4, vy: -Math.sin(tr.ang) * 6 - 3, r: 2 + Math.random(), life: .9 }); }
     tr.pv = tr.v;
-    if (tr.broke > S.t && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
+    if (tr.broke > S.t && !LOWFX && Math.random() < .12) addFX({ type: 'smoke', x: tr.x, y: tr.y - 6, vx: 1, vy: -9, r: 2.6, life: 1.4 });
   }
   for (const L of S.links) if (L.type === 'rail' && linkVis(L)) drawTrain(ctx, L, t);
   drawFX(ctx);
@@ -2105,9 +2118,7 @@ function render(t, rdt) {
   else if (UIS.overlay === 'traffic') drawTrafficWorld(ctx);
   else if (UIS.overlay === 'regions') drawRegionsWorld(ctx);
   drawRoutes(ctx, t);
-  drawCritters(ctx, t, tx0, ty0, tx1, ty1);
-  drawCloudShadows(ctx, t, tx0, ty0, tx1, ty1);
-  drawMist(ctx, t, tx0, ty0, tx1, ty1);
+  if (!LOWFX) { drawCritters(ctx, t, tx0, ty0, tx1, ty1); drawCloudShadows(ctx, t, tx0, ty0, tx1, ty1); drawMist(ctx, t, tx0, ty0, tx1, ty1); }
   drawGhosts(ctx, t);
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable' && linkVis(L)) drawCable(ctx, L, t);
@@ -2122,9 +2133,7 @@ function render(t, rdt) {
     if (st.icon) drawBadge(b, st, t);
   }
   drawNumTags(vis);
-  drawSnowfall(t);
-  drawLeaves(t);
-  drawStorm(t);
+  if (!LOWFX) { drawSnowfall(t); drawLeaves(t); drawStorm(t); }
   drawVignette();
   drawTownLabels();
   if (UIS.overlay === 'supply') drawSupplyScreen();

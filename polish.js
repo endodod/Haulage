@@ -141,6 +141,13 @@ function initPolish() {
     b.onclick = e => { e.stopPropagation(); cycleTheme(); };
     menu.insertBefore(b, $('mSave'));
   }
+  // point 130: low performance mode toggle, under the theme button
+  if (menu && !$('mLowFx')) {
+    const b = document.createElement('button'); b.id = 'mLowFx'; b.title = 'Fewer effects and a sharper frame budget for slow computers';
+    b.onclick = e => { e.stopPropagation(); setLowFx(!LOWFX); HOOK.toast(LOWFX ? 'Low performance mode on: fewer effects, 30 frames a second' : 'Low performance mode off'); };
+    menu.insertBefore(b, $('mSave'));
+    b.innerHTML = `Low performance mode: ${LOWFX ? 'On' : 'Off'}`;
+  }
   setTheme(t0 || 'light');
   let last = performance.now();
   const loop = now => { const dt = Math.min(.1, (now - last) / 1000); last = now; moneyStep(dt); applyToolCursor($('cv')); requestAnimationFrame(loop); };
