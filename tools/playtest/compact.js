@@ -29,6 +29,14 @@ const { chromium } = require('playwright');
   // minimap click still pans to the right spot at the smaller size
   const pan = await pg.evaluate(() => { const c = document.getElementById('minicv'), r = c.getBoundingClientRect(); return { w: r.width, h: r.height }; });
   ok(pan.w === 144 && pan.h === 96, 'minimap drawn at 144 × 96', pan);
+  // first and last building cards are not cut off by the building bar's edges (bug: first card hidden 3 px under the left edge)
+  await pg.keyboard.press('Escape'); await pg.keyboard.press('2'); await pg.waitForTimeout(600);
+  const edge = async () => pg.evaluate(() => { const f = document.getElementById('fly'), a = f.getBoundingClientRect(), cs = f.querySelectorAll('.card'); return { l: cs[0].getBoundingClientRect().left - a.left, r: a.right - cs[cs.length - 1].getBoundingClientRect().right }; });
+  const e0 = await edge();
+  await pg.evaluate(() => { const f = document.getElementById('fly'); f.scrollLeft = f.scrollWidth; }); await pg.waitForTimeout(300);
+  const e1 = await edge();
+  ok(e0.l >= 4 && e1.r >= 4, 'first and last building cards fully inside the bar', { e0, e1 });
+  await pg.keyboard.press('2'); await pg.waitForTimeout(200);
   await pg.reload(); await boot();
   const s2 = await size();
   ok(s2.on, 'kept after a reload', s2);
