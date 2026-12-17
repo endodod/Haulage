@@ -561,8 +561,8 @@ function placeGoal(el) {
   if (!L || !R || document.body.classList.contains('photo')) return;
   const a = L.getBoundingClientRect().right + 12, b = R.getBoundingClientRect().left - 12, room = b - a;
   if (room >= 300) {
-    const w = Math.min(460, room), x = Math.round(a + (room - w) / 2);
-    if (el._px !== x + ':' + w) { el._px = x + ':' + w; Object.assign(el.style, { top: '14px', left: x + 'px', width: w + 'px', transform: 'none', minWidth: '0' }); }
+    const w = Math.min(document.body.classList.contains('compact') ? 400 : 460, room), x = Math.round(a + (room - w) / 2), top = Math.round(L.getBoundingClientRect().top) + 'px';
+    if (el._px !== x + ':' + w + ':' + top) { el._px = x + ':' + w + ':' + top; Object.assign(el.style, { top, left: x + 'px', width: w + 'px', transform: 'none', minWidth: '0' }); }
   } else if (el._px) { el._px = ''; Object.assign(el.style, { top: '', left: '', width: '', transform: '', minWidth: '' }); }
 }
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
@@ -1138,7 +1138,7 @@ function initInput() {
     else if (k === 'g') { if ($('modal').dataset.kind === 'routes') closeModal(); else openRoutes(); } // point 117
     else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
-    else if (k === 'k') toggleProblems(); // point 132: warnings screen
+    else if (k === 'k') toggleProblems(); // point 135: warnings screen
     else if (k === 'h') openWiki();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);

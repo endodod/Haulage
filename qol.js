@@ -216,7 +216,7 @@ function hazardProblems() {
   }
   return out;
 }
-// ---------- 132. warnings screen (was the small problems popup) ----------
+// ---------- 135. warnings screen (was the small problems popup) ----------
 // A full screen with filters by severity, type and region, a search box and grouping, so a late-game
 // network with dozens of warnings can be sorted quickly. Opened from the top-bar button or K.
 const PROB_SEV = [[3, 'Emergency'], [2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
