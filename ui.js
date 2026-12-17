@@ -227,7 +227,7 @@ function setMode(m, kind, keepCat) {
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
-// point 71: what a road drag builds. Buttons in the hint bar pick it; Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
+// point 71: what a road drag builds. Items in the Road bar pick it (point 95); Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
 const ROAD_KINDS = [['road', 'Road'], ['hw', 'Highway', 'Shift'], ['lane4', '4-lane', 'Ctrl'], ['fast', 'Fast lane', 'Ctrl+Shift'], ['oneway', 'One-way', 'Alt']];
 function roadKindFor(e) {
   if (e.altKey) return 'oneway'; // point 72
@@ -237,14 +237,12 @@ function roadKindFor(e) {
   return UIS.roadKind || 'road';
 }
 const roadPlan = (k, s, g) => k === 'oneway' ? planRoad(s, g) : k === 'hw' ? planHighway(s, g) : k === 'lane4' || k === 'fast' ? planLanes(s, g, k) : planRoad(s, g);
-function roadKindBar() {
-  const cost = { road: '', hw: '+' + fmt(HW_TILE), lane4: '+' + fmt(LANE4_TILE), fast: '+' + fmt(FAST_TILE), oneway: '' };
-  return `<span class="rkind">${ROAD_KINDS.filter(([k]) => (k !== 'lane4' || S.research.lanes4) && (k === 'road' || k === 'oneway' || S.research.highways)).map(([k, n, key]) => `<button data-rk="${k}" class="${(UIS.roadKind || 'road') === k ? 'on' : ''}" title="${key ? key + '-drag' : 'Plain road'}${cost[k] ? ' · ' + cost[k] + '/tile' : ''}">${n}</button>`).join('')}</span>`;
-}
+// point 137: the road kind buttons left the hint bar (each kind is its own item in the Road bar); the hint names the picked kind
+const roadKindName = () => { const k = UIS.roadKind || 'road', T = ROAD_KINDS.find(r => r[0] === k); return k === 'road' || !T ? 'Roads' : T[1]; };
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
+  if (m === 'road') s = `<b>${roadKindName()}</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><button class="hbtn${UIS.mir ? ' on' : ''}" data-mir="1" title="Mirror: puts the entrance on the other half of its side">⇋ Mirror <kbd>V</kbd></button><span>Right-click to finish</span>`; }
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Click a road, building or belt · drag a box to clear an area (Shift: roads only) · full refund</span><span>Right-click to finish</span>`;
@@ -272,7 +270,6 @@ function select(id) {
 // point 89: opening a panel or screen closes the problems list and the menu so nothing overlaps
 function closeSidePanels() {
   $('menu').classList.add('hidden');
-  if (typeof probOpen !== 'undefined' && probOpen) { probOpen = false; renderProblems(true); }
 }
 // Point 67: per-second (and per-day) rates in the building panel, so production lines can be planned
 const fmtRate = r => r >= 10 ? r.toFixed(0) : r >= 1 ? r.toFixed(1) : r >= .1 ? r.toFixed(2) : r > 0 ? r.toFixed(3) : '0';
@@ -562,8 +559,8 @@ function placeGoal(el) {
   if (!L || !R || document.body.classList.contains('photo')) return;
   const a = L.getBoundingClientRect().right + 12, b = R.getBoundingClientRect().left - 12, room = b - a;
   if (room >= 300) {
-    const w = Math.min(460, room), x = Math.round(a + (room - w) / 2);
-    if (el._px !== x + ':' + w) { el._px = x + ':' + w; Object.assign(el.style, { top: '14px', left: x + 'px', width: w + 'px', transform: 'none', minWidth: '0' }); }
+    const w = Math.min(document.body.classList.contains('compact') ? 400 : 460, room), x = Math.round(a + (room - w) / 2), top = Math.round(L.getBoundingClientRect().top) + 'px';
+    if (el._px !== x + ':' + w + ':' + top) { el._px = x + ':' + w + ':' + top; Object.assign(el.style, { top, left: x + 'px', width: w + 'px', transform: 'none', minWidth: '0' }); }
   } else if (el._px) { el._px = ''; Object.assign(el.style, { top: '', left: '', width: '', transform: '', minWidth: '' }); }
 }
 const starStr = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, (n > 3 ? 15 : 3) - n));
@@ -800,7 +797,6 @@ function closeTopUI() {
   else if (UIS.mode === 'assign') { const id = UIS.assignDep; setMode('select'); select(id); }
   else if (UIS.mode === 'exit') { const id = UIS.exitFor; setMode('select'); select(id); }
   else if (!$('menu').classList.contains('hidden')) $('menu').classList.add('hidden');
-  else if (probOpen) { probOpen = false; renderProblems(true); }
   else if (UIS.mode === 'build') { setMode('select'); openCat = null; refreshDock(); } // the whole build selection closes at once
   else if (UIS.mode !== 'select') setMode('select');
   else if (openCat) { openCat = null; refreshDock(); }
@@ -826,7 +822,8 @@ function openWelcome(oldSave, rescued) {
   </div>
   <button class="btn ghost wikibtn" data-wiki="start">📖 Open the wiki: every mechanic, good and building <kbd>H</kbd></button>
   <div class="sub" style="margin:0 0 6px"><b>Chapter 1 · ${C.name}</b> — ${C.intro}</div>${letterHTML(1)}
-  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>E</kbd> event log</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> wiki</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
+  <div class="sub keyhd"><b>Controls</b></div>
+  <div class="keys"><span><kbd>Drag</kbd> pan</span><span><kbd>Wheel</kbd> zoom</span><span><kbd>Q</kbd> road</span><span><kbd>R</kbd> rotate</span><span><kbd>C</kbd> copy building</span><span><kbd>X</kbd> remove</span><span><kbd>U</kbd> research</span><span><kbd>L</kbd> ledger</span><span><kbd>T</kbd> statistics</span><span><kbd>E</kbd> event log</span><span><kbd>K</kbd> warnings</span><span><kbd>O</kbd> supply</span><span><kbd>M</kbd> map views</span><span><kbd>F</kbd> fleet</span><span><kbd>P</kbd> photo</span><span><kbd>H</kbd> wiki</span><span><kbd>Space</kbd> pause</span><span><kbd>Right-click</kbd> cancel</span></div>
   <button class="btn" data-act="close" style="height:48px;font-size:16px">Let’s go</button>${welcomeExtrasHTML()}</div>`);
 }
 HOOK.chapter = (n, bonus, stars) => {
@@ -931,6 +928,7 @@ function drawMini() {
 }
 
 // ---------- top bar ----------
+const CLOCK_PARTS = ['morning', 'midday', 'afternoon', 'evening', 'rush hour'];
 function renderTop() {
   if (typeof moneyTo === 'function') moneyTo(S.money); else $('money').textContent = fmt(S.money);
   $('money').classList.toggle('neg', S.money < 0);
@@ -938,7 +936,11 @@ function renderTop() {
   const ie = $('income'); ie.textContent = `+${fmt(inc)} / day`; ie.classList.toggle('pos', inc > 0); // point 108: 60 game seconds = 1 day
   const part = (S.t % DAY) / DAY;
   $('day').textContent = 'Day ' + dayNum();
-  $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening') + (typeof rushNow === 'function' && rushNow() ? ' · rush hour' : '');
+  // point 136: the label keeps one width; hidden copies of every possible text share its grid cell, so the widest sets the size
+  const ck = $('clock');
+  if (!ck._v) { ck.innerHTML = '<span class="cv"></span>' + SEASONS.flatMap(se => CLOCK_PARTS.map(p => `<span class="cg" aria-hidden="true">${se} · ${p}</span>`)).join(''); ck._v = ck.firstChild; }
+  const ct = SEASONS[seasonIdx()] + ' · ' + (typeof rushNow === 'function' && rushNow() ? 'rush hour' : part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening');
+  if (ck._v.textContent !== ct) ck._v.textContent = ct;
   $('clock').classList.toggle('winter', isWinter());
   const r = Math.round(S.rep), re = $('rep');
   re.textContent = r; re.style.color = r < 25 ? 'var(--bad)' : r < 45 ? 'var(--warn)' : 'var(--good)';
@@ -1121,6 +1123,7 @@ function initInput() {
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
     if (k === 'escape') closeTopUI();
     else if (k === 'h' && $('modal').dataset.kind === 'wiki' && !$('modal').classList.contains('hidden')) closeModal();
+    else if (k === 'k' && $('modal').dataset.kind === 'probs' && !$('modal').classList.contains('hidden')) toggleProblems();
     else if (!$('modal').classList.contains('hidden')) return;
     else if (k === 'q') roadCatToggle();
     else if (k === 'x') setMode(UIS.mode === 'doze' ? 'select' : 'doze');
@@ -1138,6 +1141,7 @@ function initInput() {
     else if (k === 'g') { if ($('modal').dataset.kind === 'routes') closeModal(); else openRoutes(); } // point 117
     else if (k === 'f') { if ($('modal').dataset.kind === 'fleet') closeModal(); else openFleet(); }
     else if (k === 'p') togglePhoto();
+    else if (k === 'k') toggleProblems(); // point 135: warnings screen
     else if (k === 'h') openWiki();
     else if (k === ' ') { setSpeed(SPEED ? 0 : lastSpeed); e.preventDefault(); }
     else if (k === '+' || k === '=') zoomAt(VW / 2, VH / 2, 1.25);
@@ -1329,7 +1333,6 @@ function startNew(mode, rival) {
   else openWelcome();
 }
 // point 71: road kind buttons in the hint bar
-$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); refreshDock(); });
 
 // point 126: what a remove box covers. Buildings touching the box (not towns or town sites), belts with a tile
 // in it, and road tiles in it (a building's entrance only when that building goes too). only = roads only.

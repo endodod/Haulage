@@ -81,7 +81,7 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 #hint{background:rgba(75,64,56,.92);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:13px;display:flex;gap:14px;align-items:center;box-shadow:var(--sh)}
 #hint span{opacity:.75;font-weight:700}
 #hint b{color:#ffd28a}
-#hint .rkind{display:flex;gap:4px;opacity:1}#hint .rkind button{pointer-events:auto;white-space:nowrap;border:0;border-radius:999px;padding:3px 9px;font:inherit;font-size:12px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}#hint .rkind button.on{background:#ffd28a;color:#4b4038}
+
 
 /* inspector */
 #insp{position:fixed;right:14px;top:calc(80px + var(--conH,0px));width:320px;max-height:calc(100vh - 180px - var(--conH,0px));overflow-y:auto;padding:16px;animation:slide .18s ease-out}
@@ -204,12 +204,18 @@ a.wl:hover{border-bottom-style:solid}
 .rc.locked{opacity:.7}
 .rc .btn{height:36px;font-size:13px}
 .welcome{width:min(560px,calc(100vw - 32px))}
-.welcome>.btn[data-act="close"]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 8px var(--panel),0 22px 0 8px var(--panel),0 -14px 18px 6px var(--panel)} /* main button stays in view on short screens */
+.welcome>.btn[data-act="close"]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 8px var(--panel),0 22px 0 8px var(--panel),0 -8px 8px 0 var(--panel)}
+.welcome .keys{margin-bottom:26px} /* keeps the last hotkey row clear of the button's fade */
+.welcome .keyhd{margin:0 0 6px}
+.welcome>.btn[data-act="close"]+.chalhd{margin-top:38px!important} /* clears the button's downward cover */ /* main button stays in view on short screens */
 .steps{display:grid;gap:10px;margin:14px 0 18px}
 .step{display:flex;gap:12px;align-items:flex-start;background:var(--panel2);border-radius:14px;padding:11px 13px;font-weight:700;font-size:14px;line-height:1.35}
 .step b.n{flex:none;width:26px;height:26px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:900}
 .keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:16px}
-#menu{position:fixed;top:74px;right:14px;width:230px;padding:8px;z-index:10}
+#menu{position:fixed;top:74px;right:14px;width:240px;padding:4px 8px 8px;z-index:10;max-height:calc(100vh - 90px);overflow-y:auto}
+#menu .mh{margin:10px 12px 3px;font-size:10.5px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+#menu .mh:first-child{margin-top:6px}
+#menu h5.mh:not(:first-child){border-top:1px solid var(--line);padding-top:9px}
 #menu button{display:flex;width:100%;padding:10px 12px;border-radius:10px;font-weight:800;font-size:14px;justify-content:space-between}
 #menu button:hover{background:var(--panel2)}
 /* point 55: chapter conditions */
@@ -222,6 +228,7 @@ a.wl:hover{border-bottom-style:solid}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#70bed6;z-index:50;color:#fff;font-weight:900;font-size:20px}
 #money.neg{color:var(--bad)}
 #clock.winter{color:#5b8fd1}
+#clock{display:grid;white-space:nowrap}#clock>span{grid-area:1/1}#clock .cg{visibility:hidden;height:0;overflow:hidden}
 .repw{display:flex;flex-direction:column;gap:4px;min-width:74px}
 .repw .rb{height:5px;border-radius:9px;background:var(--panel2);overflow:hidden}.repw .rb i{display:block;height:100%;width:60%;border-radius:9px;transition:width .3s}
 #goal .late{color:var(--bad)}
@@ -266,13 +273,15 @@ a.wl:hover{border-bottom-style:solid}
 .starrow{display:flex;gap:8px;margin:6px 0 12px}.starrow div{flex:1;background:var(--panel2);border-radius:12px;padding:8px;font-size:12px;font-weight:700;color:var(--muted);text-align:center}
 .starrow div b{display:block;font-size:24px;color:#d8ccb6}.starrow div.on b{color:#f0b429}.starrow div.on{color:var(--ink)}
 .ledger{width:min(860px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto}
+.ledger.stats{height:min(820px,calc(100vh - 40px));overflow-x:hidden;scrollbar-gutter:stable}
 .lg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
 #btnProb{position:relative}#btnProb.urgent{color:var(--bad);animation:probPulse 1.6s ease-in-out infinite}@keyframes probPulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,0)}50%{box-shadow:0 0 0 5px rgba(192,57,43,.28)}}#btnProb .cnt{position:absolute;top:6px;right:5px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font:900 11px Nunito,sans-serif;display:grid;place-items:center;padding:0 4px;font-style:normal}
-#probs{position:fixed;top:74px;right:14px;width:300px;max-height:calc(100vh - 200px);overflow-y:auto;padding:10px;z-index:9}
-#probs h4{margin:2px 4px 8px;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.probsheet .prrow{display:flex;gap:10px;align-items:baseline;margin-top:6px}.probsheet .prl{flex:0 0 58px;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}.probsheet .prrow .sgoods{margin-top:0}.probsheet .sgoods button i{font-style:normal;opacity:.65;margin-left:2px}.probsheet .sgoods button.zero{opacity:.45}
+#probs{margin-top:8px}#probs .prgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:2px 8px}
 #probs .pr{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;padding:7px 8px;border-radius:10px;font-size:12.5px;line-height:1.3}
-#probs .prg{margin:8px 4px 2px;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}#probs .prg.s3{color:#fff;background:var(--bad);border-radius:6px;padding:2px 6px}#probs .pr.s3 b{color:var(--bad)}#probs .prg.s2{color:var(--bad)}#probs .prg.s1{color:var(--accent-d)}#probs .pr:hover{background:var(--panel2)}#probs .pi{font-size:16px;width:20px}#probs .pr.s2 b{color:var(--bad)}
-body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.photo #insp,body.photo #mini,body.photo #contracts,body.photo #probs,body.photo #menu,body.photo #tip{display:none!important}
+#probs .prg{margin:12px 4px 4px;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}#probs .prg.s3{color:#fff;background:var(--bad);border-radius:6px;padding:2px 6px;display:inline-block}#probs .pr.s3 b{color:var(--bad)}#probs .prg.s2{color:var(--bad)}#probs .prg.s1{color:var(--accent-d)}#probs .pr:hover{background:var(--panel2)}#probs .pi{font-size:16px;width:20px}#probs .pr.s2 b{color:var(--bad)}
+#probs .ptag{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}#probs .ptag i{font-style:normal;font-size:10.5px;font-weight:800;color:var(--muted);background:var(--panel2);border-radius:5px;padding:0 5px}#probs .ptag i.sv.s3,#probs .ptag i.sv.s2{color:#fff;background:var(--bad)}#probs .ptag i.sv.s1{color:var(--accent-d)}
+body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.photo #insp,body.photo #mini,body.photo #contracts,body.photo #menu,body.photo #tip{display:none!important}
 .srange{margin:4px 0 2px;max-width:560px}
 .gl.rgoal{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
 .evbadge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#e0765a;color:#fff;font-size:10px;font-weight:900;line-height:16px;text-align:center}
@@ -299,7 +308,7 @@ body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.pho
 @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 #menu:not(.hidden){animation:pin .16s ease-out}
 #fly:not(.hidden){animation:pin .18s ease-out}
-#contracts:not(.hidden),#probs:not(.hidden){animation:pinR .2s ease-out}
+#contracts:not(.hidden){animation:pinR .2s ease-out}
 #modal:not(.hidden)>*{animation:cardIn .24s cubic-bezier(.3,1.4,.5,1)}
 button:active:not(:disabled){transform:scale(.96)}
 .tool,.card,.bigbtn,.iconbtn,.seg button,#menu button{transition:transform .1s,background .15s,color .15s}
@@ -377,6 +386,41 @@ table.fleet small{color:var(--muted);font-weight:800}
 .fhp{display:inline-block;width:56px;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;vertical-align:middle;margin-right:6px}.fhp i{display:block;height:100%;border-radius:99px}
 .fhp.ok i{background:var(--good)}.fhp.warn i{background:#e0a23c}.fhp.bad i{background:#c0392b}
 body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{background:#2f3d31}
+
+/* point 133: compact UI mode (Menu → Settings → Compact UI): smaller panels, buttons and text, more map */
+body.compact{--r:14px}
+body.compact #topL{top:8px;left:8px;height:42px;gap:10px;padding:5px 12px 5px 6px}
+body.compact #logo{width:30px;height:30px;border-radius:10px}
+body.compact .stat b{font-size:16px}body.compact .stat small{font-size:10px}body.compact .vsep{height:22px}
+body.compact .repw{min-width:62px}
+body.compact #topR{top:8px;right:8px;gap:6px}
+body.compact .seg{height:42px;padding:4px;gap:2px}body.compact .seg button{width:30px;height:34px;border-radius:10px}
+body.compact .bigbtn{height:42px;padding:0 12px 0 10px;font-size:13.5px;gap:7px}body.compact .bigbtn .dot{top:6px;right:6px}
+body.compact .iconbtn{width:42px;height:42px}
+body.compact #goal{top:8px;padding:7px 12px 8px}body.compact #goal .t{font-size:14px;margin:1px 0 4px}body.compact #goal .k{font-size:10px}
+body.compact .gi{font-size:12px}body.compact #goal .gmore{margin-top:3px;font-size:11px}
+body.compact #dockWrap{bottom:8px;gap:6px}
+body.compact #dock{padding:4px;gap:2px}
+body.compact .tool{width:60px;height:48px;font-size:11px;border-radius:11px}body.compact .tool svg{width:20px;height:20px}
+body.compact .tool kbd{top:3px;right:4px;font-size:8px}body.compact .dsep{height:30px;margin:0 2px}
+body.compact #fly{max-width:min(calc(100vw - 20px),720px);padding:6px 6px 3px;gap:5px}
+body.compact .card{width:92px;padding:6px 6px 7px;border-radius:11px}body.compact .card img{height:54px}
+body.compact .card .n{font-size:12px}body.compact .card .c{font-size:11px}body.compact .card .s{font-size:10.5px}
+body.compact .flyArr{height:50px;width:28px}body.compact .flyArr.l{margin-right:-33px}body.compact .flyArr.r{margin-left:-33px}
+body.compact #hint{padding:6px 12px;font-size:12px;gap:10px}
+body.compact #insp{right:8px;top:calc(58px + var(--conH,0px));width:280px;padding:12px;max-height:calc(100vh - 140px - var(--conH,0px))}
+body.compact .ih img{width:44px;height:44px;border-radius:11px}body.compact .ih .n{font-size:16px}
+body.compact .st{margin:8px 0 3px;padding:7px 9px;font-size:12px}body.compact .sec{margin-top:10px}
+body.compact .row{font-size:12px;margin:4px 0}body.compact .btn{height:36px;font-size:13px}
+body.compact #contracts{right:8px;top:58px;width:270px;padding:8px 10px 10px}
+body.compact .ct{padding:6px 8px;font-size:12px}
+body.compact #menu{top:56px;right:8px}
+body.compact #menu button{padding:7px 10px;font-size:13px}
+body.compact #mini{left:8px;bottom:8px;padding:4px}body.compact #minicv{width:144px;height:96px}
+body.compact #toasts{top:58px;left:8px;gap:6px}body.compact .toast{padding:7px 12px;font-size:13px;max-width:320px}
+body.compact #tipcard{left:8px;width:300px;padding:10px 12px 10px}body.compact #tipcard .tt{font-size:14px}body.compact #tipcard .tx{font-size:12.5px;margin-top:6px}
+body.compact .sheet{padding:16px 18px 18px}body.compact .sheet h2{font-size:20px}
+@media (max-width:1540px){body.compact #goal{top:58px}body.compact #insp{top:calc(116px + var(--conH,0px))}body.compact #contracts{top:116px}}
 </style>
 </head>
 <body>
@@ -403,21 +447,26 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
   </div>
   <button class="bigbtn panel" id="btnResearch" title="Research (U)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg><span>Research</span><i class="dot hidden"></i></button>
   <button class="iconbtn panel" id="btnLedger" title="Ledger and statistics (L, T)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
-  <button class="iconbtn panel" id="btnProb" title="Problems"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg><i class="cnt hidden">0</i></button>
+  <button class="iconbtn panel" id="btnProb" title="Warnings (K)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg><i class="cnt hidden">0</i></button>
   <button class="iconbtn panel" id="btnLog" title="Event log (E)" style="position:relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span id="evBadge" class="evbadge hidden">0</span></button>
   <button class="iconbtn panel" id="btnMenu" title="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 <div id="menu" class="panel hidden">
-  <button id="mHelp">Wiki · how to play <kbd>H</kbd></button>
-  <button id="mSound">Sound: on</button>
-  <button id="mSave">Save now</button>
+  <h5 class="mh">Gameplay</h5>
   <button id="mLedger">Ledger and statistics <kbd>L</kbd></button>
-    <button id="mFleet">Fleet <kbd>F</kbd></button>
+  <button id="mFleet">Fleet <kbd>F</kbd></button>
   <button id="mRoutes">Truck routes <kbd>G</kbd></button>
+  <h5 class="mh">Game</h5>
+  <button id="mSave">Save now</button>
   <button id="mToFree" class="hidden">Continue in free play</button>
   <button id="mRescue" class="hidden">Open rescued save</button>
   <button id="mNew">New campaign</button>
   <button id="mFree">Free play…</button>
+  <h5 class="mh">Settings</h5>
+  <button id="mSound">Sound: on</button>
+  <div id="mSetEnd"></div>
+  <h5 class="mh">Help</h5>
+  <button id="mHelp">Wiki · how to play <kbd>H</kbd></button>
 </div>
 
 <div id="dockWrap">
@@ -429,7 +478,6 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
 <aside id="insp" class="panel hidden"></aside>
 <div id="mini" class="panel"><canvas id="minicv" width="192" height="128"></canvas></div>
 <div id="contracts" class="panel hidden"></div>
-<div id="probs" class="panel hidden"></div>
 <div id="toasts"></div>
 <div id="tip" class="hidden"></div>
 <div id="modal" class="hidden"></div>

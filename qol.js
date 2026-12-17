@@ -216,28 +216,92 @@ function hazardProblems() {
   }
   return out;
 }
+// ---------- 135. warnings screen (was the small problems popup) ----------
+// A full screen with filters by severity, type and region, a search box and grouping, so a late-game
+// network with dozens of warnings can be sorted quickly. Opened from the top-bar button or K.
+const PROB_SEV = [[3, 'Emergency'], [2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
+const PROB_TYPES = [
+  ['town', 'Towns', '🏘', '🏚🚨🏘'], ['link', 'Not connected', '🔗', '🔗'], ['trucks', 'Trucks and depots', '🚚', '🚚⏳'],
+  ['broke', 'Breakdowns', '🔧', '🔧'], ['inputs', 'Missing inputs', '⏸', '⏸'], ['roads', 'Roads and traffic', '🚧', '🚧🛠🪨🏔🌨🚦'],
+  ['hazard', 'Hazards', '🔥', '🔥⛏❄'], ['spoil', 'Spoiling', '🦠', '🦠'], ['storage', 'Storage full', '📦', '📦'],
+];
+const probType = p => { for (const t of PROB_TYPES) if (t[3].includes(p.ico)) return t[0]; return 'other'; };
+const probTypeName = k => (PROB_TYPES.find(t => t[0] === k) || [0, 'Other'])[1];
+function probReg(p) {
+  if (p.tile != null) return W.reg[p.tile] || 0;
+  const b = BY.get(p.id); return b ? W.reg[idx(b.x, b.y)] || 0 : 0;
+}
+const probRegName = r => r && REGIONS[r] ? REGIONS[r].name : 'No region';
+const PRF = { sev: -1, type: 'all', reg: -1, q: '', group: 'sev' };
 let probOpen = false, probT = 0, probList = [];
+function probMatch(p, skip) {
+  if (skip !== 'sev' && PRF.sev >= 0 && p.sev !== PRF.sev) return false;
+  if (skip !== 'type' && PRF.type !== 'all' && p.ty !== PRF.type) return false;
+  if (skip !== 'reg' && PRF.reg >= 0 && p.reg !== PRF.reg) return false;
+  if (PRF.q) { const q = PRF.q.toLowerCase(); if (!(p.t + ' ' + p.m + ' ' + probRegName(p.reg) + ' ' + probTypeName(p.ty)).toLowerCase().includes(q)) return false; }
+  return true;
+}
 function renderProblems(force) {
   probT -= .2; if (probT > 0 && !force) return; probT = 1;
   probList = collectProblems();
+  for (const p of probList) { p.ty = probType(p); p.reg = probReg(p); }
   const btn = $('btnProb'); if (!btn) return;
   const n = probList.filter(p => p.sev > 0).length;
   btn.querySelector('.cnt').textContent = n; btn.querySelector('.cnt').classList.toggle('hidden', !n);
   btn.classList.toggle('urgent', probList.some(p => p.sev >= 2)); // point 110: important warnings pulse
-  const el = $('probs');
-  if (!probOpen) { el.classList.add('hidden'); el._h = ''; return; }
-  el.classList.remove('hidden');
-  let h = `<h4>Problems · ${probList.length}</h4>`;
-  if (!probList.length) h += '<p class="muted">Everything is running smoothly.</p>';
-  const PRG = [[3, 'Emergency'], [2, 'Urgent'], [1, 'Needs attention'], [0, 'Minor']];
-  let shown = 0;
-  for (const [sv, name] of PRG) {
-    const l = probList.filter(p => p.sev === sv).slice(0, Math.max(0, 40 - shown)); if (!l.length) continue; shown += l.length;
-    h += `<div class="prg s${sv}">${name} · ${probList.filter(p => p.sev === sv).length}</div>` + l.map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"${p.tile != null ? ` data-tile="${p.tile}"` : ''}><span class="pi">${p.ico}</span><span><b>${p.t}</b><br><span class="muted">${p.m}</span></span></button>`).join('');
-  }
-  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+  const m = $('modal');
+  probOpen = !m.classList.contains('hidden') && m.dataset.kind === 'probs';
+  if (probOpen) renderProbScreen();
 }
-function toggleProblems() { probOpen = !probOpen; if (probOpen) { select(null); UIS.veh = null; $('menu').classList.add('hidden'); } HOOK.sound('click'); renderProblems(true); }
+function openProblems() {
+  const m = $('modal'); if (isBlocking()) return;
+  closeSidePanels(); select(null); UIS.veh = null;
+  m.classList.remove('hidden'); m.dataset.kind = 'probs'; m._h = 'probs';
+  m.innerHTML = `<div class="sheet panel ledger probsheet"><div class="ih"><div><h2>Warnings</h2><div class="sub" id="prsub"></div></div><button class="x" data-act="close">×</button></div>
+    <div class="evtools"><input id="prq" type="search" placeholder="Search warnings, buildings, towns…" value="${PRF.q.replace(/"/g, '&quot;')}" autocomplete="off">
+    <select id="prgrp"><option value="sev">Group by priority</option><option value="reg">Group by region</option><option value="type">Group by type</option></select></div>
+    <div id="prfil"></div><div id="probs"></div></div>`;
+  $('prgrp').value = PRF.group;
+  probOpen = true; m._ph = ''; renderProblems(true);
+}
+function toggleProblems() { HOOK.sound('click'); const m = $('modal'); if (!m.classList.contains('hidden') && m.dataset.kind === 'probs') { closeModal(); probOpen = false; } else openProblems(); }
+function probChips(attr, cur, opts) {
+  return opts.map(([k, t, n]) => `<button data-${attr}="${k}" class="${String(cur) === String(k) ? 'on' : ''}${n === 0 ? ' zero' : ''}">${t}${n != null ? ` <i>${n}</i>` : ''}</button>`).join('');
+}
+function renderProbScreen() {
+  const m = $('modal'), box = $('probs'), fil = $('prfil'); if (!box || !fil) return;
+  const L = probList, cnt = (skip, f) => L.filter(p => probMatch(p, skip) && f(p)).length;
+  const regs = [...new Set(L.map(p => p.reg))].sort((a, b) => (a || 99) - (b || 99));
+  if (PRF.reg >= 0 && !regs.includes(PRF.reg)) regs.push(PRF.reg);
+  const types = PROB_TYPES.map(t => t[0]).concat('other').filter(k => L.some(p => p.ty === k) || PRF.type === k);
+  let fh = `<div class="prrow"><span class="prl">Priority</span><div class="sgoods">${probChips('prsev', PRF.sev, [[-1, 'All', cnt('sev', () => 1)], ...PROB_SEV.map(([s, t]) => [s, t, cnt('sev', p => p.sev === s)])])}</div></div>`;
+  fh += `<div class="prrow"><span class="prl">Type</span><div class="sgoods">${probChips('prtype', PRF.type, [['all', 'All', cnt('type', () => 1)], ...types.map(k => { const t = PROB_TYPES.find(x => x[0] === k); return [k, (t ? t[2] + ' ' : '⚠ ') + probTypeName(k), cnt('type', p => p.ty === k)]; })])}</div></div>`;
+  fh += `<div class="prrow"><span class="prl">Region</span><div class="sgoods">${probChips('prreg', PRF.reg, [[-1, 'All regions', cnt('reg', () => 1)], ...regs.map(r => [r, probRegName(r), cnt('reg', p => p.reg === r)])])}</div></div>`;
+  const F = L.filter(p => probMatch(p));
+  const filtered = PRF.sev >= 0 || PRF.type !== 'all' || PRF.reg >= 0 || PRF.q;
+  const sub = `${L.length} warning${L.length === 1 ? '' : 's'} · ${L.filter(p => p.sev >= 2).length} urgent${filtered ? ` · showing ${F.length}` : ''}`;
+  let h = '';
+  if (!L.length) h = '<p class="muted" style="padding:14px 4px">Everything is running smoothly.</p>';
+  else if (!F.length) h = `<p class="muted" style="padding:14px 4px">No warnings match these filters. <button class="btn sm" data-prclear="1">Clear filters</button></p>`;
+  else {
+    let groups;
+    if (PRF.group === 'reg') groups = regs.map(r => [r, probRegName(r), F.filter(p => p.reg === r)]);
+    else if (PRF.group === 'type') groups = types.map(k => [k, probTypeName(k), F.filter(p => p.ty === k)]);
+    else groups = PROB_SEV.map(([s, t]) => [s, t, F.filter(p => p.sev === s)]);
+    if (PRF.group !== 'sev') groups.sort((a, b) => Math.max(-1, ...b[2].map(p => p.sev)) - Math.max(-1, ...a[2].map(p => p.sev)) || b[2].length - a[2].length);
+    let shown = 0;
+    for (const [k, name, l0] of groups) {
+      if (!l0.length || shown >= 300) continue;
+      const l = l0.slice(0, 300 - shown); shown += l.length;
+      const top = Math.max(...l0.map(p => p.sev));
+      h += `<div class="prg s${PRF.group === 'sev' ? k : top}">${name} · ${l0.length}</div><div class="prgrid">` + l.map(p => `<button class="pr s${p.sev}" data-pid="${p.id}"${p.tile != null ? ` data-tile="${p.tile}"` : ''}><span class="pi">${p.ico}</span><span class="pt"><b>${p.t}</b><br><span class="muted">${p.m}</span><span class="ptag">${PRF.group !== 'sev' ? `<i class="sv s${p.sev}">${PROB_SEV.find(s => s[0] === p.sev)[1]}</i>` : ''}${PRF.group !== 'reg' ? `<i>${probRegName(p.reg)}</i>` : ''}${PRF.group !== 'type' ? `<i>${probTypeName(p.ty)}</i>` : ''}</span></span></button>`).join('') + '</div>';
+    }
+    if (F.length > shown) h += `<p class="muted" style="padding:8px 4px">${F.length - shown} more · narrow the filters to see them.</p>`;
+  }
+  const key = fh + '|' + h + '|' + sub;
+  if (m._ph === key) return; m._ph = key;
+  fil.innerHTML = fh; box.innerHTML = h; $('prsub').textContent = sub;
+}
 
 // ---------- 44. photo mode (P) ----------
 let photoOn = false;
@@ -257,11 +321,22 @@ function initQoL() {
     else if (v === 'end') { const b = BY.get(+a.dataset.id); if (b) { focusOn(b); select(b.id); } }
   });
   $('btnProb').onclick = toggleProblems;
-  $('probs').addEventListener('click', e => {
+  $('modal').addEventListener('click', e => {
+    if ($('modal').dataset.kind !== 'probs') return;
+    const f = e.target.closest('[data-prsev],[data-prtype],[data-prreg],[data-prclear]');
+    if (f) {
+      const d = f.dataset;
+      if (d.prsev != null) PRF.sev = +d.prsev; else if (d.prtype != null) PRF.type = d.prtype; else if (d.prreg != null) PRF.reg = +d.prreg;
+      else { PRF.sev = -1; PRF.type = 'all'; PRF.reg = -1; PRF.q = ''; $('prq').value = ''; }
+      HOOK.sound('click'); renderProbScreen(); return;
+    }
     const a = e.target.closest('[data-pid]'); if (!a) return;
     const b = BY.get(+a.dataset.pid), ti = a.dataset.tile != null ? +a.dataset.tile : -1;
-    if (ti >= 0) { HOOK.sound('click'); glideTo((ti % MW + .5) * TS, (((ti / MW) | 0) + .5) * TS); cam.tz = Math.max(cam.tz, .8); return; } // point 110: road problems jump to the tile
-    if (!b) return;
-    HOOK.sound('click'); focusOn(b); cam.tz = Math.max(cam.tz, .8); select(b.id);
+    if (ti < 0 && !b) return;
+    HOOK.sound('click'); closeModal(); probOpen = false;
+    if (ti >= 0) { glideTo((ti % MW + .5) * TS, (((ti / MW) | 0) + .5) * TS); cam.tz = Math.max(cam.tz, .8); return; } // point 110: road problems jump to the tile
+    focusOn(b); cam.tz = Math.max(cam.tz, .8); select(b.id);
   });
+  $('modal').addEventListener('input', e => { if (e.target.id === 'prq') { PRF.q = e.target.value; renderProbScreen(); } });
+  $('modal').addEventListener('change', e => { if (e.target.id === 'prgrp') { PRF.group = e.target.value; renderProbScreen(); } });
 }
