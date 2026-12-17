@@ -163,8 +163,8 @@ function resStats(D) {
 function initStats() {
   $('modal').addEventListener('click', e => {
     const t = e.target.closest('[data-stab]'), gb = e.target.closest('[data-sgood]');
-    if (t || gb) { if (t) { statTab = t.dataset.stab; if (statTab !== 'led') statLast = statTab; } if (gb) statGood = gb.dataset.sgood; HOOK.sound('click'); $('modal')._h = ''; renderStats(); return; }
+    if (t || gb) { if (t) { statTab = t.dataset.stab; if (statTab !== 'led') statLast = statTab; } if (gb) statGood = gb.dataset.sgood; HOOK.sound('click'); renderStats(); if (t) { const sh = $('modal').querySelector('.ledger.stats'); if (sh) sh.scrollTop = 0; } return; } // point 132: swap content in place, no pop-in, same size
     const b = e.target.closest('[data-srange]'); if (!b) return;
-    const v = b.dataset.srange; statRange = isNaN(+v) ? v : +v; HOOK.sound('click'); $('modal')._h = ''; renderStats();
+    const v = b.dataset.srange; statRange = isNaN(+v) ? v : +v; HOOK.sound('click'); renderStats();
   });
 }
