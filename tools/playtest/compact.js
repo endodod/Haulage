@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
   await pg.click('#mCompact'); await pg.waitForTimeout(300);
   const s3 = await size();
   ok(!s3.on && s3.top === s0.top && s3.dock === s0.dock, 'turning it off restores the normal size', s3);
-  // point 135: Esc closes the topmost thing first, and opens the menu when nothing is open
+  // point 138: Esc closes the topmost thing first, and opens the menu when nothing is open
   const menuOpen = () => pg.evaluate(() => !document.getElementById('menu').classList.contains('hidden'));
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
   ok(!(await menuOpen()), 'Esc closes the open menu');

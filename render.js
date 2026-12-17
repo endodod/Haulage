@@ -1,7 +1,7 @@
 'use strict';
 // ======================= rendering =======================
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false }); // every frame paints the whole canvas, so the page needn't blend it
 let VW = 0, VH = 0, DPR = 1;
 const cam = { x: 39 * TS, y: 50 * TS, z: 1.1, tz: 1.1, ax: null, ay: null, sx: 0, sy: 0 };
 let TERRAIN = null;
@@ -14,10 +14,39 @@ const UIS = { linkType: null, mode: 'select', kind: null, dir: 0, hover: null, p
 // shadows, mist, critters, gardens, building shadows, falling snow, leaves and rain, dust and smoke)
 let LOWFX = (() => { try { return localStorage.getItem('lh_lowfx') === '1'; } catch (e) { return false; } })();
 const compZ = () => LOWFX ? 9 : COMP_Z;
+// low performance mode keeps the drawn ground (terrain with its baked roads and trees) in a screen-sized picture and
+// copies it while the camera stands still; it is redrawn when the camera, roads, buildings or seasons change, while
+// pieces are still missing, and at least once a second (building states, towns growing over trees)
+const terrBuf = { c: null, key: '', age: 0 };
+// every visible chunk is painted at the level TERRAIN.draw wants for this zoom (else it shows a stand-in this frame)
+function terrainReady(tx0, ty0, tx1, ty1, ppt) {
+  const L = TERRAIN.levels, want = ppt <= L[0].res * 1.6 ? 0 : ppt <= L[1].res * 1.6 ? 1 : 2, C = L[want].chunks, cols = TERRAIN.cols;
+  const cx0 = clamp(Math.floor(tx0 / CHUNK), 0, cols - 1), cx1 = clamp(Math.floor(tx1 / CHUNK), 0, cols - 1), cy0 = clamp(Math.floor(ty0 / CHUNK), 0, TERRAIN.rows - 1), cy1 = clamp(Math.floor(ty1 / CHUNK), 0, TERRAIN.rows - 1);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (!C[cy * cols + cx]) return false;
+  return true;
+}
+function drawTerrainCached(tx0, ty0, tx1, ty1, z, t, vis) {
+  let bh = S.bld.length;
+  for (const b of S.bld) { bh = (bh * 31 + (b.lvl | 0) * 977 + (b.dir | 0) * 13 + (b.mir ? 7 : 0) + (b.plots ? b.plots.reduce((n, p) => n + (p.on ? 1 : 0), 0) * 7919 : 0) + (b.lm ? 3 : 0)) | 0; }
+  const key = [bh, cam.x, cam.y, cam.z, cv.width, cv.height, typeof roadVersion !== 'undefined' ? roadVersion : 0, S.bld.length, compSnow, compSeason, treeAutumn, lockCh, typeof fogV === 'number' ? fogV : 0, S.research.paving ? 1 : 0, S.research.stonebridge ? 1 : 0].join();
+  const b = terrBuf;
+  if (!b.c) b.c = document.createElement('canvas');
+  if (b.key !== key || ++b.age > 30 || JUICE.born.size || !terrainReady(tx0, ty0, tx1, ty1, z * TS)) {
+    if (b.c.width !== cv.width || b.c.height !== cv.height) { b.c.width = cv.width; b.c.height = cv.height; }
+    const g = b.c.getContext('2d'); g.setTransform(ctx.getTransform());
+    g.fillStyle = '#70bed6'; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, b.c.width, b.c.height); g.restore();
+    g.imageSmoothingEnabled = true;
+    TERRAIN.draw(g, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
+    g.lineCap = 'round'; g.lineJoin = 'round'; drawBuildingsLayer(g, t, vis);
+    // a chunk still waiting for its composite: draw again next frame
+    b.key = compMissing.size || compBuilds ? '' : key; b.age = 0;
+  }
+  const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(b.c, 0, 0); ctx.setTransform(m);
+}
 function setLowFx(on) {
   LOWFX = !!on;
   try { localStorage.setItem('lh_lowfx', LOWFX ? '1' : '0'); } catch (e) { /* private mode */ }
-  resize(); bSpr.clear(); FX.length = 0;
+  resize(); bSpr.clear(); FX.length = 0; terrBuf.c = null;
   if (drawVignette.el) drawVignette.el.style.display = LOWFX ? 'none' : '';
   const b = document.getElementById('mLowFx'); if (b) b.innerHTML = `Low performance mode: ${LOWFX ? 'On' : 'Off'}`;
 }
@@ -673,6 +702,14 @@ function drawBuildingIcons(g, vis) {
 // ---------------- vehicles ----------------
 // opt.reefer: white insulated box with a blue stripe (45.C1); opt.long: extra box length for bigger trucks
 function drawTruckShape(g, x, y, ang, col, cargo, sc, alpha, opt) {
+  if (LOWFX) { // low performance mode: three plain rectangles, no shadow or lean
+    const ln = opt && opt.long || 0, bx = -8.5 - ln, bw = 11.5 + ln, s = sc || 1, c = Math.cos(ang) * s, sn = Math.sin(ang) * s, m = g.getTransform(), ga = g.globalAlpha;
+    g.transform(c, sn, -sn, c, x, y); if (alpha != null) g.globalAlpha = alpha;
+    g.fillStyle = opt && opt.reefer ? '#fdfdfb' : '#f6f1e7'; g.fillRect(bx, -4.5, bw, 9);
+    if (cargo && GOODS[cargo.g]) { g.fillStyle = GOODS[cargo.g].c; g.fillRect(bx + 1, -3.5, bw - 2, 7); }
+    g.fillStyle = col; g.fillRect(3, -4.5, 6, 9);
+    g.setTransform(m); g.globalAlpha = ga; return;
+  }
   g.save(); g.translate(x, y); g.rotate(ang); g.scale(sc || 1, sc || 1);
   if (alpha != null) g.globalAlpha = alpha;
   const ln = opt && opt.long || 0, bx = -8.5 - ln, bw = 11.5 + ln;
@@ -1225,7 +1262,7 @@ function drawBuildingSprite(g, b, t) {
   const key = b.kind + b.x + ',' + b.y + ',' + b.w + ',' + b.h + ',' + b.dir + (b.mir ? 'm' : '') + b.lvl + (b.color || '') + b.state + (b.lm ? 'L' : '') + sc;
   let e = bSpr.get(b.id);
   if (!e && bSprNew++ > 12) { drawBuilding(g, b, t, false); return; } // a dozen new sprites a frame; the rest draw live until their turn
-  if (!e || e.key !== key || (compFrame + b.id) % 6 === 0) {
+  if (!e || e.key !== key || (compFrame + b.id) % (LOWFX ? 30 : 6) === 0) {
     if (!e) { if (bSpr.size > S.bld.length * 2 + 20) bSpr.clear(); e = { c: document.createElement('canvas'), key: '' }; bSpr.set(b.id, e); }
     const cw = Math.ceil(w * sc), ch = Math.ceil(h * sc), gg = e.c.getContext('2d');
     if (e.c.width !== cw || e.c.height !== ch) { e.c.width = cw; e.c.height = ch; } else { gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, cw, ch); }
@@ -2058,10 +2095,24 @@ function drawPerf(rdt, ms) {
   ctx.fillStyle = 'rgba(40,35,30,.72)'; rr(ctx, VW - w - 12, VH - 34, w, 22, 8); ctx.fill();
   ctx.fillStyle = PERF.fps < 40 ? '#ffb4a0' : '#e9f5d8'; ctx.fillText(txt, VW - w - 4, VH - 19);
 }
+// buildings, town houses and landmarks; in low performance mode they are baked into the ground picture
+function drawBuildingsLayer(g, t, vis) {
+  if (cam.z < ICON_Z) drawBuildingIcons(g, vis); else for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(g, b, t);
+  for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) {
+    // 118.4: the next free plots past the last house (the town's edge) are gardens
+    let gl = cam.z >= ICON_Z && !LOWFX && townOpen(b) ? 10 : 0;
+    for (const p of b.plots) {
+      if (S.road[p.i] || (b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) continue;
+      if (p.on) { if (S.occ[p.i] === -1) drawHouse(g, p, t, b.lvl); }
+      else if (gl > 0) { gl--; if (!S.occ[p.i] && !S.rail[p.i]) drawGarden(g, p); }
+    }
+  }
+  for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(g, b, t); drawLandmark2(g, b, t); }
+}
 function render(t, rdt) {
   const perfT0 = performance.now();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#70bed6'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!LOWFX) { ctx.fillStyle = '#70bed6'; ctx.fillRect(0, 0, cv.width, cv.height); }
   const z = cam.z * DPR;
   ctx.setTransform(z, 0, 0, z, (VW / 2 - cam.x * cam.z) * DPR, (VH / 2 - cam.y * cam.z) * DPR);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -2072,9 +2123,11 @@ function render(t, rdt) {
   // while zooming, paint less per frame: smaller levels stand in until the camera settles
   updateLockMask(); if (typeof updateFogMask === 'function') updateFogMask();
   { const w = winterAmt(); compOn = cam.z < compZ(); compFrame++; compBuilds = 0; bSprNew = 0; compBudget = cam.z !== cam.tz ? 1 : 2; compMissing.clear(); compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
-  TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
-  if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
+  watchBuildings(t);
+  if (LOWFX) drawTerrainCached(tx0, ty0, tx1, ty1, z, t, vis);
+  else TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
+  if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
   drawOverlays(ctx);
   drawFog(ctx);
   if (!LOWFX) { drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1); drawShoreFoam(ctx, t); }
@@ -2086,20 +2139,9 @@ function render(t, rdt) {
   if (typeof drawJuncCtl === 'function') drawJuncCtl(ctx, t);
   if (typeof drawWear === 'function') drawWear(ctx); // point 58
   drawBelts(ctx, t);
-  watchBuildings(t);
   if (cam.z >= ICON_Z && !LOWFX) drawBuildingShadows(ctx, vis);
-  if (cam.z < ICON_Z) drawBuildingIcons(ctx, vis); else for (const b of S.bld) if (vis(b.x, b.y, b.w, b.h)) drawBuildingAnim(ctx, b, t);
+  if (!LOWFX) drawBuildingsLayer(ctx, t, vis);
   drawRival(ctx, t, vis);
-  for (const b of S.bld) if (b.kind === 'town' && vis(b.x - 6, b.y - 6, 13, 14)) {
-    // 118.4: the next free plots past the last house (the town's edge) are gardens
-    let gl = cam.z >= ICON_Z && !LOWFX && townOpen(b) ? 10 : 0;
-    for (const p of b.plots) {
-      if (S.road[p.i] || (b.lm && p.x >= b.x + 2 && p.x <= b.x + 3 && p.y >= b.y - 1 && p.y <= b.y + 1)) continue;
-      if (p.on) { if (S.occ[p.i] === -1) drawHouse(ctx, p, t, b.lvl); }
-      else if (gl > 0) { gl--; if (!S.occ[p.i] && !S.rail[p.i]) drawGarden(ctx, p); }
-    }
-  }
-  for (const b of S.bld) if (b.kind === 'town' && b.lm && vis(b.x - 2, b.y - 3, 6, 6)) { drawLandmark(ctx, b, t); drawLandmark2(ctx, b, t); }
   const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
   if (compOn || cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);
@@ -2123,7 +2165,7 @@ function render(t, rdt) {
   drawAirRoutes(ctx, t);
   for (const L of S.links) if (L.type === 'cable' && linkVis(L)) drawCable(ctx, L, t);
   for (const L of S.links) if (!linkVis(L)) continue; else if (L.type === 'air') drawPlane(ctx, L, t); else if (L.type === 'airship') drawAirship(ctx, L, t);
-  drawSunTint(ctx, tx0, ty0, tx1, ty1);
+  if (!LOWFX) drawSunTint(ctx, tx0, ty0, tx1, ty1);
   drawNight(ctx, tx0, ty0, tx1, ty1, t);
   // screen-space overlays
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);

@@ -16,8 +16,6 @@ function boot() {
   renderTop(); renderGoal(); renderContracts(); refreshDock();
   let last = performance.now(), uiT = 0, miniT = 0, saveT = 0, ledT = 0;
   function frame(now) {
-    // low performance mode (point 130): at most 30 frames a second; the skipped time carries over to the next frame
-    if (LOWFX && now - last < 30) { requestAnimationFrame(frame); return; }
     const rdt = Math.min(.1, (now - last) / 1000); last = now;
     stepCam(rdt);
     const sdt = rdt * SPEED;

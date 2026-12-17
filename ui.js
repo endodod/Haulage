@@ -227,7 +227,7 @@ function setMode(m, kind, keepCat) {
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
-// point 71: what a road drag builds. Buttons in the hint bar pick it; Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
+// point 71: what a road drag builds. Items in the Road bar pick it (point 95); Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
 const ROAD_KINDS = [['road', 'Road'], ['hw', 'Highway', 'Shift'], ['lane4', '4-lane', 'Ctrl'], ['fast', 'Fast lane', 'Ctrl+Shift'], ['oneway', 'One-way', 'Alt']];
 function roadKindFor(e) {
   if (e.altKey) return 'oneway'; // point 72
@@ -237,14 +237,12 @@ function roadKindFor(e) {
   return UIS.roadKind || 'road';
 }
 const roadPlan = (k, s, g) => k === 'oneway' ? planRoad(s, g) : k === 'hw' ? planHighway(s, g) : k === 'lane4' || k === 'fast' ? planLanes(s, g, k) : planRoad(s, g);
-function roadKindBar() {
-  const cost = { road: '', hw: '+' + fmt(HW_TILE), lane4: '+' + fmt(LANE4_TILE), fast: '+' + fmt(FAST_TILE), oneway: '' };
-  return `<span class="rkind">${ROAD_KINDS.filter(([k]) => (k !== 'lane4' || S.research.lanes4) && (k === 'road' || k === 'oneway' || S.research.highways)).map(([k, n, key]) => `<button data-rk="${k}" class="${(UIS.roadKind || 'road') === k ? 'on' : ''}" title="${key ? key + '-drag' : 'Plain road'}${cost[k] ? ' · ' + cost[k] + '/tile' : ''}">${n}</button>`).join('')}</span>`;
-}
+// point 137: the road kind buttons left the hint bar (each kind is its own item in the Road bar); the hint names the picked kind
+const roadKindName = () => { const k = UIS.roadKind || 'road', T = ROAD_KINDS.find(r => r[0] === k); return k === 'road' || !T ? 'Roads' : T[1]; };
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
+  if (m === 'road') s = `<b>${roadKindName()}</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><button class="hbtn${UIS.mir ? ' on' : ''}" data-mir="1" title="Mirror: puts the entrance on the other half of its side">⇋ Mirror <kbd>V</kbd></button><span>Right-click to finish</span>`; }
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Click a road, building or belt · drag a box to clear an area (Shift: roads only) · full refund</span><span>Right-click to finish</span>`;
@@ -932,6 +930,7 @@ function drawMini() {
 }
 
 // ---------- top bar ----------
+const CLOCK_PARTS = ['morning', 'midday', 'afternoon', 'evening', 'rush hour'];
 function renderTop() {
   if (typeof moneyTo === 'function') moneyTo(S.money); else $('money').textContent = fmt(S.money);
   $('money').classList.toggle('neg', S.money < 0);
@@ -939,7 +938,11 @@ function renderTop() {
   const ie = $('income'); ie.textContent = `+${fmt(inc)} / day`; ie.classList.toggle('pos', inc > 0); // point 108: 60 game seconds = 1 day
   const part = (S.t % DAY) / DAY;
   $('day').textContent = 'Day ' + dayNum();
-  $('clock').textContent = SEASONS[seasonIdx()] + ' · ' + (part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening') + (typeof rushNow === 'function' && rushNow() ? ' · rush hour' : '');
+  // point 136: the label keeps one width; hidden copies of every possible text share its grid cell, so the widest sets the size
+  const ck = $('clock');
+  if (!ck._v) { ck.innerHTML = '<span class="cv"></span>' + SEASONS.flatMap(se => CLOCK_PARTS.map(p => `<span class="cg" aria-hidden="true">${se} · ${p}</span>`)).join(''); ck._v = ck.firstChild; }
+  const ct = SEASONS[seasonIdx()] + ' · ' + (typeof rushNow === 'function' && rushNow() ? 'rush hour' : part < .25 ? 'morning' : part < .5 ? 'midday' : part < .75 ? 'afternoon' : 'evening');
+  if (ck._v.textContent !== ct) ck._v.textContent = ct;
   $('clock').classList.toggle('winter', isWinter());
   const r = Math.round(S.rep), re = $('rep');
   re.textContent = r; re.style.color = r < 25 ? 'var(--bad)' : r < 45 ? 'var(--warn)' : 'var(--good)';
@@ -1120,7 +1123,7 @@ function initInput() {
     if (e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) { KEYS.add(k); e.preventDefault(); return; }
-    if (k === 'escape') { if (!closeTopUI() && $('modal').classList.contains('hidden')) $('btnMenu').click(); } // point 135: Esc with nothing open opens the menu
+    if (k === 'escape') { if (!closeTopUI() && $('modal').classList.contains('hidden')) $('btnMenu').click(); } // point 138: Esc with nothing open opens the menu
     else if (k === 'h' && $('modal').dataset.kind === 'wiki' && !$('modal').classList.contains('hidden')) closeModal();
     else if (k === 'k' && $('modal').dataset.kind === 'probs' && !$('modal').classList.contains('hidden')) toggleProblems();
     else if (!$('modal').classList.contains('hidden')) return;
@@ -1332,7 +1335,6 @@ function startNew(mode, rival) {
   else openWelcome();
 }
 // point 71: road kind buttons in the hint bar
-$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); refreshDock(); });
 
 // point 126: what a remove box covers. Buildings touching the box (not towns or town sites), belts with a tile
 // in it, and road tiles in it (a building's entrance only when that building goes too). only = roads only.

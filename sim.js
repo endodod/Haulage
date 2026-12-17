@@ -819,6 +819,26 @@ function checkTrucksAfterRoadChange() {
   }
 }
 
+// trucks bucketed by 64 px cells once a tick, so a truck only checks the trucks around it for the one in front
+// (it was every truck against every truck: 460 trucks at triple speed made 19 million checks a second).
+// Candidates come back in S.trucks order, so the result is the same as the full scan.
+const TG_CELL = 64; let truckGrid = new Map(), tgOrder = new Map();
+function buildTruckGrid() {
+  truckGrid.clear(); tgOrder.clear();
+  S.trucks.forEach((o, n) => {
+    if (o.state === 'home') return;
+    tgOrder.set(o, n);
+    const k = Math.floor(o.y / TG_CELL) * 4096 + Math.floor(o.x / TG_CELL);
+    const c = truckGrid.get(k); if (c) c.push(o); else truckGrid.set(k, [o]);
+  });
+}
+function trucksNear(tr) {
+  if (!tgOrder.size && S.trucks.length) return S.trucks; // called outside a tick
+  const cx = Math.floor(tr.x / TG_CELL), cy = Math.floor(tr.y / TG_CELL), out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = truckGrid.get((cy + dy) * 4096 + cx + dx); if (c) for (const o of c) out.push(o); }
+  if (out.length > 1) out.sort((a, b) => tgOrder.get(a) - tgOrder.get(b));
+  return out;
+}
 function updateTruck(tr, dt) {
   if (tr.state === 'home') return;
   if (tr.state === 'load' || tr.state === 'unload') {
@@ -852,7 +872,7 @@ function updateTruck(tr, dt) {
   // Two trucks that wait for each other are a deadlock straight away: the older one goes first.
   tr.by = 0;
   if ((tr.pass || 0) > 0) tr.pass -= dt;
-  else for (const o of S.trucks) {
+  else for (const o of trucksNear(tr)) {
     if (o === tr || o.state === 'home') continue;
     const dx = o.x - tr.x, dy = o.y - tr.y, ahead = dx * hx + dy * hy;
     if (ahead <= 0 || ahead > 26) continue;
@@ -2101,6 +2121,7 @@ function tick(dt) {
     }
   }
   owCheck(); congestTick(); juncTick(dt);
+  buildTruckGrid();
   for (const tr of S.trucks) updateTruck(tr, dt);
   for (const L of S.links) updateLink(L, dt);
   beltTick(dt); fuelTick(); logisticsTick(dt);

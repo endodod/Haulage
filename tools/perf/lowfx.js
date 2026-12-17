@@ -4,7 +4,7 @@
 // Run from tools/perf with the game served on :8765: node lowfx.js
 const { chromium } = require('playwright'); const fs = require('fs');
 (async () => {
-  const save = fs.readFileSync(__dirname + '/big.json', 'utf8');
+  const save = fs.readFileSync(__dirname + '/' + (process.argv[2] || 'big.json'), 'utf8');
   const key = /SAVE_KEY = '([^']+)'/.exec(fs.readFileSync(__dirname + '/../../sim.js', 'utf8'))[1];
   const br = await chromium.launch();
   const res = {};
