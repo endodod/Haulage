@@ -271,11 +271,12 @@ a.wl:hover{border-bottom-style:solid}
 .ledger{width:min(860px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow-y:auto}
 .lg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
 #btnProb{position:relative}#btnProb.urgent{color:var(--bad);animation:probPulse 1.6s ease-in-out infinite}@keyframes probPulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,0)}50%{box-shadow:0 0 0 5px rgba(192,57,43,.28)}}#btnProb .cnt{position:absolute;top:6px;right:5px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font:900 11px Nunito,sans-serif;display:grid;place-items:center;padding:0 4px;font-style:normal}
-#probs{position:fixed;top:74px;right:14px;width:300px;max-height:calc(100vh - 200px);overflow-y:auto;padding:10px;z-index:9}
-#probs h4{margin:2px 4px 8px;font-size:11px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.probsheet .prrow{display:flex;gap:10px;align-items:baseline;margin-top:6px}.probsheet .prl{flex:0 0 58px;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}.probsheet .prrow .sgoods{margin-top:0}.probsheet .sgoods button i{font-style:normal;opacity:.65;margin-left:2px}.probsheet .sgoods button.zero{opacity:.45}
+#probs{margin-top:8px}#probs .prgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:2px 8px}
 #probs .pr{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;padding:7px 8px;border-radius:10px;font-size:12.5px;line-height:1.3}
-#probs .prg{margin:8px 4px 2px;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}#probs .prg.s3{color:#fff;background:var(--bad);border-radius:6px;padding:2px 6px}#probs .pr.s3 b{color:var(--bad)}#probs .prg.s2{color:var(--bad)}#probs .prg.s1{color:var(--accent-d)}#probs .pr:hover{background:var(--panel2)}#probs .pi{font-size:16px;width:20px}#probs .pr.s2 b{color:var(--bad)}
-body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.photo #insp,body.photo #mini,body.photo #contracts,body.photo #probs,body.photo #menu,body.photo #tip{display:none!important}
+#probs .prg{margin:12px 4px 4px;font-size:10.5px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}#probs .prg.s3{color:#fff;background:var(--bad);border-radius:6px;padding:2px 6px;display:inline-block}#probs .pr.s3 b{color:var(--bad)}#probs .prg.s2{color:var(--bad)}#probs .prg.s1{color:var(--accent-d)}#probs .pr:hover{background:var(--panel2)}#probs .pi{font-size:16px;width:20px}#probs .pr.s2 b{color:var(--bad)}
+#probs .ptag{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}#probs .ptag i{font-style:normal;font-size:10.5px;font-weight:800;color:var(--muted);background:var(--panel2);border-radius:5px;padding:0 5px}#probs .ptag i.sv.s3,#probs .ptag i.sv.s2{color:#fff;background:var(--bad)}#probs .ptag i.sv.s1{color:var(--accent-d)}
+body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.photo #insp,body.photo #mini,body.photo #contracts,body.photo #menu,body.photo #tip{display:none!important}
 .srange{margin:4px 0 2px;max-width:560px}
 .gl.rgoal{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
 .evbadge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#e0765a;color:#fff;font-size:10px;font-weight:900;line-height:16px;text-align:center}
@@ -302,7 +303,7 @@ body.photo #topL,body.photo #topR,body.photo #goal,body.photo #dockWrap,body.pho
 @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
 #menu:not(.hidden){animation:pin .16s ease-out}
 #fly:not(.hidden){animation:pin .18s ease-out}
-#contracts:not(.hidden),#probs:not(.hidden){animation:pinR .2s ease-out}
+#contracts:not(.hidden){animation:pinR .2s ease-out}
 #modal:not(.hidden)>*{animation:cardIn .24s cubic-bezier(.3,1.4,.5,1)}
 button:active:not(:disabled){transform:scale(.96)}
 .tool,.card,.bigbtn,.iconbtn,.seg button,#menu button{transition:transform .1s,background .15s,color .15s}
@@ -406,7 +407,7 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
   </div>
   <button class="bigbtn panel" id="btnResearch" title="Research (U)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg><span>Research</span><i class="dot hidden"></i></button>
   <button class="iconbtn panel" id="btnLedger" title="Ledger and statistics (L, T)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button>
-  <button class="iconbtn panel" id="btnProb" title="Problems"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg><i class="cnt hidden">0</i></button>
+  <button class="iconbtn panel" id="btnProb" title="Warnings (K)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg><i class="cnt hidden">0</i></button>
   <button class="iconbtn panel" id="btnLog" title="Event log (E)" style="position:relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span id="evBadge" class="evbadge hidden">0</span></button>
   <button class="iconbtn panel" id="btnMenu" title="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
@@ -432,7 +433,6 @@ body.dark .fst.over{background:#4a2c28;color:#ffb3a8}body.dark .fst.ok{backgroun
 <aside id="insp" class="panel hidden"></aside>
 <div id="mini" class="panel"><canvas id="minicv" width="192" height="128"></canvas></div>
 <div id="contracts" class="panel hidden"></div>
-<div id="probs" class="panel hidden"></div>
 <div id="toasts"></div>
 <div id="tip" class="hidden"></div>
 <div id="modal" class="hidden"></div>

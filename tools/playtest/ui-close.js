@@ -20,9 +20,9 @@ const fs = require('fs');
   ok(!st0 && await hidden('modal'), 'right-click closes the statistics screen');
   // problems
   await pg.click('#btnProb'); await pg.waitForTimeout(200);
-  const p0 = await hidden('probs');
+  const p0 = await pg.evaluate(() => document.getElementById('modal').dataset.kind);
   await pg.mouse.click(720, 450, { button: 'right' }); await pg.waitForTimeout(200);
-  ok(!p0 && await hidden('probs'), 'right-click closes the problems list');
+  ok(p0 === 'probs' && await hidden('modal'), 'right-click closes the warnings screen');
   // build selection
   await pg.keyboard.press('2'); await pg.waitForTimeout(200);
   const f0 = await hidden('fly');
@@ -39,8 +39,8 @@ const fs = require('fs');
     const f = gat('farm', 'millbrook');
     const f2 = gat('farm', 'millbrook'); f2.state = 'full';
     const L = collectProblems(); const a = L.find(p => p.id === f.id), b = L.find(p => p.id === f2.id);
-    probOpen = true; renderProblems(true);
-    return { a: a && a.sev, b: b && b.sev, heads: [...document.querySelectorAll('#probs .prg')].map(e => e.textContent) };
+    openProblems(); const heads = [...document.querySelectorAll('#probs .prg')].map(e => e.textContent); closeModal();
+    return { a: a && a.sev, b: b && b.sev, heads };
   });
   ok(r.a === 2 && r.heads.some(h => h.startsWith('Urgent')), 'unconnected building is listed under Urgent', r);
   // point 88: chapter 1 bricks and planks are separate goals; an older save's ticks shift along
@@ -56,13 +56,13 @@ const fs = require('fs');
   ok(dep === 0, 'a full depot (all trucks busy) is a minor problem', dep);
   // point 89: opening a panel closes the others
   const ov = await pg.evaluate(() => {
-    const mb = H.T('millbrook'), hid = id => document.getElementById(id).classList.contains('hidden');
-    select(null); if (!probOpen) toggleProblems(); const a = hid('probs');
-    select(mb.id); const b = [hid('probs'), hid('insp')];
-    toggleProblems(); const c = [hid('probs'), hid('insp')];
-    openStats(); return new Promise(r => setTimeout(() => { const d = hid('probs'); closeModal(); r({ a, b, c, d }); }, 50));
+    const mb = H.T('millbrook'), m = document.getElementById('modal'), kind = () => m.classList.contains('hidden') ? '' : m.dataset.kind, hid = id => document.getElementById(id).classList.contains('hidden');
+    select(mb.id); const a = hid('insp');
+    toggleProblems(); const b = [kind(), hid('insp')];
+    toggleProblems(); const c = kind();
+    toggleProblems(); openStats(); return new Promise(r => setTimeout(() => { const d = kind(); closeModal(); r({ a, b, c, d }); }, 50));
   });
-  ok(!ov.a && ov.b[0] && !ov.b[1] && !ov.c[0] && ov.c[1] && ov.d, 'town panel closes problems, problems close the panel, a screen closes problems', ov);
+  ok(!ov.a && ov.b[0] === 'probs' && ov.b[1] && ov.c === '' && ov.d === 'stats', 'warnings screen closes the panel, toggles shut, a screen replaces it', ov);
   // point 91: wants for goods you can't make yet don't hurt happiness or show as problems
   const lk = await pg.evaluate(() => { const mb = H.T('millbrook'); mb.lvl = 3; mb.served = 1; mb.stock = { bread: 13, bricks: 10, planks: 5 }; mb.got = {};
     const a = [happiness(mb), buildingStatus(mb).t, collectProblems().some(p => p.id === mb.id)];
@@ -76,8 +76,9 @@ const fs = require('fs');
   ok(sv.from && sv.from.length === 1 && sv.to && sv.to.length === 1 && sv.ui === 2, 'old single service list maps to pick-up and delivery; panel shows both', sv);
   // point 93: a town out of a good it was getting is an Emergency; never-delivered goods stay under Needs attention
   const em = await pg.evaluate(() => { const mb = H.T('millbrook'); mb.lvl = 2; mb.served = 1; mb.stock = { bread: 3 }; mb.got = { bricks: 1 }; mb.neg = 0;
-    const p = collectProblems().find(x => x.id === mb.id); probOpen = true; renderProblems(true);
-    return { sev: p && p.sev, m: p && p.m, head: document.querySelector('#probs .prg') && document.querySelector('#probs .prg').textContent }; });
+    const p = collectProblems().find(x => x.id === mb.id); openProblems();
+    const head = document.querySelector('#probs .prg') && document.querySelector('#probs .prg').textContent; closeModal();
+    return { sev: p && p.sev, m: p && p.m, head }; });
   ok(em.sev === 3 && /Ran out of Bricks/.test(em.m) && /also short of Planks/.test(em.m) && /^Emergency/.test(em.head), 'town that ran out of a good it got is an Emergency', em);
   // point 95: mirrored buildings put the entrance on the other half of the side; copy and save keep it
   const mr = await pg.evaluate(() => { S.money = 1e5; const mb = H.T('millbrook');

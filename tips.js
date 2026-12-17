@@ -34,7 +34,7 @@ const CH_TIPS = {
     ['River barges', 'The Lakelands sit behind a chain of lakes. Research <b>River Barges</b>, place River Docks on banks, and link them. Barges are slow and cheap to run, and carry big loads.'],
     ['Town streets', 'From now on, road tiles on or next to town land are town streets: trucks just passing through drive at 80% speed. Trucks delivering to that town aren’t slowed. A bypass round a town pays off.'],
     ['Road wear', 'Busy roads now wear out. Worn roads show potholes and slow trucks down. A <b>Road Crew</b> (Logistics) repairs every road around it.'],
-    ['Older towns need you too', 'Towns outside the current chapter’s region slowly decline if they go without the goods they want for days. The problems list warns you before a town shrinks.'],
+    ['Older towns need you too', 'Towns outside the current chapter’s region slowly decline if they go without the goods they want for days. The warnings screen (K) warns you before a town shrinks.'],
     ['Junctions and the road goal', 'Road tiles with 3 or 4 road neighbours are junctions and slow trucks down. <b>Traffic Control</b> research adds roundabouts, lights and priority signs. Each chapter now has a bonus road goal for fast-moving traffic; the traffic view (<kbd>M</kbd>) shows where trucks get stuck.'],
   ],
   4: [

@@ -159,7 +159,7 @@ const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) fai
   const pb = await ev(() => ({ n: H.G.collectProblems().length, badge: document.querySelector('#btnProb .cnt').textContent }));
   ok(pb.n > 0 && +pb.badge > 0, 'problems found and badge shows a count: ' + JSON.stringify(pb));
   await pg.click('#btnProb'); await pg.waitForTimeout(300);
-  ok(await ev(() => !document.getElementById('probs').classList.contains('hidden') && document.querySelectorAll('#probs [data-pid]').length > 0), 'problems panel lists entries');
+  ok(await ev(() => document.getElementById('modal').dataset.kind === 'probs' && document.querySelectorAll('#probs [data-pid]').length > 0), 'warnings screen lists entries');
   await pg.screenshot({ path: 'v_problems.png' });
   const pid = await ev(() => +document.querySelector('#probs [data-pid]').dataset.pid);
   await pg.click('#probs [data-pid]'); await pg.waitForTimeout(200);
