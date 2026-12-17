@@ -227,7 +227,7 @@ function setMode(m, kind, keepCat) {
   cv.style.cursor = m === 'select' ? 'default' : 'crosshair';
   refreshDock(); updateHint();
 }
-// point 71: what a road drag builds. Buttons in the hint bar pick it; Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
+// point 71: what a road drag builds. Items in the Road bar pick it (point 95); Shift = highway, Ctrl = 4-lane, Ctrl+Shift = fast lane
 const ROAD_KINDS = [['road', 'Road'], ['hw', 'Highway', 'Shift'], ['lane4', '4-lane', 'Ctrl'], ['fast', 'Fast lane', 'Ctrl+Shift'], ['oneway', 'One-way', 'Alt']];
 function roadKindFor(e) {
   if (e.altKey) return 'oneway'; // point 72
@@ -237,14 +237,12 @@ function roadKindFor(e) {
   return UIS.roadKind || 'road';
 }
 const roadPlan = (k, s, g) => k === 'oneway' ? planRoad(s, g) : k === 'hw' ? planHighway(s, g) : k === 'lane4' || k === 'fast' ? planLanes(s, g, k) : planRoad(s, g);
-function roadKindBar() {
-  const cost = { road: '', hw: '+' + fmt(HW_TILE), lane4: '+' + fmt(LANE4_TILE), fast: '+' + fmt(FAST_TILE), oneway: '' };
-  return `<span class="rkind">${ROAD_KINDS.filter(([k]) => (k !== 'lane4' || S.research.lanes4) && (k === 'road' || k === 'oneway' || S.research.highways)).map(([k, n, key]) => `<button data-rk="${k}" class="${(UIS.roadKind || 'road') === k ? 'on' : ''}" title="${key ? key + '-drag' : 'Plain road'}${cost[k] ? ' · ' + cost[k] + '/tile' : ''}">${n}</button>`).join('')}</span>`;
-}
+// point 137: the road kind buttons left the hint bar (each kind is its own item in the Road bar); the hint names the picked kind
+const roadKindName = () => { const k = UIS.roadKind || 'road', T = ROAD_KINDS.find(r => r[0] === k); return k === 'road' || !T ? 'Roads' : T[1]; };
 function updateHint() {
   const h = $('hint'); let s = '';
   const m = UIS.mode;
-  if (m === 'road') s = `<b>Roads</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span>${roadKindBar()}<span>Right-click to finish</span>`;
+  if (m === 'road') s = `<b>${roadKindName()}</b><span>Drag to build · ${fmt(10)}/tile · bridges ${fmt(45)}/tile${S.research.tunnels ? ' · tunnels ' + fmt(90) : ''}</span><span>Right-click to finish</span>`;
   else if (m === 'build') { const K = KINDS[UIS.kind]; s = `<b>${K.name}${UIS.copy ? ' · copy' : ''}</b><span>${fmt(K.cost)}</span><span><kbd>R</kbd> rotate entrance</span><button class="hbtn${UIS.mir ? ' on' : ''}" data-mir="1" title="Mirror: puts the entrance on the other half of its side">⇋ Mirror <kbd>V</kbd></button><span>Right-click to finish</span>`; }
   else if (m === 'jctl') { const T = ROAD_TOOLS.find(t => t.k === UIS.jctl); s = `<b>${T.n}</b><span>${fmt(T.k === 'ra' ? RA_COST : T.k === 'tl' ? TL_COST : PR_COST)} · click a junction</span><span>Right-click to finish</span>`; }
   else if (m === 'doze') s = `<b>Remove</b><span>Click a road, building or belt · drag a box to clear an area (Shift: roads only) · full refund</span><span>Right-click to finish</span>`;
@@ -1335,7 +1333,6 @@ function startNew(mode, rival) {
   else openWelcome();
 }
 // point 71: road kind buttons in the hint bar
-$('hint').addEventListener('pointerdown', e => { const b = e.target.closest('[data-rk]'); if (!b) return; e.stopPropagation(); UIS.roadKind = b.dataset.rk; updateHint(); refreshDock(); });
 
 // point 126: what a remove box covers. Buildings touching the box (not towns or town sites), belts with a tile
 // in it, and road tiles in it (a building's entrance only when that building goes too). only = roads only.
