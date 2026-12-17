@@ -18,12 +18,21 @@ const { chromium } = require('playwright');
   await pg.click('#mLowFx'); await pg.waitForTimeout(300);
   const s1 = await st();
   ok(s1.low && s1.dpr === 1 && s1.cw === 1440 && /On/.test(s1.label) && s1.vig === 'none', 'menu button turns it on: 1 px per screen pixel, no vignette', s1);
-  // frames are capped at 30 a second and the game keeps ticking
+  // the game keeps ticking and drawing
   const r = await pg.evaluate(async () => {
     __game.setSpeed(1); const t0 = __game.S.t; let n = 0; const r0 = window.render; window.render = function () { n++; return r0.apply(this, arguments); };
     await new Promise(r => setTimeout(r, 2000)); window.render = r0; return { fps: n / 2, dt: __game.S.t - t0 };
   });
-  ok(r.fps <= 33 && r.dt > 1.5, 'at most 30 frames a second, game time still runs', r);
+  ok(r.fps > 20 && r.dt > 1.5, 'frames are drawn and game time runs', r);
+  // the ground picture is reused while the camera stands still, and redrawn when a building is placed
+  const c = await pg.evaluate(async () => {
+    const { S } = __game; const t = S.bld.find(b => b.kind === 'town'); __game.cam.x = (t.x + 2) * TS; __game.cam.y = (t.y + 2) * TS; __game.cam.z = __game.cam.tz = 1;
+    await new Promise(r => setTimeout(r, 600)); const k0 = terrBuf.key; await new Promise(r => setTimeout(r, 200)); const same = terrBuf.key === k0 && k0 !== '';
+    S.money = 1e6; let placed = null;
+    for (let dy = -8; dy < 8 && !placed; dy++) for (let dx = -8; dx < 8 && !placed; dx++) if (__game.canPlace('depot', t.x + dx, t.y + dy, 0).ok) placed = __game.placeBuilding('depot', t.x + dx, t.y + dy, 0);
+    await new Promise(r => setTimeout(r, 300)); return { same, placed: !!placed, changed: terrBuf.key !== k0 };
+  });
+  ok(c.same && c.placed && c.changed, 'cached ground reused while still, redrawn after placing a building', c);
   // every zoom draws without errors
   for (const z of [2, 1.2, .7, .45, .3, .2]) { await pg.evaluate(z => { __game.cam.z = __game.cam.tz = z; }, z); await pg.waitForTimeout(400); }
   await pg.reload();
