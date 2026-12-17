@@ -123,7 +123,7 @@ const CHAL_BEST_KEY = 'haulage.challengeBest';
 function chalBest() { try { return JSON.parse(localStorage.getItem(CHAL_BEST_KEY)) || {}; } catch (e) { return {}; } }
 function challengesHTML() {
   const best = chalBest();
-  return `<div class="sub" style="margin:12px 0 4px"><b>Challenges</b> · short one-off games on the same map</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${CHALLENGES.map(C => `<button class="btn ghost" data-act="chal" data-id="${C.id}" style="display:block;height:auto;padding:8px 10px;text-align:left;line-height:1.25"><b>${C.name}</b><br><span style="font-size:11.5px;font-weight:normal">${C.desc} ${C.days} days.</span>${best[C.id] != null ? `<br><span style="font-size:11.5px;color:var(--accent-d)">🏆 Best: ${best[C.id]} days</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="sub chalhd" style="margin:12px 0 4px"><b>Challenges</b> · short one-off games on the same map</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${CHALLENGES.map(C => `<button class="btn ghost" data-act="chal" data-id="${C.id}" style="display:block;height:auto;padding:8px 10px;text-align:left;line-height:1.25"><b>${C.name}</b><br><span style="font-size:11.5px;font-weight:normal">${C.desc} ${C.days} days.</span>${best[C.id] != null ? `<br><span style="font-size:11.5px;color:var(--accent-d)">🏆 Best: ${best[C.id]} days</span>` : ''}</button>`).join('')}</div>`;
 }
 function welcomeExtrasHTML() { return challengesHTML() + achievementsHTML(); }
 
