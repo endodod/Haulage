@@ -46,8 +46,16 @@ function svgChart(days, lines, bars, opt) {
     s += `<polyline points="${pts}" fill="none" stroke="${L.c}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
     if (n <= 40) L.v.forEach((v, i) => { s += `<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="transparent"><title>${dayLbl(days[i])}: ${L.name} ${L.fmt ? L.fmt(v) : v}</title></circle>`; });
   }
-  const step = Math.max(1, Math.ceil(n / 7));
-  days.forEach((d, i) => { if (i % step === 0) s += `<text x="${Math.min(X(i), W - 40)}" y="${Hh + 14}" class="tx">${n > 10 && W < 400 ? d.d : 'Day ' + d.d}</text>`; });
+  // day labels, placed from the right so the newest stays readable; a label that would touch the one to its right is
+  // skipped (10px bold text is about 6 units a character). The live entry says "Today", not its day number again.
+  const step = Math.max(1, Math.ceil(n / 7)), short = n > 10 && W < 400, lab = [];
+  days.forEach((d, i) => { if (i % step === 0 || i === n - 1) lab.push([i, d.live ? 'Today' : short ? String(d.d) : 'Day ' + d.d]); });
+  let right = W + 8;
+  for (let k = lab.length - 1; k >= 0; k--) {
+    const [i, t] = lab[k], w = t.length * 6, cx = clamp(X(i), w / 2, W - w / 2);
+    if (cx + w / 2 > right - 6) continue;
+    s += `<text x="${cx.toFixed(1)}" y="${Hh + 14}" class="tx" text-anchor="middle">${t}</text>`; right = cx - w / 2;
+  }
   s += `<text x="${W - 4}" y="10" class="tx" text-anchor="end">${opt && opt.fmt ? opt.fmt(hi) : Math.round(hi)}</text>`;
   return s + '</svg>';
 }
