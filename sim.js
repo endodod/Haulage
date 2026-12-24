@@ -5,7 +5,9 @@ const BY = new Map();
 let comp = new Int32Array(MW * MH).fill(-1);
 let entOf = new Int32Array(MW * MH);
 let netsDirty = true, roadVersion = 0, bldVersion = 0;
-const fieldCache = new Map(), FIELD_CACHE_MAX = 120; // distance fields are MW*MH ints each: keep the 120 most recently used
+// distance fields are MW*MH 16-bit ints (75 KB) each. Job search reads the field of every source and sink on the network,
+// so the cache holds one per building side (point 139: a cap of 120 made a big late game rebuild them all the time)
+const fieldCache = new Map(), fieldMax = () => Math.min(800, Math.max(120, S.bld.length * 2 + 40)), fieldQ = new Int32Array(MW * MH);
 const HOOK = { toast() {}, float() {}, sound() {}, changed() {}, gameOver() {}, victory() {}, chapter() {} };
 const LANE = 5.5, ACC = 70, BLOCK_T = 2.5, PASS_T = 1.5;
 // point 111: every depot has the same colour and every warehouse its own (KINDS roof); they carry numbers (#1, #2 ...) instead
@@ -400,9 +402,9 @@ function field(b, side) {
   const out = side === 'out' && hasExit(b), key = out ? -b.id : b.id, e0 = out ? b.ent2 : b.ent;
   let f = fieldCache.get(key);
   if (f) { fieldCache.delete(key); fieldCache.set(key, f); return f; } // most recently used last
-  if (fieldCache.size >= FIELD_CACHE_MAX) fieldCache.delete(fieldCache.keys().next().value);
-  f = new Int32Array(MW * MH).fill(-1);
-  const q = new Int32Array(MW * MH); let h = 0, t = 0;
+  let old = null; while (fieldCache.size >= fieldMax()) { const k0 = fieldCache.keys().next().value; old = fieldCache.get(k0); fieldCache.delete(k0); }
+  f = (old || new Int16Array(MW * MH)).fill(-1);
+  const q = fieldQ; let h = 0, t = 0;
   if (S.road[e0]) { f[e0] = 0; q[t++] = e0; }
   while (h < t) {
     const j = q[h++], x = j % MW, y = (j / MW) | 0;
@@ -821,23 +823,25 @@ function checkTrucksAfterRoadChange() {
 
 // trucks bucketed by 64 px cells once a tick, so a truck only checks the trucks around it for the one in front
 // (it was every truck against every truck: 460 trucks at triple speed made 19 million checks a second).
-// Candidates come back in S.trucks order, so the result is the same as the full scan.
-const TG_CELL = 64; let truckGrid = new Map(), tgOrder = new Map();
+// tr.by is the truck in front that is latest in S.trucks order (tgn), as the full scan in that order found it.
+const TG_CELL = 64; let truckGrid = new Map(), tgN = 0;
 function buildTruckGrid() {
-  truckGrid.clear(); tgOrder.clear();
+  for (const c of truckGrid.values()) c.length = 0; // keep the cell arrays from tick to tick
+  tgN = 0;
   S.trucks.forEach((o, n) => {
     if (o.state === 'home') return;
-    tgOrder.set(o, n);
+    o.tgn = n; tgN++;
     const k = Math.floor(o.y / TG_CELL) * 4096 + Math.floor(o.x / TG_CELL);
     const c = truckGrid.get(k); if (c) c.push(o); else truckGrid.set(k, [o]);
   });
+  if (truckGrid.size > 4 * tgN + 64) for (const [k, c] of truckGrid) if (!c.length) truckGrid.delete(k);
 }
+const tgOut = [];
 function trucksNear(tr) {
-  if (!tgOrder.size && S.trucks.length) return S.trucks; // called outside a tick
-  const cx = Math.floor(tr.x / TG_CELL), cy = Math.floor(tr.y / TG_CELL), out = [];
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = truckGrid.get((cy + dy) * 4096 + cx + dx); if (c) for (const o of c) out.push(o); }
-  if (out.length > 1) out.sort((a, b) => tgOrder.get(a) - tgOrder.get(b));
-  return out;
+  if (!tgN && S.trucks.length) return S.trucks; // called outside a tick
+  const cx = Math.floor(tr.x / TG_CELL), cy = Math.floor(tr.y / TG_CELL), out = tgOut; out.length = 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = truckGrid.get((cy + dy) * 4096 + cx + dx); if (c) for (let i = 0; i < c.length; i++) out.push(c[i]); }
+  return out; // shared array: read it before the next call
 }
 function updateTruck(tr, dt) {
   if (tr.state === 'home') return;
@@ -857,7 +861,7 @@ function updateTruck(tr, dt) {
   }
   const N = p.X.length;
   if (N < 2) return arrive(tr);
-  let vmax = truckSpeed() * (() => { const d = BY.get(tr.depot); return d ? DEP_LV.speed[d.lvl - 1] || 1 : 1; })();
+  const dep0 = BY.get(tr.depot); let vmax = truckSpeed() * (dep0 ? DEP_LV.speed[dep0.lvl - 1] || 1 : 1);
   let sl = 1; for (let k = tr.seg; k < Math.min(N, tr.seg + 4); k++) sl = Math.min(sl, p.SL[k]);
   const tm = congestMult(tr) * junctionMult(tr); // traffic: busy roads and junctions (points 28, 69)
   vmax *= sl * truckEnvMult(tr) * tm * (typeof laneMult === 'function' ? laneMult(tr) : 1) * (typeof streetMult === 'function' ? streetMult(tr) : 1) * (typeof heavyMult === 'function' ? heavyMult(tr) * wearMult(tr) : 1);
@@ -870,9 +874,10 @@ function updateTruck(tr, dt) {
   // lasted one frame, so they crept forward a fraction of a pixel every few seconds and looked stuck.
   const hx = Math.cos(tr.ang), hy = Math.sin(tr.ang);
   // Two trucks that wait for each other are a deadlock straight away: the older one goes first.
-  tr.by = 0;
+  tr.by = 0; let byN = -1, on = 0;
   if ((tr.pass || 0) > 0) tr.pass -= dt;
   else for (const o of trucksNear(tr)) {
+    const oN = tgN ? o.tgn : on++;
     if (o === tr || o.state === 'home') continue;
     const dx = o.x - tr.x, dy = o.y - tr.y, ahead = dx * hx + dy * hy;
     if (ahead <= 0 || ahead > 26) continue;
@@ -880,7 +885,7 @@ function updateTruck(tr, dt) {
     if (Math.cos(o.ang - tr.ang) < .3) continue;
     if (o.by === tr.id && tr.id < o.id) continue;
     const lim = Math.max(0, (ahead - 17) * 4);
-    if (lim < 1) tr.by = o.id;
+    if (lim < 1 && oN > byN) { tr.by = o.id; byN = oN; }
     vmax = Math.min(vmax, lim);
   }
   if (vfree > 1) trafStat(tr, Math.min(1, vmax / vfree), dt); // road score (point 73)

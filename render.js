@@ -43,15 +43,87 @@ function drawTerrainCached(tx0, ty0, tx1, ty1, z, t, vis) {
   }
   const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(b.c, 0, 0); ctx.setTransform(m);
 }
+// point 139: normal mode keeps the still ground (terrain, overlays, fog, shore foam, rails, roads, potholes, building
+// shadows and trees) in a picture a margin larger than the screen. Panning shifts the picture and paints only the
+// strips that came into view; zooming stretches it for a few frames; it is repainted whole when what it shows changes
+// (groundKey) and every 10 s; while terrain chunks are still being painted it shows their stand-ins and is repainted
+// whenever another chunk is done. Anything new drawn under the buildings must go into groundKey or wait up to 10 s.
+const gBuf = { c: null, c2: null, key: '', part: false, s: 0, ox: 0, oy: 0, n: 0, at: 0 }, GB_M = 192;
+function groundKey() {
+  let h = S.bld.length;
+  for (const b of S.bld) if (b.plots) for (const p of b.plots) if (p.on) h = (h * 31 + p.i) | 0;
+  let ws = 0; if (typeof wornSet !== 'undefined' && S.wear) for (const i of wornSet) ws = (ws * 31 + i * 7 + Math.min(5, (S.wear[i] || 0) / WEAR_MAX * 5 | 0)) | 0;
+  return [h, roadVersion, bldVersion, S.links.length, lockCh, typeof fogV === 'number' ? fogV : 0, S.seen ? 1 : 0, compOn ? 1 : 0, compSnow, compSeason, treeAutumn ? 1 : 0, Math.round(winterAmt() * 16), S.research.paving ? 1 : 0, S.research.stonebridge ? 1 : 0, ws, TERRAIN.shore && TERRAIN.shore.done ? 1 : 0, gBuf.part ? TERRAIN.levels.reduce((n, L) => n + L.chunks.reduce((m, c) => m + (c ? 1 : 0), 0), 0) : 0, cv.width, cv.height].join();
+}
+// paint the ground layers into g (its transform maps world to the picture) for world tiles [tx0, tx1] x [ty0, ty1]
+function paintGround(g, tx0, ty0, tx1, ty1, ppt, budget) {
+  const sv = [VIS.tx0, VIS.ty0, VIS.tx1, VIS.ty1]; VIS.tx0 = tx0; VIS.ty0 = ty0; VIS.tx1 = tx1; VIS.ty1 = ty1;
+  const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
+  g.imageSmoothingEnabled = true;
+  TERRAIN.draw(g, tx0, ty0, tx1, ty1, budget, ppt, compositeChunk);
+  drawOverlays(g); drawFog(g);
+  drawShoreFoam(g, 0);
+  drawRails(g); drawRoads(g);
+  if (typeof drawWear === 'function') drawWear(g);
+  if (cam.z >= ICON_Z) drawBuildingShadows(g, vis);
+  if (compOn || cam.z >= .26) drawTrees(g, tx0, ty0, tx1, ty1, winterAmt() > .5);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  [VIS.tx0, VIS.ty0, VIS.tx1, VIS.ty1] = sv;
+}
+// paint the picture region [px0, px1) x [py0, py1) (picture pixels); false when some of it is still missing
+function paintGroundRect(c, px0, py0, px1, py1) {
+  const g = c.getContext('2d'), s = gBuf.s, ox = gBuf.ox, oy = gBuf.oy;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(px0, py0, px1 - px0, py1 - py0); g.clip();
+  g.fillStyle = '#70bed6'; g.fillRect(px0, py0, px1 - px0, py1 - py0);
+  g.setTransform(s, 0, 0, s, -ox * s, -oy * s);
+  const tx0 = Math.floor((ox + px0 / s) / TS) - 2, ty0 = Math.floor((oy + py0 / s) / TS) - 2, tx1 = Math.ceil((ox + px1 / s) / TS) + 2, ty1 = Math.ceil((oy + py1 / s) / TS) + 2;
+  compMissing.clear();
+  paintGround(g, tx0, ty0, tx1, ty1, s * TS, cam.z !== cam.tz ? 4 : 10);
+  g.restore();
+  return !compMissing.size && terrainReady(tx0, ty0, tx1, ty1, s * TS);
+}
+function drawGroundCached(t) {
+  const B = gBuf, W0 = cv.width, H0 = cv.height, BW = W0 + 2 * GB_M, BH = H0 + 2 * GB_M, s = cam.z * DPR;
+  if (!B.c) { B.c = document.createElement('canvas'); B.c2 = document.createElement('canvas'); }
+  const key = groundKey(), now = performance.now();
+  // where the picture's top-left pixel lands on the canvas at its own zoom
+  const dx = (B.ox - cam.x) * B.s + W0 / 2, dy = (B.oy - cam.y) * B.s + H0 / 2;
+  let full = B.key !== key || B.c.width !== BW || B.c.height !== BH || now - B.at > 1e4;
+  if (!full && B.s !== s) {
+    // zooming: stretch the picture while it still covers the screen, repaint every 8th frame and once the camera settles
+    const r = s / B.s, sx0 = (cam.x - W0 / 2 / s), sy0 = (cam.y - H0 / 2 / s), sx1 = sx0 + W0 / s, sy1 = sy0 + H0 / s;
+    const cover = sx0 >= B.ox && sy0 >= B.oy && sx1 <= B.ox + BW / B.s && sy1 <= B.oy + BH / B.s;
+    if (cam.z === cam.tz || !cover || ++B.n > 8 || r < .8 || r > 1.25) full = true;
+    else { ctx.drawImage(B.c, B.ox, B.oy, BW / B.s, BH / B.s); return; }
+  }
+  if (full) {
+    if (B.c.width !== BW || B.c.height !== BH) { B.c.width = BW; B.c.height = BH; }
+    B.s = s; B.ox = cam.x - (W0 / 2 + GB_M) / s; B.oy = cam.y - (H0 / 2 + GB_M) / s; B.n = 0; B.at = now;
+    B.key = key; B.part = !paintGroundRect(B.c, 0, 0, BW, BH);
+  } else if (dx > 0 || dy > 0 || dx + BW < W0 || dy + BH < H0) {
+    // panned past the margin: shift by whole pixels into the spare picture and paint the uncovered strips
+    const kx = Math.round(-GB_M - dx), ky = Math.round(-GB_M - dy);
+    if (Math.abs(kx) >= BW || Math.abs(ky) >= BH) { B.key = ''; return drawGroundCached(t); }
+    const c = B.c2; if (c.width !== BW || c.height !== BH) { c.width = BW; c.height = BH; }
+    const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(B.c, -kx, -ky);
+    B.ox += kx / s; B.oy += ky / s; B.c2 = B.c; B.c = c;
+    let ok = true;
+    if (kx > 0) ok = paintGroundRect(c, BW - kx, 0, BW, BH) && ok; else if (kx < 0) ok = paintGroundRect(c, 0, 0, -kx, BH) && ok;
+    if (ky > 0) ok = paintGroundRect(c, 0, BH - ky, BW, BH) && ok; else if (ky < 0) ok = paintGroundRect(c, 0, 0, BW, -ky) && ok;
+    if (!ok) B.part = true;
+  }
+  const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(B.c, Math.round((B.ox - cam.x) * s + W0 / 2), Math.round((B.oy - cam.y) * s + H0 / 2)); ctx.setTransform(m);
+}
 function setLowFx(on) {
   LOWFX = !!on;
   try { localStorage.setItem('lh_lowfx', LOWFX ? '1' : '0'); } catch (e) { /* private mode */ }
-  resize(); bSpr.clear(); FX.length = 0; terrBuf.c = null;
+  resize(); bSpr.clear(); FX.length = 0; terrBuf.c = null; gBuf.c = null;
   if (drawVignette.el) drawVignette.el.style.display = LOWFX ? 'none' : '';
   const b = document.getElementById('mLowFx'); if (b) b.innerHTML = `Low performance mode: ${LOWFX ? 'On' : 'Off'}`;
 }
 function resize() {
-  DPR = LOWFX ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  DPR = LOWFX ? 1 : Math.min(1.5, window.devicePixelRatio || 1); // point 139: at most 1.5 canvas pixels per screen pixel (2 cost 78% more pixel work)
   VW = window.innerWidth; VH = window.innerHeight;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
 }
@@ -1248,7 +1320,7 @@ function bounceAt(b, t) {
 }
 function drawBuildingAnim(g, b, t) {
   const s = bounceAt(b, t);
-  if (!s && cam.z < compZ() && b.id != null) { drawBuildingSprite(g, b, t); return; }
+  if (!s && b.id != null) { drawBuildingSprite(g, b, t); return; } // point 139: sprites at every zoom
   if (!s) { drawBuilding(g, b, t, false); return; }
   const cx = (b.x + b.w / 2) * TS, by = (b.y + b.h) * TS;
   g.save(); g.translate(cx, by); g.scale(s[0], s[1]); g.translate(-cx, -by); drawBuilding(g, b, t, false); g.restore();
@@ -1258,7 +1330,7 @@ function drawBuildingAnim(g, b, t) {
 // detailed drawing costs a sixth; a change of shape, level, colour or state repaints it at once
 const bSpr = new Map(); let bSprNew = 0;
 function drawBuildingSprite(g, b, t) {
-  const zd = cam.z * DPR, sc = zd <= .5 ? .5 : zd <= 1 || !LOWFX ? 1 : zd <= 1.5 ? 1.5 : 2, M = TS * .75, x0 = b.x * TS - M, y0 = b.y * TS - M, w = b.w * TS + 2 * M, h = b.h * TS + 2 * M;
+  const zd = cam.z * DPR, sc = zd <= .5 ? .5 : zd <= 1 ? 1 : zd <= 1.5 ? 1.5 : 2, M = TS * .75, x0 = b.x * TS - M, y0 = b.y * TS - M, w = b.w * TS + 2 * M, h = b.h * TS + 2 * M;
   const key = b.kind + b.x + ',' + b.y + ',' + b.w + ',' + b.h + ',' + b.dir + (b.mir ? 'm' : '') + b.lvl + (b.color || '') + b.state + (b.lm ? 'L' : '') + sc;
   let e = bSpr.get(b.id);
   if (!e && bSprNew++ > 12) { drawBuilding(g, b, t, false); return; } // a dozen new sprites a frame; the rest draw live until their turn
@@ -2115,7 +2187,7 @@ function render(t, rdt) {
   if (!LOWFX) { ctx.fillStyle = '#70bed6'; ctx.fillRect(0, 0, cv.width, cv.height); }
   const z = cam.z * DPR;
   ctx.setTransform(z, 0, 0, z, (VW / 2 - cam.x * cam.z) * DPR, (VH / 2 - cam.y * cam.z) * DPR);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; // point 139: plain bilinear; 'high' cost a lot on big maps
   // visible tile window
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
   const tx0 = Math.floor(wx0 / TS) - 2, ty0 = Math.floor(wy0 / TS) - 2, tx1 = Math.ceil(wx1 / TS) + 2, ty1 = Math.ceil(wy1 / TS) + 2;
@@ -2125,26 +2197,24 @@ function render(t, rdt) {
   { const w = winterAmt(); compOn = cam.z < compZ(); compFrame++; compBuilds = 0; bSprNew = 0; compBudget = cam.z !== cam.tz ? 1 : 2; compMissing.clear(); compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   watchBuildings(t);
+  // point 139: in normal mode the ground, roads, rails, shadows and trees come from the ground picture (drawGroundCached)
   if (LOWFX) drawTerrainCached(tx0, ty0, tx1, ty1, z, t, vis);
-  else TERRAIN.draw(ctx, tx0, ty0, tx1, ty1, cam.z !== cam.tz ? 4 : 10, z * TS, compositeChunk);
+  else drawGroundCached(t);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);
-  drawOverlays(ctx);
-  drawFog(ctx);
-  if (!LOWFX) { drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1); drawShoreFoam(ctx, t); }
+  if (LOWFX) { drawOverlays(ctx); drawFog(ctx); }
+  else drawWaterGlints(ctx, t, tx0, ty0, tx1, ty1);
   drawSeaRoutes(ctx, t);
   drawPipes(ctx, t);
   for (const L of S.links) if ((L.type === 'sea' || L.type === 'river') && linkVis(L)) drawShip(ctx, L, t);
-  drawRails(ctx);
-  drawRoads(ctx); drawOneWay(ctx); // one-way arrows (point 72, roads.js)
+  if (LOWFX) { drawRails(ctx); drawRoads(ctx); }
+  drawOneWay(ctx); // one-way arrows (point 72, roads.js)
   if (typeof drawJuncCtl === 'function') drawJuncCtl(ctx, t);
-  if (typeof drawWear === 'function') drawWear(ctx); // point 58
+  if (LOWFX && typeof drawWear === 'function') drawWear(ctx); // point 58
   drawBelts(ctx, t);
-  if (cam.z >= ICON_Z && !LOWFX) drawBuildingShadows(ctx, vis);
   if (!LOWFX) drawBuildingsLayer(ctx, t, vis);
   drawRival(ctx, t, vis);
-  const snowy = winterAmt() > .5;
   // trees are specks below this zoom; the big map has thousands of them
-  if (compOn || cam.z >= .26) drawTrees(ctx, tx0, ty0, tx1, ty1, snowy);
+  if (LOWFX && (compOn || cam.z >= .26)) drawTrees(ctx, tx0, ty0, tx1, ty1, winterAmt() > .5);
   for (const tr of S.trucks) {
     if (tr.state === 'home' || tr.x < tx0 * TS || tr.x > tx1 * TS || tr.y < ty0 * TS || tr.y > ty1 * TS) continue;
     const dep = BY.get(tr.depot);
