@@ -2,9 +2,13 @@
 // ======================= boot & loop =======================
 function boot() {
   resize();
+  // point 141: a new seeded game (or a switch back to the campaign map) reloads the page with the seed waiting here
+  let pend = null; try { pend = JSON.parse(localStorage.getItem('lh_pendingMap') || 'null'); localStorage.removeItem('lh_pendingMap'); } catch (e) { pend = null; }
+  seedMap(pend ? pend.seed | 0 : savedSeed());
   genWorld();
   TERRAIN = makeTerrain();
-  const loaded = loadGame();
+  if (pend) { clearSaves(); newGame(pend.mode, pend.rival); saveGame(); saveCheckpoint(); }
+  const loaded = !!pend || loadGame();
   if (!loaded) newGame();
   initUI();
   initTips();
@@ -12,6 +16,7 @@ function boot() {
   if (typeof initStory === 'function') initStory();
   focusChapter();
   if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound(), loadFailed); }
+  else if (pend) { if (pend.mode === 'free') HOOK.toast(`<b>Free play${pend.rival ? ' with ' + RIVAL : ''}${WSEED ? ', map seed ' + WSEED : ''}.</b> Everything is open — start wherever you like.`, 'big'); else openWelcome(); }
   else if (S.over) HOOK.gameOver('reputation hit zero');
   $('loading').remove();
   renderTop(); renderGoal(); renderContracts(); refreshDock();

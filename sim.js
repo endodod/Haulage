@@ -2155,7 +2155,7 @@ function serialize() {
   const roads = []; for (let i = 0; i < MW * MH; i++) if (S.road[i]) roads.push(i);
   const hw = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] >= 2) hw.push(i);
   const hw4 = []; for (let i = 0; i < MW * MH; i++) if (S.road[i] === 3) hw4.push(i);
-  const data = { v: SAVE_V, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
+  const data = { v: SAVE_V, seed: WSEED, stats: S.stats, roads, rc: roads.map(i => S.rc[i]), rcv: 2, hw, hw4,
     bld: S.bld.map(b => ({ id: b.id, kind: b.kind, x: b.x, y: b.y, dir: b.dir, mir: b.mir || 0, lvl: b.lvl, out: b.out, inp: b.inp, store: b.store, sendQ: b.sendQ, recv: b.recv, stock: b.stock, pts: b.pts, spent: b.spent, made: b.made, town: b.town, prog: b.prog, busy: b.busy, prio: b.prio, mode: b.mode, served: b.served, got: b.got, wShort: b.wShort, wTot: b.wTot, lm: b.lm, skip: b.skip, reefer: b.reefer || 0, express: b.express || null, fuel: b.fuel || 0, from: b.from || null, to: b.to || null, hub: b.hub || 0, num: b.num || 0, ent2: hasExit(b) ? b.ent2 : undefined, tb: b.kind === 'depot' ? S.trucks.filter(t => t.depot === b.id).map(t => Math.round(t.born || 0)) : undefined, ...econSave(b), ...chainsSave(b), ...(typeof harderSave === 'function' ? harderSave(b) : {}) })),
     links: S.links.map(L => ({ type: L.type, a: L.a, b: L.b, stops: L.stops, loop: L.loop ? 1 : 0, cost: L.cost, paid: L.paid || 0, cargo: L.veh.cargo, veh: { s: L.veh.s, end: L.veh.end, at: L.veh.at || 0, tank: L.veh.tank, dest: L.veh.dest || {}, state: L.veh.state, timer: L.veh.timer, born: L.veh.born || 0 } })) };
   for (const k of SCALARS) data[k] = S[k];
@@ -2186,6 +2186,12 @@ function rescueOpen() {
 }
 function clearSaves() { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(CKPT_KEY); } catch (e) { /* ignore */ } }
 function deserialize(data) {
+  // point 141: a save made on another map needs that map: keep it as the current save and reload
+  if ((data.seed | 0) !== WSEED) {
+    if (typeof location === 'undefined') return false;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { return false; }
+    location.reload(); return true;
+  }
   try {
     newGame(data.mode);
     S.bld.length = 0; BY.clear(); S.occ.fill(0); S.road.fill(0); S.rc.fill(0); entOf.fill(0); S.trucks.length = 0; S.depotN = 0;

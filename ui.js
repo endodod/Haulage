@@ -852,6 +852,7 @@ HOOK.victory = () => {
 function openFreeMenu() {
   showModal('free', `<div class="sheet panel welcome"><h2>Free play</h2><div class="sub">The whole map is open from day one, every research topic is available and there are no deadlines. Grow every town to its top level and raise all seven landmarks. This replaces your current game.</div>
   <div class="steps"><div class="step"><b class="n">⚑</b><div><b>Rival hauler.</b> ${RIVAL} competes for contracts: they snap up offers you leave lying around and race you to deliver accepted ones. Contracts pay 25% more to make up for it.</div></div></div>
+  <div class="steps"><div class="step"><b class="n">🎲</b><div><b>Map.</b> <label><input type="radio" name="mapk" value="0"${WSEED ? '' : ' checked'}> The hand-made map</label> <label><input type="radio" name="mapk" value="1"${WSEED ? ' checked' : ''}> A generated map, seed <input id="seedIn" type="text" maxlength="24" size="10" value="${WSEED || randomSeed()}" style="font:inherit;width:9em"></label> <button class="btn ghost" data-act="seedRnd" style="height:28px;padding:0 10px">🎲 New</button><div class="h">The same seed always gives the same map: towns, deposits, rivers and coasts move, the regions stay. Words work as seeds too.${WSEED ? ' This game’s seed: <b>' + WSEED + '</b>.' : ''}</div></div></div></div>
   <div class="r3"><button class="btn" data-act="free0">Free play</button><button class="btn" data-act="free1">Free play with a rival</button><button class="btn ghost" data-act="close">Cancel</button></div></div>`);
 }
 function initModal() {
@@ -865,7 +866,8 @@ function initModal() {
     if (a && a.dataset.act === 'repay') { repay(); renderLedger(); renderTop(); return; }
     if (a && a.dataset.act === 'retry') { const m = $('modal'); m.dataset.kind = ''; closeModal(); FX.length = 0; select(null); setMode('select'); retryChapter(); setSpeed(1); saveGame(); focusChapter(); HOOK.toast(`Retrying chapter ${S.chapter}`, 'big'); return; }
     if (a && a.dataset.act === 'newc') { const m = $('modal'); m.dataset.kind = ''; closeModal(); setSpeed(1); startNew(); return; }
-    if (a && (a.dataset.act === 'free0' || a.dataset.act === 'free1')) { closeModal(); setSpeed(1); startNew('free', a.dataset.act === 'free1'); return; }
+    if (a && a.dataset.act === 'seedRnd') { $('seedIn').value = randomSeed(); const g = document.querySelector('#modal input[name=mapk][value="1"]'); if (g) g.checked = true; return; }
+    if (a && (a.dataset.act === 'free0' || a.dataset.act === 'free1')) { const gen = document.querySelector('#modal input[name=mapk]:checked'), seed = gen && gen.value === '1' ? seedOf($('seedIn').value) : 0; closeModal(); setSpeed(1); startNew('free', a.dataset.act === 'free1', seed); return; }
     if (a && a.dataset.act === 'tofree') { closeModal(); enterFreePlay(false); HOOK.toast('<b>Free play.</b> No deadlines — grow every town and build all seven landmarks.', 'big'); return; }
     const r = e.target.closest('[data-r]'); if (r) { if (doResearch(r.dataset.r)) { resJust = r.dataset.r; setTimeout(() => { resJust = null; }, 1200); } renderResearch(true); refreshDock(); updateHint(); }
   });
@@ -1327,7 +1329,12 @@ function initUI() {
   document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) $('menu').classList.add('hidden'); });
   window.addEventListener('resize', () => { resize(); clampCam(); placeGoal($('goal')); });
 }
-function startNew(mode, rival) {
+function startNew(mode, rival, seed) {
+  seed = mode === 'free' ? seed | 0 : 0;
+  if (seed !== WSEED) { // another map: made fresh on a reload (main.js)
+    saveGame(); try { localStorage.setItem('lh_pendingMap', JSON.stringify({ mode, rival: !!rival, seed })); } catch (e) { return; }
+    location.reload(); return;
+  }
   clearSaves(); newGame(mode, rival); select(null); setMode('select'); FX.length = 0;
   focusChapter();
   saveGame(); saveCheckpoint();

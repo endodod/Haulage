@@ -40,13 +40,55 @@ function regionSd(R, fx, fy) {
 }
 const REGION_DEF = {};
 
+// ---------- point 141: seeded maps ----------
+// WSEED 0 is the hand-made campaign map. Any other seed keeps the same regions, ridges, cliffs and sea
+// channels (so every barrier and link still works), but gives new coasts, hills, rivers, lakes, and
+// moves every town and deposit to a random spot in its own region. The same seed always gives the same map.
+let WSEED = 0;
+const MAP0 = JSON.parse(JSON.stringify({ rivers: MAP.rivers, lakes: MAP.lakes, deposits: MAP.deposits, hill: MAP.regions.map(R => R.hill) }));
+const TOWNS0 = TOWNS.map(T => [T.x, T.y]);
+// a seed from what the player typed: a number stays that number, words are hashed
+function seedOf(v) {
+  v = String(v == null ? '' : v).trim(); if (!v) return 0;
+  if (/^\d{1,9}$/.test(v)) return +v;
+  let h = 2166136261; for (const c of v) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) % 999999999 + 1;
+}
+const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
+// the seed of the saved game, so the right map is made before it loads
+function savedSeed() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && d.seed | 0 || 0; } catch (e) { return 0; } }
+function seedMap(seed) {
+  WSEED = seed | 0;
+  MAP.rivers = JSON.parse(JSON.stringify(MAP0.rivers)); MAP.lakes = JSON.parse(JSON.stringify(MAP0.lakes)); MAP.deposits = JSON.parse(JSON.stringify(MAP0.deposits));
+  MAP.regions.forEach((R, k) => { R.hill = MAP0.hill[k]; });
+  TOWNS0.forEach(([x, y], k) => { TOWNS[k].x = x; TOWNS[k].y = y; });
+  if (!WSEED) return;
+  const r = rng(WSEED * 7919 + 13), j = a => (r() - .5) * 2 * a;
+  // rivers that are region borders (nob) stay; the others wander. Lakes on a border stay too.
+  for (const R of MAP.rivers) if (!R.nob) R.pts = R.pts.map(([x, y], k) => k === 0 ? [x, y] : [x + j(6), y + j(3)]);
+  MAP.lakes = MAP.lakes.map(L => L[3] ? L : [L[0] + j(8), L[1] + j(8), Math.max(2, L[2] + j(1.5)), 0]);
+  MAP.regions.forEach(R => { R.hill = clamp(R.hill + j(.05), .48, .74); });
+}
+// a random spot in region `reg` where test(i) holds, at least `gap` tiles from every point in `away`
+function seedSpot(r, reg, test, away, gap) {
+  const R = REGION_DEF[reg], box = R.rr ? R.rr[0] : [R.el[0][0] - R.el[0][2], R.el[0][1] - R.el[0][3], R.el[0][0] + R.el[0][2], R.el[0][1] + R.el[0][3]];
+  for (let k = 0; k < 400; k++) {
+    const x = Math.floor(box[0] + r() * (box[2] - box[0])), y = Math.floor(box[1] + r() * (box[3] - box[1]));
+    if (x < 6 || y < 6 || x >= MW - 8 || y >= MH - 8) continue;
+    const g = k < 300 ? gap : gap * .6;
+    if (away.some(([ax, ay]) => Math.hypot(ax - x, ay - y) < g)) continue;
+    if (test(x, y)) return [x, y];
+  }
+  return null;
+}
 function genWorld() {
-  const N1 = makeNoise(11), N2 = makeNoise(23), N3 = makeNoise(37);
+  const sd = WSEED * 101;
+  const N1 = makeNoise(11 + sd), N2 = makeNoise(23 + sd), N3 = makeNoise(37 + sd);
   const N = MW * MH;
   const ter = new Uint8Array(N), dep = new Uint8Array(N), town = new Int8Array(N).fill(-1), reg = new Uint8Array(N);
   const river = new Uint8Array(N), nob = new Uint8Array(N), gorge = new Uint8Array(N), WX = new Float32Array(N), WY = new Float32Array(N);
   for (const R of MAP.regions) REGION_DEF[R.id] = R;
-  const N5 = makeNoise(91), N6 = makeNoise(57);
+  const N5 = makeNoise(91 + sd), N6 = makeNoise(57 + sd);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     // Shapes and barriers are laid out in a gently warped space, so straight lines in MAP
     // come out as wavy borders, and each barrier still sits exactly on its border.
@@ -87,6 +129,7 @@ function genWorld() {
     if (t === WATER) { r = 0; for (const Z of MAP.nob) if (distPoly(fx, fy, Z.pts) < Z.w) nob[i] = 1; }
     ter[i] = t; reg[i] = r;
   }
+  if (WSEED) seedPlace(ter, reg);
   // towns: clear ground
   TOWNS.forEach((T, ti) => {
     for (let y = T.y - 6; y <= T.y + 7; y++) for (let x = T.x - 6; x <= T.x + 7; x++) {
@@ -129,6 +172,36 @@ function genWorld() {
   trees.sort((a, b) => a.y - b.y);
   W.trees = trees;
 }
+
+// seeded maps: towns to firm open ground in their region, deposits near but not on them
+function seedPlace(ter, reg) {
+  const r = rng(WSEED * 31 + 7), dry = i => ter[i] === LAND || ter[i] === HILL;
+  const placed = [];
+  for (const T of TOWNS.slice(0, BASE_TOWNS_W)) {
+    const p = seedSpot(r, T.reg, (x, y) => {
+      let n = 0, m = 0; for (let yy = y - 5; yy <= y + 7; yy++) for (let xx = x - 5; xx <= x + 7; xx++) { m++; const i = idx(xx, yy); if (dry(i) && reg[i] === T.reg) n++; }
+      return n / m > .9;
+    }, placed, 26);
+    if (p) { T.x = p[0]; T.y = p[1]; }
+    placed.push([T.x + 1, T.y + 1]);
+  }
+  const towns = TOWNS.slice(0, BASE_TOWNS_W).map(T => [T.x + 1, T.y + 1]), deps = [];
+  MAP.deposits = MAP.deposits.map(D => {
+    const [ox, oy, rad, t, wet] = D;
+    let best = 1e9, rg = 0; for (const R of MAP.regions) { const d = regionSd(R, ox, oy); if (d < best) { best = d; rg = R.id; } }
+    const near = (x, y, f) => { for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (inb(xx, yy) && f(idx(xx, yy))) return true; return false; };
+    const p = seedSpot(r, rg, wet
+      ? (x, y) => ter[idx(x, y)] === WATER && near(x, y, i => dry(i) && reg[i] === rg)
+      : (x, y) => dry(idx(x, y)) && reg[idx(x, y)] === rg && !near(x, y, i => ter[i] === WATER), towns.concat(deps).map((q, k) => q), 0);
+    const ok = p && !towns.some(([a, b]) => Math.hypot(a - p[0], b - p[1]) < rad + 9) && !deps.some(([a, b]) => Math.hypot(a - p[0], b - p[1]) < rad + 4);
+    let q = ok ? p : null;
+    for (let k = 0; !q && k < 30; k++) { const c = seedSpot(r, rg, wet ? (x, y) => ter[idx(x, y)] === WATER && near(x, y, i => dry(i) && reg[i] === rg) : (x, y) => dry(idx(x, y)) && reg[idx(x, y)] === rg, [], 0); if (c && !towns.some(([a, b]) => Math.hypot(a - c[0], b - c[1]) < rad + 9) && !deps.some(([a, b]) => Math.hypot(a - c[0], b - c[1]) < rad + 4)) q = c; }
+    q = q || [ox, oy];
+    deps.push(q);
+    return [q[0] + .5, q[1] + .5, rad, t, wet];
+  });
+}
+const BASE_TOWNS_W = TOWNS.length;
 
 // ---------- terrain rendering ----------
 // The terrain is painted at PXT px per tile into chunks of CHUNK x CHUNK tiles, lazily, as they
