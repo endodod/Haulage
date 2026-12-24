@@ -2037,7 +2037,7 @@ const FREE_GOALS = [
 ];
 FREE_GOALS.forEach(G => { G.r = 2000; });
 // the chapter being played, or the challenge scenario (extras.js)
-const chapDef = () => S.chal && typeof CHALLENGE_BY !== 'undefined' && CHALLENGE_BY[S.chal] ? CHALLENGE_BY[S.chal] : CHAPTERS[S.chapter - 1];
+const chapDef = () => S.chal && typeof CHALLENGE_BY !== 'undefined' && CHALLENGE_BY[S.chal] ? CHALLENGE_BY[S.chal] : CHAPTERS[Math.max(1, Math.min(S.chapter, CHAPTERS.length)) - 1]; // tests and old saves can hold a chapter past the last
 const curGoals = () => isFree() ? FREE_GOALS : chapDef().goals;
 function checkGoals() {
   if (S.over) return;

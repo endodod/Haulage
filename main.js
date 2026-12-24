@@ -9,6 +9,7 @@ function boot() {
   initUI();
   initTips();
   initWiki();
+  if (typeof initStory === 'function') initStory();
   focusChapter();
   if (!loaded) { saveCheckpoint(); openWelcome(oldSaveFound(), loadFailed); }
   else if (S.over) HOOK.gameOver('reputation hit zero');

@@ -76,7 +76,7 @@ const fs = require('fs');
   // ---- 63. relief convoys
   await fresh();
   r = await pg.evaluate(() => {
-    const { G, openAll, T } = H, S = G.S; openAll(); S.chapter = 10; S.chT0 = S.t; S.deadline = 1e9;
+    const { G, openAll, foundAll, T } = H, S = G.S; openAll(); foundAll(); S.chapter = 10; S.chT0 = S.t; S.deadline = 1e9;
     reliefStart({ type: 'flood', reg: 3 });
     const c = S.contracts.find(x => x.relief), rep0 = S.rep;
     reliefStart({ type: 'flood', reg: 3 });
