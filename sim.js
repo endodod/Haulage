@@ -45,7 +45,9 @@ function townNeedList(b) {
   if (b.site) return siteNeeds(b);
   const out = [], wants = townWants(b), tid = TOWNS[b.town].id;
   // a shelf more than half full waits behind workshop inputs (prio 2), so 2-input workshops near a town aren't starved (point 12)
-  for (const g of wants) out.push({ g, n: Math.max(0, townCap(b) - (b.stock[g] || 0)) + lmLeft(b, g), prio: (b.stock[g] || 0) + (b.resIn[g] || 0) >= townCap(b) * .5 && !lmLeft(b, g) ? 1.5 : 3 });
+  // a cold town's coal outranks train and cable-car fuel (point 12: Frostholm froze while its coal went to the cable car)
+  const cold = TOWNS[b.town].cold;
+  for (const g of wants) { const half = (b.stock[g] || 0) + (b.resIn[g] || 0) >= townCap(b) * .5 && !lmLeft(b, g); out.push({ g, n: Math.max(0, townCap(b) - (b.stock[g] || 0)) + lmLeft(b, g), prio: cold && g === 'coal' ? (half ? 2.5 : 4.5) : half ? 1.5 : 3 }); }
   // contract goods the town doesn't want on its shelves (steps of a chained request)
   for (const c of S.contracts) if (c.town === tid && c.got < c.n && !wants.includes(c.g) && !out.some(o => o.g === c.g)) out.push({ g: c.g, n: c.n - c.got, prio: 3 });
   const lan = lanternNeed(b); if (lan) out.push(lan);
