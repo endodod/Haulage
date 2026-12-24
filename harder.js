@@ -77,7 +77,7 @@ const fashMult = (b, g) => fashionOf(b) === g ? FASH_PRICE : 1;
 const fashGrow = (b, g) => fashionOf(b) === g ? FASH_GROW : 1;
 function fashionPool(b) {
   const base = townWantsAt(TOWNS[b.town], b.lvl);
-  return Object.keys(S.stats.made || {}).filter(g => S.stats.made[g] > 0 && GOODS[g] && (PRICE[g] || 0) >= FASH_MIN_PRICE && !base.includes(g));
+  return Object.keys(S.stats.made || {}).filter(g => S.stats.made[g] > 0 && GOODS[g] && goodOpen(g) && (PRICE[g] || 0) >= FASH_MIN_PRICE && !base.includes(g));
 }
 function fashionDay() {
   if (typeof seasonIdx !== 'function') return;
@@ -193,14 +193,14 @@ const BAND_FROM_CH = 7, BAND_TOWN = 20, BAND_WATCH = 12, BAND_RATE = .6; // robb
 KINDS.watch = { name: 'Watch Post', cat: 'logi', w: 1, h: 1, cost: 250, roof: '#7d6a58', desc: `Guards roads within ${BAND_WATCH} tiles from bandits (from chapter 7, roads far from towns aren't safe).` };
 UPKEEP.watch = 3;
 const banditsOn = () => !S.research.patrols && (isFree() || S.chapter >= BAND_FROM_CH); // point 128: Road Patrols end bandits
-let safeCache = { v: -1, t: null };
+let safeCache = { v: -1, t: null, s: null };
 function safeTiles() {
   const v = bldVersion * 7919 + S.bld.length;
-  if (safeCache.v === v) return safeCache.t;
+  if (safeCache.v === v && safeCache.s === S) return safeCache.t; // a new or loaded game has its own S
   const t = new Uint8Array(MW * MH);
   const mark = (cx, cy, r) => { for (let y = Math.max(0, cy - r); y <= Math.min(MH - 1, cy + r); y++) for (let x = Math.max(0, cx - r); x <= Math.min(MW - 1, cx + r); x++) t[y * MW + x] = 1; };
   for (const b of S.bld) { if (b.kind === 'town') mark(b.x + 1, b.y + 1, BAND_TOWN); else if (b.kind === 'watch') mark(b.x, b.y, BAND_WATCH); }
-  safeCache = { v, t };
+  safeCache = { v, t, s: S };
   return t;
 }
 const remoteRoad = i => S.road[i] && !safeTiles()[i];

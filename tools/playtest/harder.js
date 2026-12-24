@@ -66,6 +66,7 @@ const fs = require('fs');
     const mb = T('millbrook'), ash = T('ashford');
     mb.lvl = 3; mb.pts = lvlPts(2); ash.lvl = 1;
     S.stats.made = { cider: 5, jewellery: 2, clocks: 3, bread: 50 };
+    for (const g of ['cider', 'jewellery', 'clocks']) for (const k of goodMakers(g)) if (KINDS[k].req) S.research[KINDS[k].req] = 1; // the fashion pool only has goods you can make
     S.fashSe = -1; fashionDay();
     const f1 = mb.fash, inWants = townWants(mb).includes(f1), smallTown = ash.fash || null;
     // delivering it pays more than the same good without the fashion
