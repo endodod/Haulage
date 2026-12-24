@@ -815,7 +815,7 @@ function showModal(kind, html) { const m = $('modal'); m.classList.remove('hidde
 function goalListHTML(C) { return `<div class="steps">${C.goals.map((G, i) => `<div class="step"><b class="n">${i + 1}</b><div><b>${G.t}.</b> ${G.h}</div></div>`).join('')}</div>`; }
 function openWelcome(oldSave, rescued) {
   const C = CHAPTERS[0];
-  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}${rescued ? '<div class="sub"><b>Your saved game could not be opened by this version.</b> It is kept safe: after the next update, try Menu → Open rescued save.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>
+  showModal('welcome', `<div class="sheet panel welcome"><h2>Little Haulage</h2>${oldSave ? '<div class="sub"><b>New map, new campaign.</b> The realm has grown to ten regions, so saves from the old map can’t be loaded. Your company starts fresh.</div>' : ''}${rescued ? '<div class="sub"><b>Your saved game could not be opened by this version.</b> It is kept safe: after the next update, try Menu → Open rescued save.</div>' : ''}<div class="sub">A campaign in ten chapters across one big map. You run a young haulage company: towns need goods, and you build everything it takes to bring them.</div>${typeof storyWelcomeHTML === 'function' ? storyWelcomeHTML() : ''}
   <div class="steps">
    <div class="step"><b class="n">1</b><div><b>Gather & produce.</b> Place farms, pits and camps on resource patches; workshops turn raw goods into what towns want.</div></div>
    <div class="step"><b class="n">2</b><div><b>Haul.</b> A truck depot plus roads — trucks find work on their own. Later: trains, barges, ferries, cable cars and planes.</div></div>
@@ -830,13 +830,13 @@ function openWelcome(oldSave, rescued) {
 }
 HOOK.chapter = (n, bonus, stars) => {
   const C = CHAPTERS[n - 1];
-  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2><div class="sub">${C.intro}</div>${letterHTML(n)}${typeof condChoiceHTML === 'function' ? condChoiceHTML() : ''}${goalListHTML(C)}<div class="sub">No time limit: take as long as you like. Finish within <b>${C.days - (C.diff ? C.diff.early : 0)} days</b> for the Early star. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
+  showModal('chapter', `<div class="sheet panel welcome"><div class="kick">Chapter ${n - 1} complete · +${fmt(bonus)} · +15 reputation</div>${stars ? `<div class="starrow">${stars.map((x, i) => `<div class="${x ? 'on' : ''}"><b>★</b>${STAR_NAMES[i]}</div>`).join('')}</div>` : ''}<h2>Chapter ${n} · ${C.name}</h2>${typeof storyChapterHTML === 'function' ? storyChapterHTML(n) : ''}<div class="sub">${C.intro}</div>${letterHTML(n)}${typeof condChoiceHTML === 'function' ? condChoiceHTML() : ''}${goalListHTML(C)}<div class="sub">No time limit: take as long as you like. Finish within <b>${C.days - (C.diff ? C.diff.early : 0)} days</b> for the Early star. A new region is now open on the map.${diffNoteHTML(C)}</div><button class="btn" data-act="close" style="height:48px;font-size:16px">Show me ${REGIONS[C.reg].name}</button></div>`);
   $('modal')._pan = chapterView(C.reg);
   refreshDock();
 };
 HOOK.gameOver = why => {
   SPEED = 0;
-  showModal('over', `<div class="sheet panel welcome"><h2>Your company has folded</h2><div class="sub">Nobody trusts your haulage company anymore. The final straw: <b>${why}</b>.</div>
+  showModal('over', `<div class="sheet panel welcome"><h2>Your company has folded</h2><div class="sub">Nobody trusts your haulage company anymore. The final straw: <b>${why}</b>.</div>${typeof storyOverHTML === 'function' ? storyOverHTML() : ''}
   <div class="steps"><div class="step"><b class="n">!</b><div>Reputation drops when towns you supply run short, contracts fail or you fall into debt. Warehouses and spare trucks help you ride out trouble.</div></div></div>
   <div class="r3"><button class="btn" data-act="retry">Retry chapter ${S.chapter}</button><button class="btn ghost" data-act="newc">New campaign</button></div></div>`);
 };
@@ -844,7 +844,7 @@ HOOK.victory = () => {
   const total = Object.values(S.stats.del).reduce((a, b) => a + b, 0);
   const free = isFree();
   const starTable = free ? '' : `<div class="steps">${CHAPTERS.map((C, i) => `<div class="step"><b class="n">${i + 1}</b><div style="flex:1"><b>${C.name}</b></div><div class="stars">${starsHTML(S.stars[i])}</div></div>`).join('')}</div>`;
-  showModal('victory', `<div class="sheet panel welcome"><div class="kick">${free ? 'Free play complete' : 'Campaign complete · ' + totalStars() + ' / ' + CHAPTERS.length * 3 + ' stars'}</div><h2>The realm is thriving 🎉</h2><div class="sub">${free ? 'Every town is fully grown and all ' + TOWNS.length + ' landmarks stand.' : 'All ten regions are linked by your roads, rails, barges, ferries, cable cars and planes.'}</div>
+  showModal('victory', `<div class="sheet panel welcome"><div class="kick">${free ? 'Free play complete' : 'Campaign complete · ' + totalStars() + ' / ' + CHAPTERS.length * 3 + ' stars'}</div><h2>The realm is thriving 🎉</h2><div class="sub">${free ? 'Every town is fully grown and all ' + TOWNS.length + ' landmarks stand.' : 'All ten regions are linked by your roads, rails, barges, ferries, cable cars and planes.'}</div>${typeof storyEndHTML === 'function' ? storyEndHTML(free) : ''}
   ${starTable}
   <div class="steps"><div class="step"><b class="n">★</b><div><b>${total.toLocaleString('en-US')}</b> goods delivered in <b>${S.day}</b> days · reputation <b>${Math.round(S.rep)}</b> · ${S.stats.contractsDone} contracts fulfilled · ${S.stats.spoiled} goods spoiled</div></div></div>
   <div class="r3">${free ? '' : '<button class="btn" data-act="tofree">Continue in free play</button>'}<button class="btn ${free ? '' : 'ghost'}" data-act="close" style="height:44px">Keep playing</button></div></div>`);

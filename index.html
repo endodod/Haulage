@@ -137,6 +137,11 @@ kbd{font:800 10px Nunito,sans-serif;color:var(--muted);background:var(--panel2);
 #tipcard .tlk{border:0;background:none;padding:4px 0;font-size:12.5px;font-weight:800;color:var(--muted);cursor:pointer;white-space:nowrap}
 #tipcard .tlk:hover{color:var(--accent-d);text-decoration:underline}
 #tipcard .tb .btn{flex:none;width:auto;height:34px;padding:0 18px;font-size:13.5px;white-space:nowrap}
+/* point 139: narrator (story.js) */
+#tipcard .ti.tface{background:none;width:34px;height:34px}#tipcard .ti.tface svg{display:block}
+#tipcard .tv{font-size:13px;line-height:1.4;font-style:italic;font-weight:700;color:var(--accent-d);margin:9px 0 0}#tipcard .tv+.tx{margin-top:5px}
+.narr{display:flex;gap:12px;align-items:flex-start;margin:8px 0;padding:10px 12px;border-radius:12px;background:#f6eedb;border:1px solid #e2d3ae}
+.narr .nface{flex:none}.narr .nb{flex:1;min-width:0}.narr .nq{font-size:13.5px;line-height:1.45;font-style:italic}.narr .nq+.nq{margin-top:6px}.narr .ns{margin-top:4px;text-align:right;font-size:12px;font-weight:800;color:var(--muted)}
 /* point 68: wiki */
 .wiki{width:min(1040px,calc(100vw - 32px));height:min(720px,calc(100vh - 40px));display:flex;flex-direction:column;padding:16px 18px 0;overflow:hidden}
 .wiki .whead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -322,6 +327,7 @@ button:active:not(:disabled){transform:scale(.96)}
 body.dark{--panel:#2c2724;--panel2:#3a332e;--ink:#f1e8dc;--muted:#b3a696;--line:#4a413a;--accent:#ef956d;--accent-d:#f3a37f;--good:#7cc78c;--bad:#f07a6b;--warn:#f2b85a;--sh:0 10px 30px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3)}
 body.dark .toast.goal{background:#f1e8dc;color:#2c2724}
 body.dark .toast.big{background:#3d342b}
+body.dark .narr{background:#3a322a;border-color:#51463a}
 body.dark .toast.err,body.dark .toast.bad{background:#4a2c28;color:#ffb3a8}
 body.dark .seg button.on,body.dark .tool.on{background:var(--accent);color:#2c2724}
 body.dark .tool.on svg{stroke:#2c2724}
@@ -508,6 +514,7 @@ body.compact .sheet{padding:16px 18px 18px}body.compact .sheet h2{font-size:20px
 <script src="polish.js"></script>
 <script src="tips.js"></script>
 <script src="wiki.js"></script>
+<script src="story.js"></script>
 <script src="audio.js"></script>
 <script src="main.js"></script>
 </body>

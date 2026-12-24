@@ -132,10 +132,11 @@ function tipsShow() {
   const left = TIPQ.filter(x => x.ch === q.ch && chap).length;
   const kick = chap ? (isFree() ? 'Getting started' : `Chapter ${q.ch} · what’s new`) : 'Tip';
   const wk = typeof tipWiki === 'function' ? tipWiki(q.id) : null;
+  const nv = typeof narrTip === 'function' ? narrTip(q) : null; // point 139: Old Bess speaks the tips (story.js)
   const dots = chap ? `<div class="tdots">${Array.from({ length: q.n }, (_, k) => `<i class="${k < q.i ? 'd' : k === q.i ? 'on' : ''}"></i>`).join('')}<span>${q.i + 1} / ${q.n}</span></div>` : '';
   const links = (wk ? `<button class="tlk" data-wiki="${wk}">Read more</button>` : '') + (chap && left ? '<button class="tlk" data-tip="skip">Skip all</button>' : '');
-  const h = `<div class="th"><span class="ti">💡</span><div class="thx"><div class="tk">${kick}</div><div class="tt">${q.t}</div></div><button class="tx0" data-tip="off" title="Turn tips off (Menu → Tips)" aria-label="Turn tips off">×</button></div>`
-    + `<div class="tx">${q.text}</div>${dots}<div class="tb"><div class="tls">${links}</div><button class="btn" data-tip="next">${chap && left ? 'Next' : 'Got it'}</button></div>`;
+  const h = `<div class="th"><span class="ti${nv ? ' tface' : ''}">${nv ? nv.face : '💡'}</span><div class="thx"><div class="tk">${nv ? nv.who + ' · ' : ''}${kick}</div><div class="tt">${q.t}</div></div><button class="tx0" data-tip="off" title="Turn tips off (Menu → Tips)" aria-label="Turn tips off">×</button></div>`
+    + (nv && nv.line ? `<div class="tv">“${nv.line}”</div>` : '') + `<div class="tx">${q.text}</div>${dots}<div class="tb"><div class="tls">${links}</div><button class="btn" data-tip="next">${chap && left ? 'Next' : 'Got it'}</button></div>`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
   // sit just above the minimap
   const mini = $('mini'), mr = mini ? mini.getBoundingClientRect() : null;
