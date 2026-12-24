@@ -6,7 +6,7 @@ let comp = new Int32Array(MW * MH).fill(-1);
 let entOf = new Int32Array(MW * MH);
 let netsDirty = true, roadVersion = 0, bldVersion = 0;
 // distance fields are MW*MH 16-bit ints (75 KB) each. Job search reads the field of every source and sink on the network,
-// so the cache holds one per building side (point 139: a cap of 120 made a big late game rebuild them all the time)
+// so the cache holds one per building side (point 140: a cap of 120 made a big late game rebuild them all the time)
 const fieldCache = new Map(), fieldMax = () => Math.min(800, Math.max(120, S.bld.length * 2 + 40)), fieldQ = new Int32Array(MW * MH);
 const HOOK = { toast() {}, float() {}, sound() {}, changed() {}, gameOver() {}, victory() {}, chapter() {} };
 const LANE = 5.5, ACC = 70, BLOCK_T = 2.5, PASS_T = 1.5;

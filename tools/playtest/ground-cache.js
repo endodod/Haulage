@@ -1,4 +1,4 @@
-// point 139: in normal mode the ground (terrain, roads, trees, shadows) comes from a cached picture.
+// point 140: in normal mode the ground (terrain, roads, trees, shadows) comes from a cached picture.
 // Checks that it is reused while the camera stands still, follows a pan without errors, and shows a new road at once.
 const { chromium } = require('playwright');
 (async () => {

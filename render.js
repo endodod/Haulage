@@ -43,7 +43,7 @@ function drawTerrainCached(tx0, ty0, tx1, ty1, z, t, vis) {
   }
   const m = ctx.getTransform(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(b.c, 0, 0); ctx.setTransform(m);
 }
-// point 139: normal mode keeps the still ground (terrain, overlays, fog, shore foam, rails, roads, potholes, building
+// point 140: normal mode keeps the still ground (terrain, overlays, fog, shore foam, rails, roads, potholes, building
 // shadows and trees) in a picture a margin larger than the screen. Panning shifts the picture and paints only the
 // strips that came into view; zooming stretches it for a few frames; it is repainted whole when what it shows changes
 // (groundKey) and every 10 s; while terrain chunks are still being painted it shows their stand-ins and is repainted
@@ -123,7 +123,7 @@ function setLowFx(on) {
   const b = document.getElementById('mLowFx'); if (b) b.innerHTML = `Low performance mode: ${LOWFX ? 'On' : 'Off'}`;
 }
 function resize() {
-  DPR = LOWFX ? 1 : Math.min(1.5, window.devicePixelRatio || 1); // point 139: at most 1.5 canvas pixels per screen pixel (2 cost 78% more pixel work)
+  DPR = LOWFX ? 1 : Math.min(1.5, window.devicePixelRatio || 1); // point 140: at most 1.5 canvas pixels per screen pixel (2 cost 78% more pixel work)
   VW = window.innerWidth; VH = window.innerHeight;
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
 }
@@ -1320,7 +1320,7 @@ function bounceAt(b, t) {
 }
 function drawBuildingAnim(g, b, t) {
   const s = bounceAt(b, t);
-  if (!s && b.id != null) { drawBuildingSprite(g, b, t); return; } // point 139: sprites at every zoom
+  if (!s && b.id != null) { drawBuildingSprite(g, b, t); return; } // point 140: sprites at every zoom
   if (!s) { drawBuilding(g, b, t, false); return; }
   const cx = (b.x + b.w / 2) * TS, by = (b.y + b.h) * TS;
   g.save(); g.translate(cx, by); g.scale(s[0], s[1]); g.translate(-cx, -by); drawBuilding(g, b, t, false); g.restore();
@@ -2187,7 +2187,7 @@ function render(t, rdt) {
   if (!LOWFX) { ctx.fillStyle = '#70bed6'; ctx.fillRect(0, 0, cv.width, cv.height); }
   const z = cam.z * DPR;
   ctx.setTransform(z, 0, 0, z, (VW / 2 - cam.x * cam.z) * DPR, (VH / 2 - cam.y * cam.z) * DPR);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; // point 139: plain bilinear; 'high' cost a lot on big maps
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; // point 140: plain bilinear; 'high' cost a lot on big maps
   // visible tile window
   const [wx0, wy0] = s2w(0, 0), [wx1, wy1] = s2w(VW, VH);
   const tx0 = Math.floor(wx0 / TS) - 2, ty0 = Math.floor(wy0 / TS) - 2, tx1 = Math.ceil(wx1 / TS) + 2, ty1 = Math.ceil(wy1 / TS) + 2;
@@ -2197,7 +2197,7 @@ function render(t, rdt) {
   { const w = winterAmt(); compOn = cam.z < compZ(); compFrame++; compBuilds = 0; bSprNew = 0; compBudget = cam.z !== cam.tz ? 1 : 2; compMissing.clear(); compSnow = w > .99 ? 2 : w > .5 ? 1 : 0; treeAutumn = w < .5 && autumnAmt() > .5; { const a = autumnAmt(), s = springAmt(), q = v => Math.round(v * 4); compSeason = q(a) ? 10 + q(a) : q(s) ? 20 + q(s) : 0; } }
   const vis = (x, y, w, h) => x + w >= tx0 && y + h >= ty0 && x <= tx1 && y <= ty1;
   watchBuildings(t);
-  // point 139: in normal mode the ground, roads, rails, shadows and trees come from the ground picture (drawGroundCached)
+  // point 140: in normal mode the ground, roads, rails, shadows and trees come from the ground picture (drawGroundCached)
   if (LOWFX) drawTerrainCached(tx0, ty0, tx1, ty1, z, t, vis);
   else drawGroundCached(t);
   if (!TERRAIN.done()) TERRAIN.idle(cam.x / TS, cam.y / TS, 4);

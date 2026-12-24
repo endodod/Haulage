@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   await pg.evaluate(() => { if (!document.getElementById('modal').classList.contains('hidden')) closeModal(); });
   const st = () => pg.evaluate(() => ({ low: LOWFX, dpr: DPR, cw: cv.width, label: document.getElementById('mLowFx').textContent, vig: document.getElementById('vignette') ? document.getElementById('vignette').style.display : 'none?' }));
   const s0 = await st();
-  ok(!s0.low && s0.dpr === 1.5 && /Off/.test(s0.label), 'off by default, 1.5 px per screen pixel on a retina screen (point 139)', s0);
+  ok(!s0.low && s0.dpr === 1.5 && /Off/.test(s0.label), 'off by default, 1.5 px per screen pixel on a retina screen (point 140)', s0);
   await pg.click('#btnMenu'); await pg.waitForTimeout(150);
   await pg.click('#mLowFx'); await pg.waitForTimeout(300);
   const s1 = await st();
